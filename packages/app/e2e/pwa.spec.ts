@@ -2,7 +2,7 @@
 // (contrat du lot L0, paragraphe 3 ; critère d'acceptation du lot L0 dans le PRD, section 11 :
 // « l'application s'installe et s'ouvre hors ligne »).
 import { expect, test } from '@playwright/test';
-import type { ConsoleMessage, Page } from '@playwright/test';
+import type { ConsoleMessage, Page, Route } from '@playwright/test';
 
 interface ManifestIcon {
   src: string;
@@ -30,6 +30,11 @@ const FONTS = [
   { family: 'Barlow Condensed', weights: [500, 600, 700] },
   { family: 'JetBrains Mono', weights: [400, 500] },
 ];
+
+// Nom du script du service worker, à la racine du dossier de déploiement (nom donné par le greffon
+// de construction de la PWA). Les tests qui le retiennent ou le font échouer vérifient qu'ils l'ont
+// bien intercepté.
+const SERVICE_WORKER_FILE = 'sw.js';
 
 function requireBaseURL(baseURL: string | undefined): string {
   if (baseURL === undefined) {
@@ -284,6 +289,170 @@ test.describe('service worker', () => {
     await expect(page.getByTestId('view-console')).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
+});
+
+// Réserve R1 de la relecture du lot L0. Cas réel : le site principal /Labo-Sono/ est installé, puis
+// on ouvre un aperçu /Labo-Sono/apercu/<branche>/ ; à la première visite, la page est contrôlée par
+// le service worker du site principal, qui ne met rien en cache pour l'aperçu. Le serveur de test ne
+// sert que /Labo-Sono/ : la même situation est reproduite un étage plus haut, avec un service worker
+// factice de portée « / » (parente de /Labo-Sono/) et le service worker de l'application retenu.
+// Les cas de portée (identique, parente, fille, sœur) sont détaillés dans src/pwa/scope.test.ts.
+test.describe("service worker d'une autre portée", () => {
+  test("contrôlée par un service worker de portée parente, la page reste « pending » jusqu'à ce que le sien soit actif", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const base = requireBaseURL(baseURL);
+    const origin = new URL(base).origin;
+    const parentScope = `${origin}/`;
+    const parentScriptUrl = `${origin}/parent-sw.js`;
+
+    // Page et service worker factices à la racine du domaine, fournis par le test.
+    await context.route(parentScope, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Racine</title></head><body></body></html>',
+      }),
+    );
+    // Ce service worker prend la main tout de suite et ne met rien en cache : pour l'application,
+    // il ne rend rien disponible hors ligne.
+    await context.route(parentScriptUrl, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: [
+          "self.addEventListener('install', () => self.skipWaiting());",
+          "self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));",
+        ].join('\n'),
+      }),
+    );
+    // Le script du service worker de l'application est retenu jusqu'à l'ouverture de la vanne.
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    await context.route(`${base}${SERVICE_WORKER_FILE}`, async (route) => {
+      held += 1;
+      await gate;
+      await route.continue();
+    });
+
+    // 1. Le service worker de portée parente est installé et actif.
+    await page.goto(parentScope);
+    const parent = await page.evaluate(async (scriptUrl) => {
+      await navigator.serviceWorker.register(scriptUrl, { scope: '/' });
+      const ready = await navigator.serviceWorker.ready;
+      return { scope: ready.scope, scriptURL: ready.active?.scriptURL ?? null };
+    }, parentScriptUrl);
+    expect(parent).toEqual({ scope: parentScope, scriptURL: parentScriptUrl });
+
+    // 2. Première visite de l'application : elle est contrôlée par ce service worker étranger,
+    //    et le sien ne peut pas encore s'installer.
+    await openApp(page);
+    await expect.poll(() => held).toBeGreaterThanOrEqual(1);
+    const foreign = await page.evaluate(async () => {
+      const ready = await navigator.serviceWorker.ready;
+      // Deux images : l'interface a eu le temps d'afficher l'état qui découle de cette promesse.
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+      return {
+        readyScope: ready.scope,
+        controllerURL: navigator.serviceWorker.controller?.scriptURL ?? null,
+      };
+    });
+    expect(foreign).toEqual({ readyScope: parentScope, controllerURL: parentScriptUrl });
+
+    const status = page.getByTestId('offline-status');
+    // Rien n'est en cache pour l'application : elle n'est pas disponible hors ligne.
+    expect(await status.getAttribute('data-state')).toBe('pending');
+    await expect(status).not.toContainText('Disponible hors ligne');
+
+    // 3. Le service worker de l'application s'installe : l'état passe à « ready », et un service
+    //    worker actif a bien pour portée le dossier de déploiement.
+    release();
+    await expect(status).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
+    await expect(status).toContainText('Disponible hors ligne');
+    const own = await page.evaluate(async (scope) => {
+      const registration = await navigator.serviceWorker.getRegistration(scope);
+      return {
+        scope: registration?.scope ?? null,
+        activeState: registration?.active?.state ?? null,
+        scriptURL: registration?.active?.scriptURL ?? null,
+      };
+    }, base);
+    expect(own.scope).toBe(base);
+    expect(own.activeState).toMatch(/^(activating|activated)$/);
+    expect(own.scriptURL).toBe(`${base}${SERVICE_WORKER_FILE}`);
+  });
+});
+
+// Réserve R2 de la relecture du lot L0 : un échec de l'enregistrement du service worker doit être
+// dit à l'utilisateur, au lieu de laisser « préparation en cours » sans fin.
+test.describe("échec de l'enregistrement du service worker", () => {
+  const FAILURES: { name: string; respond: (route: Route) => Promise<void> }[] = [
+    {
+      name: 'répond 404',
+      respond: (route) =>
+        route.fulfill({ status: 404, contentType: 'text/plain', body: 'Introuvable' }),
+    },
+    {
+      name: 'répond 500',
+      respond: (route) =>
+        route.fulfill({ status: 500, contentType: 'text/plain', body: 'Erreur du serveur' }),
+    },
+    {
+      name: 'est injoignable',
+      respond: (route) => route.abort('connectionfailed'),
+    },
+  ];
+
+  for (const failure of FAILURES) {
+    test(`si le script du service worker ${failure.name}, l'état passe à « error » et l'application reste utilisable`, async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      const base = requireBaseURL(baseURL);
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      let intercepted = 0;
+      await context.route(`${base}${SERVICE_WORKER_FILE}`, async (route) => {
+        intercepted += 1;
+        await failure.respond(route);
+      });
+
+      await openApp(page);
+      // Garde-fou : l'enregistrement a bien été tenté, et c'est le test qui l'a fait échouer.
+      await expect.poll(() => intercepted).toBeGreaterThanOrEqual(1);
+
+      const status = page.getByTestId('offline-status');
+      await expect(status).toHaveAttribute('data-state', 'error');
+      // L'échec est écrit en toutes lettres, en français : il ne repose pas sur la seule couleur.
+      await expect(status).toBeVisible();
+      await expect(status).toContainText('Hors ligne : indisponible');
+      await expect(status).not.toContainText('préparation en cours');
+      await expect(status).not.toContainText('Disponible hors ligne');
+
+      // Aucun service worker n'est en place.
+      expect(
+        await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length),
+      ).toBe(0);
+
+      // L'application fonctionne, en ligne : moteur prêt, les cinq vues s'ouvrent.
+      await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
+      for (const id of ['console', 'racks', 'exercices', 'memo', 'plateau']) {
+        await page.getByTestId(`nav-${id}`).click();
+        await expect(page.getByTestId(`view-${id}`)).toBeVisible();
+      }
+      await expect(status).toHaveAttribute('data-state', 'error');
+      // L'échec est traité : ni exception ni promesse rejetée sans traitement.
+      expect(pageErrors).toEqual([]);
+    });
+  }
 });
 
 test.describe('hors ligne', () => {

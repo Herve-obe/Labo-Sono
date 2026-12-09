@@ -89,7 +89,7 @@ test.describe('démarrage', () => {
     await expect(page.getByTestId('offline-status')).toBeVisible();
     await expect(page.getByTestId('offline-status')).toHaveAttribute(
       'data-state',
-      /^(pending|ready|unsupported)$/,
+      /^(pending|ready|unsupported|error)$/,
     );
   });
 });

@@ -19,6 +19,12 @@ const TOO_SMALL = [
   { width: 1024, height: 700 },
 ] as const;
 
+// Raccourci du plein écran sous macOS : Contrôle + Commande + F. Le test accepte les écritures
+// usuelles des deux touches de modification (Ctrl ou Contrôle, Cmd ou Commande, ou leurs symboles),
+// avec ou sans signe « + », et refuse « F11 » à la place de la touche F.
+const MACOS_FULL_SCREEN_SHORTCUT =
+  /(Ctrl|Contrôle|\u2303)\s*\+?\s*(Cmd|Commande|\u2318)\s*\+?\s*F(?![0-9A-Za-zÀ-ÿ])/;
+
 // Largeur et hauteur d'une image PNG, lues dans son en-tête : 8 octets de signature, puis le bloc
 // IHDR dont la largeur occupe les octets 16 à 19 et la hauteur les octets 20 à 23 (gros-boutiste).
 function pngSize(file: Buffer): { width: number; height: number } {
@@ -133,6 +139,22 @@ test.describe('résolution minimale', () => {
     await page.setViewportSize({ width: 1000, height: 650 });
     await expectTooSmall(page, 1000, 650);
     await expect(page.getByTestId('min-resolution')).not.toContainText(/\b1100\b/);
+  });
+
+  // Réserve R5 de la relecture du lot L0 : F11 n'est pas le plein écran sous macOS.
+  test('le message donne le raccourci du plein écran pour macOS, en plus de la touche F11', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.goto('./');
+    const message = page.getByTestId('min-resolution');
+    await expect(message).toBeVisible();
+    await expect(message).toContainText(/plein écran/i);
+    // Windows et Linux : touche F11, toujours citée.
+    await expect(message).toContainText('F11');
+    // macOS : le système est nommé et son raccourci est donné (Ctrl + Cmd + F).
+    await expect(message).toContainText('macOS');
+    await expect(message).toContainText(MACOS_FULL_SCREEN_SHORTCUT);
   });
 
   test('capture : fenêtre trop petite à 1024 × 700', async ({ page }) => {
