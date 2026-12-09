@@ -39,7 +39,7 @@ Dépôt pnpm en trois paquets, dans `packages/` :
 | `content` | Fichiers JSON (équipements, câbles, gabarits, pannes, exercices guidés, valeurs de référence) et schémas Zod | Ajouter un appareil ne demande pas de code. Chaque fichier est validé par son schéma.                                |
 | `app`     | Interface React 19, Vite, Zustand, SVG, PWA                                                                  | Envoie des actions au moteur et affiche l'état calculé. N'écrit jamais l'état calculé.                               |
 
-Sens des dépendances : `app` dépend de `engine` et de `content` ; `content` n'importe de `engine` que des types ; `engine` n'importe rien. Les types du domaine vivent dans `engine` ; les schémas Zod de `content` doivent s'y conformer à la compilation. Ces règles sont verrouillées par `eslint.config.js` et par les `tsconfig.json`.
+Sens des dépendances : `app` dépend de `engine` et de `content` ; `content` n'importe de `engine` que des types et des listes de constantes (connecteurs, natures de signal, etc.) ; `engine` n'importe rien. Les types du domaine vivent dans `engine` ; les schémas Zod de `content` doivent s'y conformer à la compilation. Ces règles sont verrouillées par `eslint.config.js` et par les `tsconfig.json`.
 
 ## Conventions
 

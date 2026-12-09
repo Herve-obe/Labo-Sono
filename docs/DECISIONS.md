@@ -69,7 +69,7 @@ Chaque décision est datée et numérotée. Une décision ne contredit jamais le
 
 - Schémas complets au lot L0 : valeurs de référence (PRD, section 6), niveaux d'exercice, modules, gammes de console, catalogue de pannes (libellé, symptôme, niveau minimal, tels qu'écrits dans le PRD, section 7).
 - Schémas en première version, à enrichir par les lots qui les utilisent : équipement et ports (L1), câble (L1), gabarit de scène et exercice guidé (L6). Le comportement d'injection des pannes arrive au lot L6.
-- Les deux équipements d'exemple du lot L0 ne servent qu'à éprouver les schémas ; leurs valeurs sans source officielle sont marquées « hypothèse du simulateur ».
+- Le micro et le câble d'exemple du lot L0 ne servent qu'à éprouver les schémas ; toute valeur sans source officielle est marquée « hypothèse du simulateur ».
 
 ## Points ouverts pour les lots suivants
 
