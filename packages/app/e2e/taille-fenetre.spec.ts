@@ -139,6 +139,12 @@ test.describe('résolution minimale', () => {
     await page.setViewportSize({ width: 1024, height: 700 });
     await page.goto('./');
     await expectTooSmall(page, 1024, 700);
+    // La barre d'état reste visible sous le message : on attend son état stable
+    // (moteur prêt, mise en cache terminée) pour que la capture soit reproductible.
+    await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
+    await expect(page.getByTestId('offline-status')).toHaveAttribute('data-state', 'ready', {
+      timeout: 30_000,
+    });
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
