@@ -1,0 +1,78 @@
+/* Barre haute, d'après celle du Labo Réseau Audio. Elle tient sur une seule ligne à 1280 px. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+  padding-block: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.top-spacer {
+  flex: 1;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-right: 6px;
+}
+
+.brand-name {
+  font: 700 22px/1 var(--f-disp);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.brand-sub {
+  font: 500 13px/1 var(--f-disp);
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nav {
+  display: flex;
+  gap: 2px;
+  background: var(--panel2);
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.nav button {
+  border: 0;
+  background: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font: 600 15px/1 var(--f-disp);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.nav button:hover {
+  color: var(--fg);
+}
+
+/* Vue affichée : pastille claire et ombre, en plus de la couleur du texte. */
+.nav button[aria-current='page'] {
+  background: var(--panel);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+.theme-select {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+.theme-select:hover {
+  border-color: var(--muted);
+}

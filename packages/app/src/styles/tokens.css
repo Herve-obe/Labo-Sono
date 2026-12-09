@@ -1,0 +1,85 @@
+/* Palette et polices du Labo Réseau Audio, reprises telles quelles avec l'accord d'Hervé
+   (décision D-004 ; docs/reference/labo-reseau-audio.html, lignes 15 à 38).
+   Les variables propres aux protocoles réseau de la référence ne sont pas reprises.
+
+   Thème : clair par défaut ; sombre si le système le demande, sauf choix « Thème clair » ;
+   sombre si l'utilisateur choisit « Thème sombre » (attribut data-theme sur <html>). */
+:root {
+  --bg: #e7ebf0;
+  --panel: #f6f8fa;
+  --panel2: #dde3ea;
+  --line: #c2cad5;
+  --fg: #17202a;
+  --muted: #566273;
+  --canvas: #d6dce4;
+  --dot: #b9c2ce;
+  --face: #27303b;
+  --face2: #36404d;
+  --facefg: #e9eef3;
+  --facemuted: #9ca9b8;
+  --onc: #ffffff;
+  --accent: #c9741f;
+  --pri: #2b66cc;
+  --sec: #c43a35;
+  --ok: #21915a;
+  --warn: #b9840a;
+  --err: #cf3434;
+  --video: #7e50c4;
+  --mc: #12898c;
+  --f-disp: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --f-body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #10141a;
+    --panel: #171d25;
+    --panel2: #202833;
+    --line: #2e3845;
+    --fg: #e1e6ec;
+    --muted: #8a96a5;
+    --canvas: #0c1015;
+    --dot: #1f2833;
+    --face: #212932;
+    --face2: #2e3844;
+    --facefg: #e9eef3;
+    --facemuted: #8f9cab;
+    --onc: #ffffff;
+    --accent: #ee9a47;
+    --pri: #5c95f0;
+    --sec: #e9625c;
+    --ok: #3dbe79;
+    --warn: #e3b03a;
+    --err: #f06262;
+    --video: #a57fe4;
+    --mc: #36c3c3;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #10141a;
+  --panel: #171d25;
+  --panel2: #202833;
+  --line: #2e3845;
+  --fg: #e1e6ec;
+  --muted: #8a96a5;
+  --canvas: #0c1015;
+  --dot: #1f2833;
+  --face: #212932;
+  --face2: #2e3844;
+  --facefg: #e9eef3;
+  --facemuted: #8f9cab;
+  --onc: #ffffff;
+  --accent: #ee9a47;
+  --pri: #5c95f0;
+  --sec: #e9625c;
+  --ok: #3dbe79;
+  --warn: #e3b03a;
+  --err: #f06262;
+  --video: #a57fe4;
+  --mc: #36c3c3;
+  color-scheme: dark;
+}
