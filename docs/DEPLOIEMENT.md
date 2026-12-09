@@ -28,16 +28,21 @@ Les libellés sont donnés en français, puis en anglais entre parenthèses, sel
 5. Juste en dessous, dans le menu déroulant de la branche (il affiche « Aucun » ou « None »), choisis **gh-pages**.
 6. Dans le menu déroulant du dossier, laisse **/ (root)**.
 7. Clique sur **Enregistrer** (**Save**).
-8. Attends une à deux minutes, puis ouvre `https://herve-obe.github.io/Labo-Sono/apercu/lot-L0-socle/`. Si la page « 404 » s'affiche encore, attends quelques minutes et recharge la page.
+8. Attends quelques minutes, puis ouvre `https://herve-obe.github.io/Labo-Sono/apercu/lot-L0-socle/`. Si la page « 404 » s'affiche encore, attends quelques minutes et recharge la page.
 
 Ne coche rien d'autre sur cette page (pas de domaine personnalisé).
+
+À savoir :
+
+- l'adresse racine `https://herve-obe.github.io/Labo-Sono/` répondra « 404 » tant qu'aucun lot n'est fusionné dans `main`. Ce n'est pas une panne : avant la fusion, seule l'adresse d'aperçu existe ;
+- les libellés français ci-dessus sont ceux de la documentation de GitHub en français. Si ton écran est en anglais, suis les libellés entre parenthèses.
 
 ## Point à vérifier après l'activation
 
 La documentation de GitHub indique que les commits poussés par un workflow avec le jeton `GITHUB_TOKEN` ne déclenchent pas de construction GitHub Pages. Notre déploiement pousse dans `gh-pages` avec ce jeton. Je n'ai pas pu vérifier le comportement réel tant que Pages n'est pas activé sur ce dépôt.
 
-- À l'activation (étape 7), GitHub publie l'état courant de `gh-pages` : le premier aperçu doit donc s'afficher.
-- Au commit suivant, on contrôle que le site se met bien à jour. Si ce n'est pas le cas, le déploiement sera basculé sur la publication officielle par GitHub Actions (source « GitHub Actions » dans le même écran), en gardant `gh-pages` comme stockage des aperçus. Ce changement ne touche que `ci.yml`.
+- À l'activation (étape 7), GitHub devrait publier l'état courant de `gh-pages`, et le premier aperçu s'afficher. C'est une hypothèse, non vérifiée sur ce dépôt : si l'aperçu ne s'affiche pas après dix minutes, dis-le-moi.
+- Au commit suivant, on contrôle que le site se met bien à jour. Si ce n'est pas le cas, le déploiement sera basculé sur la publication officielle par GitHub Actions (source « GitHub Actions » dans le même écran), en gardant `gh-pages` comme stockage des aperçus. Ce changement touche `ci.yml` et te demandera un nouveau clic dans le même écran (menu **Source**), que je te décrirai.
 
 ## Sources
 
