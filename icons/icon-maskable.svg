@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Icône « maskable » de Labo Sono : même dessin que icon.svg, sur un fond plein cadre, réduit
+       pour tenir dans la zone protégée (disque central de 80 % du côté).
+       Source des PNG « maskable » et apple-touch-icon (scripts/generate-icons.mjs). -->
+  <rect width="512" height="512" fill="#10141A" />
+  <g transform="translate(256 256) scale(0.86) translate(-256 -256)">
+    <rect x="188" y="104" width="24" height="304" rx="12" fill="#2E3845" />
+    <g fill="#8A96A5">
+      <rect x="132" y="120" width="32" height="8" rx="4" />
+      <rect x="132" y="296" width="32" height="8" rx="4" />
+      <rect x="132" y="340" width="32" height="8" rx="4" />
+      <rect x="132" y="384" width="32" height="8" rx="4" />
+    </g>
+    <rect x="132" y="184" width="136" height="76" rx="16" fill="#EE9A47" />
+    <rect x="132" y="217" width="136" height="10" fill="#10141A" />
+    <g fill="#2E3845">
+      <rect x="324" y="104" width="56" height="44" rx="10" />
+      <rect x="324" y="169" width="56" height="44" rx="10" />
+    </g>
+    <g fill="#EE9A47">
+      <rect x="324" y="234" width="56" height="44" rx="10" />
+      <rect x="324" y="299" width="56" height="44" rx="10" />
+      <rect x="324" y="364" width="56" height="44" rx="10" />
+    </g>
+  </g>
+</svg>
