@@ -12,6 +12,10 @@
 # Appelé par l'intégration continue (.github/workflows/ci.yml), depuis la racine du dépôt.
 set -euo pipefail
 
+# Le script ne travaille que dans sa propre copie temporaire : il ignore tout dépôt Git désigné
+# par l'environnement de l'appelant.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+
 BRANCH="gh-pages"
 
 if [ "${1:-}" = "--remove" ]; then
@@ -75,8 +79,9 @@ publish_once() (
 
   cd "$WORK/site"
   # Garde-fou : aucune suppression en dehors de la copie de travail temporaire.
-  if [ "$(pwd -P)" != "$(cd "$WORK" && pwd -P)/site" ] || [ ! -d .git ]; then
-    echo "Erreur : dossier de travail inattendu ($(pwd -P))." >&2
+  expected="$(cd "$WORK" && pwd -P)/site"
+  if [ "$(pwd -P)" != "$expected" ] || [ "$(git rev-parse --absolute-git-dir)" != "$expected/.git" ]; then
+    echo "Erreur : dossier de travail ou dépôt Git inattendu ($(pwd -P))." >&2
     exit 1
   fi
 
