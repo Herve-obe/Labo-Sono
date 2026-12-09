@@ -13,7 +13,7 @@ Lis `CLAUDE.md`, puis les sections du PRD (`docs/PRD.md`) citées dans ta tâche
 
 - **Données en JSON** dans `packages/content/data/`, **schémas Zod** dans `packages/content/src/`. Ajouter un appareil ne doit pas demander de code.
 - **Chaque fichier JSON est validé par son schéma**, au chargement et dans les tests. Les schémas sont stricts : une clé inconnue est une erreur.
-- **Conformité aux types du moteur** : les types du domaine vivent dans `packages/engine`. Tes schémas doivent s'y conformer à la compilation (import de types uniquement). Tout besoin de changement d'un type se règle avec l'agent `moteur`.
+- **Conformité aux types du moteur** : les types du domaine vivent dans `packages/engine`. Tes schémas doivent s'y conformer à la compilation (du moteur, tu n'importes que des types et des listes de constantes, jamais de fonction : c'est verrouillé par ESLint). Tout besoin de changement d'un type se règle avec l'agent `moteur`.
 - **Tu ne touches qu'à `packages/content`.** Tu n'installes aucune dépendance. Pas d'accès au navigateur, pas de React.
 
 ## Valeurs techniques
@@ -22,7 +22,7 @@ C'est ta responsabilité première.
 
 - **Uniquement les valeurs du PRD ou des normes qu'il cite** (section 6 : EBU R 68, EBU R 128, ITU-R BS.1770, IEC 61938, décret n° 2017-1244, définitions du dBu, du dBV et du dB SPL).
 - **Chaque valeur de référence porte sa source** (nom du texte, lien quand le PRD en donne un).
-- **Toute autre valeur est une hypothèse du simulateur** : elle porte `provenance: "hypothese"` et une note qui l'explique. Exemples : profil de niveau d'une source, sensibilité d'un micro générique.
+- **Toute autre valeur est une hypothèse du simulateur** : elle est inscrite dans la liste `assumptions` de l'appareil (chemin du champ concerné et note qui l'explique ; voir D-012). Exemples : profil de niveau d'une source, sensibilité d'un micro générique.
 - **Tu n'inventes jamais une valeur.** Si une valeur manque, le champ reste absent et tu le signales au chef de projet.
 - **Aucun nom de marque** dans les données : les équipements sont génériques.
 

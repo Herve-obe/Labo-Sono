@@ -8,12 +8,12 @@ import { fr } from 'zod/locales';
 // Messages de Zod en français : ils sont lus par la personne qui écrit un fichier de données. Le
 // réglage est global à Zod.
 //
-// Il est fait ici, et non dans un fichier à part, pour une raison précise : le package.json du
-// paquet déclare « sideEffects: false », et la version construite de l'application retire alors
-// tout fichier dont aucune valeur exportée ne sert. Un fichier qui ne ferait que ce réglage
-// disparaît (vérifié : les messages repassent en anglais). Ce fichier-ci est utilisé par chaque
-// fichier de schéma, qui y prend parseCollection : le réglage est donc toujours fait avant la
-// première validation.
+// Il est fait ici, et non dans un fichier à part, pour une raison précise : un outil de
+// construction peut retirer un fichier dont aucune valeur exportée ne sert, et un fichier qui ne
+// ferait que ce réglage disparaîtrait alors (les messages repasseraient en anglais). Ce fichier-ci
+// est utilisé par chaque fichier de schéma, qui y prend parseCollection : le réglage est donc
+// toujours fait avant la première validation. Pour la même raison, le package.json du paquet ne
+// déclare pas « sideEffects: false ».
 z.config(fr());
 
 // Erreur de contenu : une ligne par problème, de la forme « <source> : <chemin> : <message> ».
