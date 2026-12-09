@@ -20,14 +20,19 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 
 **Critère d'acceptation du PRD** : un commit déploie le site ; l'application s'installe et s'ouvre hors ligne.
 
-| #   | Tâche                                                                                                  | Agent          | État    |
-| --- | ------------------------------------------------------------------------------------------------------ | -------------- | ------- |
-| 1   | `CLAUDE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, six définitions dans `.claude/agents/`           | chef-de-projet | fait    |
-| 2   | Tests d'acceptation écrits avant le code (Vitest et Playwright)                                        | testeur        | à faire |
-| 3   | Dépôt en trois paquets, TypeScript strict, contrôle de style, scripts                                  | chef-de-projet | fait    |
-| 4   | Squelette du moteur : types du domaine, protocole de messages, appel depuis un Web Worker              | moteur         | à faire |
-| 5   | Schémas Zod et données de référence (PRD, sections 3, 5, 6 et 7)                                       | contenu        | à faire |
-| 6   | PWA vide : cinq vues, thème, résolution minimale, manifeste, icône, service worker, polices embarquées | interface      | à faire |
-| 7   | Intégration continue GitHub Actions                                                                    | chef-de-projet | à faire |
-| 8   | Déploiement automatique sur GitHub Pages, avec aperçu par branche                                      | chef-de-projet | à faire |
-| 9   | Relecture de la branche entière, puis corrections                                                      | relecteur      | à faire |
+| #   | Tâche                                                                                                  | Agent                              | État     |
+| --- | ------------------------------------------------------------------------------------------------------ | ---------------------------------- | -------- |
+| 1   | `CLAUDE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, six définitions dans `.claude/agents/`           | chef-de-projet                     | fait     |
+| 2   | Tests d'acceptation écrits avant le code (Vitest et Playwright)                                        | testeur                            | fait     |
+| 3   | Dépôt en trois paquets, TypeScript strict, contrôle de style, scripts                                  | chef-de-projet                     | fait     |
+| 4   | Squelette du moteur : types du domaine, protocole de messages, appel depuis un Web Worker              | moteur                             | fait     |
+| 5   | Schémas Zod et données de référence (PRD, sections 3, 5, 6 et 7)                                       | contenu                            | fait     |
+| 6   | PWA vide : cinq vues, thème, résolution minimale, manifeste, icône, service worker, polices embarquées | interface                          | fait     |
+| 7   | Intégration continue GitHub Actions                                                                    | chef-de-projet                     | fait     |
+| 8   | Déploiement automatique sur GitHub Pages, avec aperçu par branche                                      | chef-de-projet                     | fait     |
+| 9   | Relecture de la branche entière, puis corrections                                                      | relecteur                          | fait     |
+| 10  | Tests des réserves du relecteur, puis corrections (script de publication, verrous, interface)          | testeur, interface, chef-de-projet | en cours |
+
+**Reste à faire par Hervé** : activer GitHub Pages (`docs/DEPLOIEMENT.md`), tester l'aperçu, valider le lot.
+
+**Reporté aux lots suivants** : voir les points ouverts O-6 à O-9 et la décision D-012 dans `docs/DECISIONS.md`.

@@ -14,6 +14,8 @@ Ce fichier est lu par tous les agents avant d'agir. Il résume le PRD ; il ne le
 | `docs/reference/labo-reseau-audio.html` | Référence pour le mode examen, les 5 niveaux, la correction par exigences et le style d'interface. On s'en inspire ; on ne copie pas de code tel quel sans le dire à Hervé. Ne jamais le modifier. |
 | `docs/reference/analyse/`               | Synthèses de lecture de la référence (4 parties). À lire avant d'ouvrir le fichier HTML, qui pèse 4054 lignes.                                                                                     |
 | `docs/DECISIONS.md`                     | Journal daté des décisions techniques.                                                                                                                                                             |
+| `docs/lots/`                            | Contrat de chaque lot (exports, identifiants de test, formes de données), écrit avant les tests.                                                                                                   |
+| `docs/DEPLOIEMENT.md`                   | Fonctionnement du déploiement et réglage GitHub Pages à faire par Hervé, clic par clic.                                                                                                            |
 | `docs/PROGRESS.md`                      | État de chaque lot et découpage en tâches.                                                                                                                                                         |
 
 ## Résumé du PRD
@@ -44,7 +46,7 @@ Sens des dépendances : `app` dépend de `engine` et de `content` ; `content` n'
 ## Conventions
 
 - **Langues** : interface en français ; code et identifiants en anglais ; commentaires en français.
-- **Valeurs techniques** : uniquement celles du PRD ou des normes qu'il cite (section 6). Toute autre valeur est une **hypothèse du simulateur** : elle est marquée comme telle dans les données (`provenance: "hypothese"`), dans le code (commentaire `HYPOTHÈSE DU SIMULATEUR`) et dans le Mémo.
+- **Valeurs techniques** : uniquement celles du PRD ou des normes qu'il cite (section 6). Toute autre valeur est une **hypothèse du simulateur** : elle est marquée comme telle dans les données (liste `assumptions` de l'appareil : chemin du champ concerné et note ; voir D-012), dans le code (commentaire `HYPOTHÈSE DU SIMULATEUR`) et dans le Mémo.
 - **Unités** : SI. Niveaux en dBu (0 dBu = 0,775 V eff.), dBV (0 dBV = 1 V eff.) et dBFS. Ligne pro à +4 dBu, ligne grand public à -10 dBV.
 - **Marques** : aucun nom de marque, aucun logo, aucune reproduction d'interface réelle dans l'application (noms de menus, dispositions, couleurs propres à un fabricant).
 - **Identité visuelle** : palette et polices du Labo Réseau Audio (accord d'Hervé du 09/12/2026). Polices embarquées, aucune requête vers l'extérieur.

@@ -15,22 +15,26 @@ Chaque décision est datée et numérotée. Une décision ne contredit jamais le
 - **Contexte** : le PRD laisse le choix entre Cloudflare Pages et GitHub Pages. Le dépôt était privé, ce qui excluait GitHub Pages en offre gratuite. Hervé a passé le dépôt en public le 09/12/2026.
 - **Décision** : GitHub Pages, déployé par GitHub Actions. Aucun compte supplémentaire, aucun secret.
 - **Conséquence** : le code source est lisible par tous. La licence reste propriétaire (PRD, décision 10) : un dépôt public sans licence d'utilisation ne donne aucun droit de réutilisation.
-- **À confirmer par Hervé** : ce choix est déduit de sa réponse « je viens de passer le dépôt en public ». Le passage à Cloudflare Pages reste possible en changeant un seul fichier (`.github/workflows/deploy.yml`).
+- **À confirmer par Hervé** : ce choix est déduit de sa réponse « je viens de passer le dépôt en public ». Le passage à Cloudflare Pages reste possible en changeant l'étape de publication (`.github/workflows/ci.yml` et `scripts/deploy-pages.sh`).
+- **Réglage à faire par Hervé** : activer GitHub Pages sur la branche `gh-pages` (procédure clic par clic dans `docs/DEPLOIEMENT.md`). Tant que ce réglage n'est pas fait, le site répond « 404 ».
 
 ### D-003 : aperçu de chaque branche de lot
 
 - **Contexte** : Hervé valide un lot avant sa fusion dans `main` (règle 9). GitHub Pages ne publie qu'un seul site par dépôt.
 - **Décision** : le site est stocké dans la branche `gh-pages`. `main` est publiée à la racine ; chaque branche `lot/...` est publiée dans `apercu/<nom-de-branche>/` (la barre oblique devient un tiret). Le service worker de la racine ne gère pas les adresses sous `apercu/`.
+- **Précision du 09/12/2026 (relecture)** : une page d'aperçu peut être contrôlée un court instant par le service worker de la racine, qui ne sert rien pour `apercu/`. L'application n'annonce donc « Disponible hors ligne » que lorsque le service worker actif a exactement la portée de l'application.
 
 ### D-004 : identité visuelle reprise du Labo Réseau Audio
 
 - **Décision d'Hervé** : la palette de couleurs (thèmes clair et sombre) et les trois polices (Barlow Condensed, Barlow, JetBrains Mono) du Labo Réseau Audio sont reprises telles quelles.
 - **Mise en oeuvre** : les polices sont embarquées dans l'application (paquets `@fontsource`, licence SIL OFL 1.1) pour le fonctionnement hors ligne. Aucune requête vers un serveur de polices.
+- **Reprise de code, à signaler à Hervé (règle « pas de copie sans le dire »)** : au-delà des couleurs et des polices, quelques règles CSS de mise en forme reprennent presque mot pour mot celles de la référence (lignes 46 à 57 de `labo-reseau-audio.html`) : barre du haut (`.top`), marque (`.brand`), barre de navigation (`.nav`, `.nav button`), contour de focus, classe `.mono`. Aucun code JavaScript de la référence n'est repris.
 
 ### D-005 : site non indexé jusqu'à la V1 publique
 
 - **Décision d'Hervé** : une adresse non référencée suffit avant le test avec les étudiants.
-- **Mise en oeuvre** : balise `noindex` et fichier `robots.txt` qui interdit l'indexation. À retirer au lot L8, au moment de la publication.
+- **Mise en oeuvre** : balise `noindex` dans la page. À retirer au lot L8, au moment de la publication.
+- **Limite connue** : le fichier `robots.txt` livré avec l'application est sans effet sur GitHub Pages, car les robots ne lisent que le `robots.txt` placé à la racine de l'hôte (`herve-obe.github.io/robots.txt`), et le site vit dans le sous-dossier `/Labo-Sono/`. Seule la balise `noindex` protège le site. Le fichier est gardé pour le cas d'un hébergement à la racine d'un domaine.
 
 ### D-006 : outils et versions
 
@@ -63,7 +67,7 @@ Chaque décision est datée et numérotée. Une décision ne contredit jamais le
 ### D-009 : résolution minimale mesurée sur la zone d'affichage
 
 - **Contexte** : le PRD fixe « 1280 × 720 pixels CSS de fenêtre de navigateur » et conseille le plein écran sur un écran 1366 × 768.
-- **Décision** : la mesure porte sur la zone d'affichage de la page (`innerWidth` × `innerHeight`). En dessous de 1280 de large ou de 720 de haut, l'application affiche un message et n'ouvre pas les vues de travail. Le message conseille le plein écran (touche F11).
+- **Décision** : la mesure porte sur la zone d'affichage de la page (`innerWidth` × `innerHeight`). En dessous de 1280 de large ou de 720 de haut, l'application affiche un message et n'ouvre pas les vues de travail. Le message conseille le plein écran (touche F11 ; raccourci macOS ajouté après relecture).
 
 ### D-010 : schémas de données du lot L0
 
@@ -71,12 +75,61 @@ Chaque décision est datée et numérotée. Une décision ne contredit jamais le
 - Schémas en première version, à enrichir par les lots qui les utilisent : équipement et ports (L1), câble (L1), gabarit de scène et exercice guidé (L6). Le comportement d'injection des pannes arrive au lot L6.
 - Le micro et le câble d'exemple du lot L0 ne servent qu'à éprouver les schémas ; toute valeur sans source officielle est marquée « hypothèse du simulateur ».
 
+### D-011 : contrat de lot versé au dépôt
+
+- **Contexte** : le code et les tests du lot L0 citent un « contrat du lot L0 » qui n'existait que dans les notes de travail du chef de projet.
+- **Décision** : le contrat de chaque lot est versé dans `docs/lots/<lot>-contrat.md` avant l'écriture des tests. Il fixe ce que le PRD ne nomme pas et dont les agents ont besoin pour travailler séparément.
+- **Choix portés par le contrat du lot L0** (aucun ne touche une valeur technique du PRD) :
+  - genre des connecteurs : `male`, `female` (le PRD exige de refuser « ce qui est mécaniquement impossible » sans nommer le genre) ;
+  - ordre et identifiants des listes de constantes du moteur (connecteurs, natures de signal, unités, familles d'équipement, provenances) ;
+  - protocole de messages du moteur réduit à `ping` et `pong` au lot L0, avec des erreurs en français et sans exception levée ;
+  - identifiants de test de l'interface (`data-testid`) et clé de mémorisation du thème (`labo-sono-theme`).
+- **Identifiants des vues** : `plateau`, `console`, `racks`, `exercices`, `memo`. Ce sont les noms des cinq vues du PRD (section 9), gardés tels quels pour la traçabilité, alors que la convention demande des identifiants en anglais. Écart assumé, limité à ces cinq noms.
+
+### D-012 : marquage des hypothèses du simulateur dans les données
+
+- **Décision** : dans une fiche d'équipement, toute valeur qui ne vient ni du PRD ni d'une norme qu'il cite est inscrite dans la liste `assumptions` de la fiche : chemin du champ concerné et note reprise dans le Mémo. Le schéma refuse un chemin qui ne désigne aucun champ.
+- Les valeurs de référence (PRD, section 6) portent une `provenance` (`norme`, `reglementation`, `definition`, `prd`). La valeur `hypothese` y est refusée : une valeur de référence a toujours une source.
+- **Reste à faire au lot L1**, avant d'écrire le catalogue : faire refuser par le schéma toute valeur chiffrée d'un port (impédance, niveau, sensibilité) qui n'est ni sourcée ni inscrite dans `assumptions`. Aujourd'hui, rien ne l'impose.
+
+### D-013 : la DI et les adaptateurs sont des appareils
+
+- **Contexte** : le PRD (section 4) cite la boîte de direct et les adaptateurs XLR vers jack dans la phrase des câbles et connecteurs.
+- **Décision** : ils sont décrits comme des équipements (avec des ports), pas comme des connecteurs. Une DI transforme le signal (symétrisation, niveau, impédance) ; un adaptateur a deux connecteurs différents. Interprétation à confirmer au lot L1, quand le moteur les calculera.
+
+### D-014 : corrections après relecture du lot L0
+
+Le relecteur a validé la fusion sous réserve de trois corrections bloquantes. Elles sont faites :
+
+- **Script de publication** (`scripts/deploy-pages.sh`) : une panne passagère du clonage pouvait vider le site publié, parce que l'arrêt sur erreur était désactivé dans la fonction de publication. La fonction s'exécute maintenant dans un sous-shell qui s'arrête à la première erreur ; elle vérifie le dossier de travail avant toute suppression et la présence d'`index.html` avant chaque tentative. Scénario de panne rejoué sur un dépôt jetable : plus aucun fichier touché, publication réussie à la tentative suivante.
+- **Site non servi** : GitHub Pages n'était pas activé. La procédure pour Hervé est dans `docs/DEPLOIEMENT.md`.
+- **Documentation de suivi** : `PROGRESS.md` à jour, contrat versé (D-011), référence de fichier corrigée (D-002).
+
+Corrections non bloquantes retenues :
+
+- intégration continue : un groupe de concurrence par branche (un groupe unique faisait annuler le déploiement en attente d'une autre branche) ; le jeton d'écriture n'est plus laissé dans la configuration Git (`persist-credentials: false`), il n'est transmis qu'à l'étape de publication ;
+- verrous ESLint : le contenu ne peut importer du moteur que des types et des constantes ; dans le moteur, `Date` et les contournements de `Math.random` sont refusés ;
+- interface : repère sans couleur sur la vue active, contrastes du contour de focus et du texte d'erreur, état d'erreur si le service worker ne s'enregistre pas, raccourci de plein écran pour macOS (tests écrits avant les corrections).
+
+Réserves non traitées, en connaissance de cause :
+
+- les actions GitHub sont référencées par leur étiquette de version (`@v7`) et non par leur empreinte. Ce sont des actions officielles de GitHub ; l'épinglage par empreinte pourra être fait au lot L8 ;
+- la couleur de la barre du navigateur (`theme-color`) ne suit pas le thème choisi à la main (lot L8).
+
+### D-015 : retouche d'un test d'acceptation après écriture du code
+
+Le test « capture : fenêtre trop petite à 1024 × 700 » attend maintenant que le moteur et le cache hors ligne soient prêts avant de prendre la capture, comme les autres captures. Sans cette attente, l'image dépendait de la vitesse de la machine. Aucune vérification n'est retirée. Retouche faite par le chef de projet et validée par le relecteur.
+
 ## Points ouverts pour les lots suivants
 
-| #   | Point                                                                                                                                                                                                                                            | Lot concerné    |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| O-1 | Pénalités : le PRD (section 7) applique une pénalité pour tout nouveau problème créé. La référence ne l'applique qu'aux 10 exercices guidés (0,5 point par problème, plafond 1,5) ; les exercices générés ont une exigence « propre » à 1 point. | L6              |
-| O-2 | Le PRD exige que le générateur résolve chaque exercice avant de le proposer. La référence n'a pas de solveur : c'est un développement neuf.                                                                                                      | L6              |
-| O-3 | Le numéro d'exercice de la référence ne contient pas de version du générateur : toute évolution du générateur change les exercices derrière un même numéro.                                                                                      | L6, L7          |
-| O-4 | Le PRD cite une « interface USB » parmi les équipements, mais aucun câble USB dans la liste des câbles.                                                                                                                                          | L1              |
-| O-5 | « Attendus de l'épreuve » du référentiel du BTS : valeurs à relever par Hervé (PRD, section 6).                                                                                                                                                  | L8 au plus tard |
+| #   | Point                                                                                                                                                                                                                                                                                                   | Lot concerné    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| O-1 | Pénalités : le PRD (section 7) applique une pénalité pour tout nouveau problème créé. La référence ne l'applique qu'aux 10 exercices guidés (0,5 point par problème, plafond 1,5) ; les exercices générés ont une exigence « propre » à 1 point.                                                        | L6              |
+| O-2 | Le PRD exige que le générateur résolve chaque exercice avant de le proposer. La référence n'a pas de solveur : c'est un développement neuf.                                                                                                                                                             | L6              |
+| O-3 | Le numéro d'exercice de la référence ne contient pas de version du générateur : toute évolution du générateur change les exercices derrière un même numéro.                                                                                                                                             | L6, L7          |
+| O-4 | Le PRD cite une « interface USB » parmi les équipements, mais aucun câble USB dans la liste des câbles.                                                                                                                                                                                                 | L1              |
+| O-5 | « Attendus de l'épreuve » du référentiel du BTS : valeurs à relever par Hervé (PRD, section 6).                                                                                                                                                                                                         | L8 au plus tard |
+| O-6 | Mise à jour de l'application : en mode `autoUpdate`, toute page ouverte se recharge seule quand une nouvelle version est déployée, donc possiblement en plein travail ou en plein examen. À remplacer par une mise à jour proposée à l'utilisateur, jamais appliquée pendant un exercice ou un examen.  | L2, L7          |
+| O-7 | « speakON » et « etherCON » sont des marques déposées d'un fabricant de connecteurs. Le PRD les emploie (sections 4 et 7) et interdit par ailleurs tout nom de marque. Ils figurent aujourd'hui dans un libellé de panne et dans des identifiants de connecteurs. Question posée à Hervé le 09/12/2026. | L1              |
+| O-8 | Raccourcis clavier de changement de vue (PRD, section 9) : absents au lot L0, qui ne les exige pas.                                                                                                                                                                                                     | L2              |
+| O-9 | Identifiants des 31 pannes : inventés en anglais par l'agent contenu à partir des libellés du PRD. À relire avant d'écrire les injections.                                                                                                                                                              | L6              |

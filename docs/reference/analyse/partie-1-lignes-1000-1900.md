@@ -1,4 +1,4 @@
-# Labo Réseau Audio — analyse des lignes 1000 à 1900
+# Labo Réseau Audio : analyse des lignes 1000 à 1900
 
 Fichier : `/home/user/Labo-Sono/docs/reference/labo-reseau-audio.html`. Plage lue intégralement (1000 à 1900, quatre tranches consécutives, aucune ligne sautée). Ce qui est défini hors plage (avant 1000 ou après 1900) est signalé comme tel : je n'en connais que l'usage.
 

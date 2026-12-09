@@ -1,4 +1,4 @@
-# Partie 3 — lignes 2524 à 3280 de `labo-reseau-audio.html`
+# Partie 3 : lignes 2524 à 3280 de `labo-reseau-audio.html`
 
 Plage lue intégralement (2524 à 3280, quatre tranches contiguës, aucune ligne sautée). Les fonctions appelées mais définies ailleurs (`crit`, `subsDiag`, `sim.*`, `run`, `add`, `link`, `route`, `mflow`, `audioProfile`, `uniqueName`, `famSegs`, `usedDev`, `blkDesc`, `CATI`, `IOT`…) ne sont connues ici que par leur usage : ce que j'en dis est une déduction, signalée comme telle.
 
@@ -103,9 +103,9 @@ Une exigence est un objet `{t, pts, label, …}`. `evalReq(q)` renvoie `crit(lib
 | `uniform` | `key (fs, enc, pull), val` | Tous les appareils Dante ont `cfg[key]===val`. Binaire. |
 | `clean` | `pfx[]` | Aucune alerte de `sim.issues` (hors gravité `info`) dont la clé commence par un des préfixes ; `pfx` vide = aucune alerte du tout. Binaire. |
 | `leader` | `D` | `sim.dev[D.id].clock.role==='leader'` (résultat de l'élection simulée). Binaire. |
-| `sees` | — | PC de contrôle présent et relié ; chaque appareil Dante dans `sim.visible` et dans le même sous-réseau. Ratio. |
+| `sees` | (aucun) | PC de contrôle présent et relié ; chaque appareil Dante dans `sim.visible` et dans le même sous-réseau. Ratio. |
 | `red` | `devs[]` | Par appareil : mode redondant, port S câblé, lien actif, réseau secondaire distinct du primaire ; moins 0,5 si un pont relie les deux réseaux. |
-| `switch` | — | Chaque switch utilisé : administrable, pas d'EEE sur port câblé, QoS, IGMP ; ratio × 0,75 si aucun querier. |
+| `switch` | (aucun) | Chaque switch utilisé : administrable, pas d'EEE sur port câblé, QoS, IGMP ; ratio × 0,75 si aucun querier. |
 | `mcast` | `items:[{T, ch[], label}]` | Chaque voie listée appartient à un flux multicast. Ratio. |
 | `keepmc` | `n` | Il reste au moins `n` flux multicast. |
 | `lat` | `D, max` | Aucun canal en retard et latence ≤ `max`. Binaire. |
