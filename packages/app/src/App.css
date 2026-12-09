@@ -1,0 +1,15 @@
+/* Mise en page plein écran : barre haute, zone de travail qui prend la place restante, barre
+   d'état. Seule la zone de travail peut défiler, jamais la page. */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-inline: 16px;
+}
+
+.app-main {
+  flex: 1;
+  min-height: 0;
+  padding-block: 10px 12px;
+  overflow: auto;
+}

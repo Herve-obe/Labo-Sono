@@ -1,0 +1,203 @@
+[
+  {
+    "id": "alignment-level",
+    "label": "Niveau d'alignement numérique",
+    "text": "-18 dBFS = 0 dBu (signal sinusoïdal de 1 kHz)",
+    "quantities": [
+      {
+        "key": "digital",
+        "value": -18,
+        "unit": "dBFS"
+      },
+      {
+        "key": "analog",
+        "value": 0,
+        "unit": "dBu"
+      },
+      {
+        "key": "frequency",
+        "value": 1000,
+        "unit": "Hz"
+      }
+    ],
+    "source": {
+      "name": "EBU R 68"
+    },
+    "provenance": "norme"
+  },
+  {
+    "id": "programme-loudness",
+    "label": "Loudness d'un programme diffusé",
+    "text": "-23 LUFS, tolérance ±0,5 LU hors direct",
+    "quantities": [
+      {
+        "key": "target",
+        "value": -23,
+        "unit": "LUFS"
+      },
+      {
+        "key": "tolerance",
+        "value": 0.5,
+        "unit": "LU"
+      }
+    ],
+    "source": {
+      "name": "EBU R 128",
+      "url": "https://tech.ebu.ch/docs/r/r128v4_0.pdf"
+    },
+    "provenance": "norme"
+  },
+  {
+    "id": "max-true-peak",
+    "label": "Crête vraie maximale",
+    "text": "-1 dBTP",
+    "quantities": [
+      {
+        "key": "max",
+        "value": -1,
+        "unit": "dBTP"
+      }
+    ],
+    "source": {
+      "name": "EBU R 128",
+      "url": "https://tech.ebu.ch/docs/r/r128v4_0.pdf"
+    },
+    "provenance": "norme"
+  },
+  {
+    "id": "loudness-measurement",
+    "label": "Mesure du loudness et de la crête vraie",
+    "text": "Algorithme normalisé",
+    "quantities": [],
+    "source": {
+      "name": "ITU-R BS.1770"
+    },
+    "provenance": "norme"
+  },
+  {
+    "id": "phantom-power",
+    "label": "Alimentation fantôme P48",
+    "text": "48 V ± 4 V",
+    "quantities": [
+      {
+        "key": "nominal",
+        "value": 48,
+        "unit": "V"
+      },
+      {
+        "key": "tolerance",
+        "value": 4,
+        "unit": "V"
+      }
+    ],
+    "source": {
+      "name": "IEC 61938"
+    },
+    "provenance": "norme"
+  },
+  {
+    "id": "public-exposure",
+    "label": "Exposition du public aux sons amplifiés",
+    "text": "102 dB(A) et 118 dB(C) sur 15 min ; 94 dB(A) et 104 dB(C) pour les activités destinées aux enfants jusqu'à 6 ans",
+    "quantities": [
+      {
+        "key": "laeq",
+        "value": 102,
+        "unit": "dB(A)"
+      },
+      {
+        "key": "lceq",
+        "value": 118,
+        "unit": "dB(C)"
+      },
+      {
+        "key": "duration",
+        "value": 15,
+        "unit": "min"
+      },
+      {
+        "key": "childLaeq",
+        "value": 94,
+        "unit": "dB(A)"
+      },
+      {
+        "key": "childLceq",
+        "value": 104,
+        "unit": "dB(C)"
+      },
+      {
+        "key": "childMaxAge",
+        "value": 6,
+        "unit": "ans"
+      }
+    ],
+    "source": {
+      "name": "Décret n° 2017-1244 du 7 août 2017",
+      "url": "https://www.legifrance.gouv.fr/eli/decret/2017/8/7/2017-1244/jo/texte"
+    },
+    "provenance": "reglementation"
+  },
+  {
+    "id": "reference-pressure",
+    "label": "Pression acoustique de référence",
+    "text": "94 dB SPL = 1 Pa (0 dB SPL = 20 µPa)",
+    "quantities": [
+      {
+        "key": "splAtOnePascal",
+        "value": 94,
+        "unit": "dB SPL"
+      },
+      {
+        "key": "zeroDbSpl",
+        "value": 20,
+        "unit": "µPa"
+      }
+    ],
+    "source": {
+      "name": "Définition"
+    },
+    "provenance": "definition"
+  },
+  {
+    "id": "electrical-levels",
+    "label": "Niveaux électriques",
+    "text": "0 dBu = 0,775 V eff. ; 0 dBV = 1 V eff.",
+    "quantities": [
+      {
+        "key": "zeroDbu",
+        "value": 0.775,
+        "unit": "V eff."
+      },
+      {
+        "key": "zeroDbv",
+        "value": 1,
+        "unit": "V eff."
+      }
+    ],
+    "source": {
+      "name": "Définition"
+    },
+    "provenance": "definition"
+  },
+  {
+    "id": "line-levels",
+    "label": "Niveaux ligne",
+    "text": "ligne pro à +4 dBu (1,228 V eff.), ligne grand public à -10 dBV (0,316 V eff.)",
+    "quantities": [
+      {
+        "key": "professional",
+        "value": 4,
+        "unit": "dBu"
+      },
+      {
+        "key": "consumer",
+        "value": -10,
+        "unit": "dBV"
+      }
+    ],
+    "source": {
+      "name": "PRD, conventions"
+    },
+    "provenance": "prd"
+  }
+]

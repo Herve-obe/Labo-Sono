@@ -1,0 +1,21 @@
+/* Vue vide : un panneau qui occupe toute la zone de travail. */
+.view {
+  height: 100%;
+  padding: 16px 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.view h1 {
+  margin: 0 0 6px;
+  font: 700 30px/1.1 var(--f-disp);
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+}
+
+.view .lead {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--muted);
+}

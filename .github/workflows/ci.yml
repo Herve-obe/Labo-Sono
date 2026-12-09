@@ -1,0 +1,165 @@
+# Intégration continue et déploiement de Labo Sono.
+#
+# À chaque commit poussé sur main ou sur une branche de lot :
+#   1. vérification : types, style, tests unitaires, parcours Playwright et captures ;
+#   2. déploiement sur GitHub Pages, seulement si la vérification est au vert :
+#        - main          -> racine du site          (https://<compte>.github.io/<dépôt>/)
+#        - lot/L0-socle  -> apercu/lot-L0-socle/    (pour tester un lot avant sa fusion)
+#
+# Le site est stocké dans la branche gh-pages. Aucun secret n'est nécessaire.
+name: Vérification et déploiement
+
+on:
+  push:
+    branches:
+      - main
+      - 'lot/**'
+  pull_request:
+  delete:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    name: Vérifier (types, style, tests, parcours)
+    if: github.event_name != 'delete'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Activer pnpm (version fixée dans package.json)
+        run: corepack enable
+
+      - name: Installer les dépendances
+        run: pnpm install --frozen-lockfile
+
+      - name: Vérifier les types
+        run: pnpm typecheck
+
+      - name: Contrôler le style
+        run: pnpm lint
+
+      - name: Tests unitaires (Vitest)
+        run: pnpm test
+
+      - name: Installer le navigateur de test
+        run: pnpm --filter @labo-sono/app exec playwright install --with-deps chromium
+
+      - name: Parcours et captures (Playwright)
+        run: pnpm e2e
+
+      - name: Conserver les captures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: captures
+          path: docs/captures/
+          if-no-files-found: ignore
+
+      - name: Conserver le rapport Playwright en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapport-playwright
+          path: |
+            packages/app/playwright-report/
+            packages/app/test-results/
+          if-no-files-found: ignore
+
+  deployer:
+    name: Déployer sur GitHub Pages
+    needs: verifier
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Un déploiement à la fois par branche. GitHub ne garde qu'un travail en attente par groupe :
+    # un groupe commun à toutes les branches ferait annuler le déploiement d'une autre branche.
+    # Entre deux branches, c'est le script de publication qui gère la course (nouvelles tentatives).
+    concurrency:
+      group: deploiement-pages-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      # Le jeton n'est pas laissé dans la configuration Git : l'installation et la construction
+      # n'y ont pas accès. Il n'est transmis qu'à l'étape de publication.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Activer pnpm (version fixée dans package.json)
+        run: corepack enable
+
+      - name: Installer les dépendances
+        run: pnpm install --frozen-lockfile
+
+      - name: Calculer la destination
+        id: cible
+        env:
+          BRANCHE: ${{ github.ref_name }}
+          DEPOT: ${{ github.event.repository.name }}
+        run: |
+          if [ "$BRANCHE" = "main" ]; then
+            echo "dossier=" >> "$GITHUB_OUTPUT"
+            echo "base=/$DEPOT/" >> "$GITHUB_OUTPUT"
+          else
+            # lot/L0-socle -> lot-L0-socle ; seuls lettres, chiffres, point, tiret et tiret bas sont gardés
+            nom=$(printf '%s' "$BRANCHE" | tr '/' '-' | tr -c 'A-Za-z0-9._-' '-')
+            echo "dossier=apercu/$nom" >> "$GITHUB_OUTPUT"
+            echo "base=/$DEPOT/apercu/$nom/" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Construire l'application
+        env:
+          LABO_BASE: ${{ steps.cible.outputs.base }}
+        run: pnpm build
+
+      - name: Publier dans la branche gh-pages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DOSSIER: ${{ steps.cible.outputs.dossier }}
+          MESSAGE: 'Déploiement de ${{ github.ref_name }} (${{ github.sha }})'
+        run: bash scripts/deploy-pages.sh packages/app/dist "$DOSSIER" "$MESSAGE"
+
+      - name: Adresse du site
+        env:
+          BASE: ${{ steps.cible.outputs.base }}
+          COMPTE: ${{ github.repository_owner }}
+        run: |
+          compte=$(printf '%s' "$COMPTE" | tr 'A-Z' 'a-z')
+          echo "Site : https://$compte.github.io$BASE" >> "$GITHUB_STEP_SUMMARY"
+
+  nettoyer:
+    name: Retirer l'aperçu d'une branche supprimée
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'lot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: deploiement-pages-nettoyage-${{ github.event.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Retirer le dossier d'aperçu
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BRANCHE: ${{ github.event.ref }}
+        run: |
+          nom=$(printf '%s' "$BRANCHE" | tr '/' '-' | tr -c 'A-Za-z0-9._-' '-')
+          bash scripts/deploy-pages.sh --remove "apercu/$nom" "Retrait de l'aperçu de $BRANCHE"

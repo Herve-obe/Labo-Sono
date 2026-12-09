@@ -1,0 +1,13 @@
+node_modules
+dist
+dev-dist
+coverage
+pnpm-lock.yaml
+test-results
+playwright-report
+# Documents fournis par Hervé : jamais reformatés
+docs/PRD.md
+docs/reference/
+docs/captures/
+# Icônes générées
+packages/app/public/icons/

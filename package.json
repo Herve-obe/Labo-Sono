@@ -1,0 +1,35 @@
+{
+  "name": "labo-sono",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Labo Sono : simulateur pédagogique d'installation, de câblage, de routage et de réglages audio",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @labo-sono/app dev",
+    "build": "pnpm --filter @labo-sono/app build",
+    "preview": "pnpm --filter @labo-sono/app preview",
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.tests.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "e2e": "pnpm --filter @labo-sono/app e2e",
+    "icons": "pnpm --filter @labo-sono/app icons",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

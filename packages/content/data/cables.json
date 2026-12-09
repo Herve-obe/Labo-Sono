@@ -1,0 +1,11 @@
+[
+  {
+    "id": "xlr3-mf",
+    "label": "Câble XLR 3 points",
+    "ends": [
+      { "connector": "xlr3", "gender": "female" },
+      { "connector": "xlr3", "gender": "male" }
+    ],
+    "balanced": true
+  }
+]

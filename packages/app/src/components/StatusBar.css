@@ -1,0 +1,55 @@
+/* Barre d'état, en bas de la fenêtre. */
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: none;
+  padding-block: 6px 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+
+/* Pastille : anneau vide en attente, disque plein quand c'est prêt, carré plein en cas d'erreur,
+   tiret quand la fonction n'existe pas. La forme change avec l'état, pas seulement la couleur. */
+.status::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.status[data-state='ready']::before {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+/* Erreur : le texte la dit en toutes lettres, dans la couleur du texte courant et en plus gras.
+   Le rouge de la palette est réservé à la pastille : il est trop peu contrasté pour du texte. */
+.status[data-state='error'] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.status[data-state='error']::before {
+  border-color: var(--err);
+  background: var(--err);
+  border-radius: 1px;
+}
+
+.status[data-state='unsupported']::before {
+  height: 0;
+  border-width: 1px;
+  border-radius: 0;
+}
