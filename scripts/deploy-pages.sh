@@ -48,17 +48,38 @@ fi
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-publish_once() {
+# Une tentative de publication. Le corps s'exécute dans un sous-shell (parenthèses) :
+# le changement de dossier ne sort pas de la fonction, et `set -e` y arrête la tentative
+# à la première commande en échec. Pour que `set -e` reste actif, la fonction ne doit
+# JAMAIS être appelée dans un `if`, un `&&`, un `||` ou un `!` (bash l'y désactive).
+# Codes de retour : 0 = publié ou déjà à jour ; 75 = envoi refusé, à retenter ;
+# autre = échec d'une étape (réseau, copie), à retenter aussi.
+publish_once() (
+  set -euo pipefail
+
+  if [ "$MODE" = "publish" ] && [ ! -f "$SOURCE/index.html" ]; then
+    echo "Erreur : $SOURCE ne contient plus d'index.html." >&2
+    exit 1
+  fi
+
   rm -rf "$WORK/site"
   if git ls-remote --exit-code --heads "$REMOTE_URL" "$BRANCH" >/dev/null 2>&1; then
     git clone --quiet --depth 1 --branch "$BRANCH" "$REMOTE_URL" "$WORK/site"
   else
-    # Première publication : la branche n'existe pas encore.
+    # Soit la branche n'existe pas encore (première publication), soit le dépôt distant
+    # ne répond pas. On ne crée une branche neuve que si le dépôt répond bien.
+    git ls-remote "$REMOTE_URL" >/dev/null 2>&1
     git init --quiet --initial-branch "$BRANCH" "$WORK/site"
     git -C "$WORK/site" remote add origin "$REMOTE_URL"
   fi
 
   cd "$WORK/site"
+  # Garde-fou : aucune suppression en dehors de la copie de travail temporaire.
+  if [ "$(pwd -P)" != "$(cd "$WORK" && pwd -P)/site" ] || [ ! -d .git ]; then
+    echo "Erreur : dossier de travail inattendu ($(pwd -P))." >&2
+    exit 1
+  fi
+
   # Pas de traitement Jekyll : les fichiers sont servis tels quels.
   touch .nojekyll
 
@@ -76,25 +97,30 @@ publish_once() {
   git add --all
   if git diff --cached --quiet; then
     echo "Rien à publier : le site est déjà à jour."
-    cd - >/dev/null
-    return 0
+    exit 0
   fi
   git -c user.name="github-actions[bot]" \
     -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
     commit --quiet -m "$MESSAGE"
-  local status=0
-  git push --quiet origin "$BRANCH" || status=$?
-  cd - >/dev/null
-  return "$status"
-}
+  # Jamais d'envoi forcé : si une autre publication est passée entre-temps, on recommence.
+  git push --quiet origin "$BRANCH" || exit 75
+)
 
-# Si une autre publication est passée entre le clonage et l'envoi, on recommence.
 for attempt in 1 2 3 4; do
-  if publish_once; then
+  # Appel nu, hors de toute condition (voir le commentaire de publish_once).
+  set +e
+  publish_once
+  status=$?
+  set -e
+  if [ "$status" -eq 0 ]; then
     echo "Publication terminée."
     exit 0
   fi
-  echo "Envoi refusé (tentative $attempt) : nouvelle tentative."
+  if [ "$status" -eq 75 ]; then
+    echo "Envoi refusé (tentative $attempt) : nouvelle tentative."
+  else
+    echo "Échec d'une étape (tentative $attempt, code $status) : nouvelle tentative." >&2
+  fi
   sleep $((attempt * 3))
 done
 

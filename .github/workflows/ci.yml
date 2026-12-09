@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -80,12 +82,18 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-    # Un seul déploiement à la fois : deux branches ne doivent pas écrire gh-pages en même temps.
+    # Un déploiement à la fois par branche. GitHub ne garde qu'un travail en attente par groupe :
+    # un groupe commun à toutes les branches ferait annuler le déploiement d'une autre branche.
+    # Entre deux branches, c'est le script de publication qui gère la course (nouvelles tentatives).
     concurrency:
-      group: deploiement-pages
+      group: deploiement-pages-${{ github.ref }}
       cancel-in-progress: false
     steps:
+      # Le jeton n'est pas laissé dans la configuration Git : l'installation et la construction
+      # n'y ont pas accès. Il n'est transmis qu'à l'étape de publication.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -141,10 +149,12 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: deploiement-pages
+      group: deploiement-pages-nettoyage-${{ github.event.ref }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Retirer le dossier d'aperçu
         env:
