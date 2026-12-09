@@ -120,6 +120,17 @@ Réserves non traitées, en connaissance de cause :
 
 Le test « capture : fenêtre trop petite à 1024 × 700 » attend maintenant que le moteur et le cache hors ligne soient prêts avant de prendre la capture, comme les autres captures. Sans cette attente, l'image dépendait de la vitesse de la machine. Aucune vérification n'est retirée. Retouche faite par le chef de projet et validée par le relecteur.
 
+### D-016 : état hors ligne de la barre d'état
+
+- « Disponible hors ligne » n'est affiché que lorsque le service worker de l'application elle-même (même portée que son dossier de déploiement) est activé et contrôle la page.
+- Si le service worker ne peut pas s'enregistrer ou s'installer, la barre d'état affiche « Hors ligne : indisponible. L'application a besoin du réseau pour s'ouvrir. » au lieu de rester sur « préparation en cours ».
+- En développement (`pnpm dev`), il n'y a pas de service worker : la barre d'état affiche ce même état d'erreur. C'est attendu et sans effet sur la version déployée.
+- **Limites connues, reportées au point ouvert O-6** : à la première visite d'un aperçu alors que le site principal est déjà installé, la page se recharge une fois toute seule ; après un rechargement forcé (Ctrl + Maj + R), la page n'est contrôlée par aucun service worker et l'état reste « préparation en cours » jusqu'au rechargement suivant.
+
+### D-017 : test de bout en bout corrigé par le testeur
+
+Le test « contrôlée par un service worker de portée parente » lisait `navigator.serviceWorker.ready`, dont le résultat dépend du moment de sa première lecture par l'application. Il expirait avec la correction de l'interface alors que le comportement visé était atteint. Le testeur l'a réécrit pour lire le contrôleur et les enregistrements. Les assertions sur l'application sont inchangées, et le test échoue toujours contre l'ancien code (20 exécutions sur 20).
+
 ## Points ouverts pour les lots suivants
 
 | #   | Point                                                                                                                                                                                                                                                                                                   | Lot concerné    |
