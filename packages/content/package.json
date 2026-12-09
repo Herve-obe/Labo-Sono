@@ -5,7 +5,6 @@
   "description": "Contenu de Labo Sono : fichiers JSON validés par schémas Zod",
   "license": "UNLICENSED",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },

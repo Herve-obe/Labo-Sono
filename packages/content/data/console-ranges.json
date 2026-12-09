@@ -1,0 +1,34 @@
+[
+  {
+    "id": "A1",
+    "label": "Petite analogique",
+    "kind": "analog",
+    "release": "V1",
+    "capabilities": "8 à 16 entrées, EQ 3 bandes à médium semi-paramétrique, 2 à 4 aux, 1 effet interne, 48 V global",
+    "ergonomics": "Une commande par fonction, tout visible"
+  },
+  {
+    "id": "A2",
+    "label": "Grosse analogique",
+    "kind": "analog",
+    "release": "V2",
+    "capabilities": "24 à 48 entrées, EQ 4 bandes paramétrique, 8 à 16 aux, 8 groupes, matrices, VCA, inserts, mute groups, 48 V par voie",
+    "ergonomics": "Une commande par fonction, sections master séparées"
+  },
+  {
+    "id": "N1",
+    "label": "Numérique compacte",
+    "kind": "digital",
+    "release": "V1",
+    "capabilities": "32 à 48 voies, patch logiciel, dynamique par voie, 12 à 16 mix, DCA, scènes, racks d'effets, stagebox numérique",
+    "ergonomics": "Tranche sélectionnée, couches de faders, écran tactile"
+  },
+  {
+    "id": "N2",
+    "label": "Grosse numérique",
+    "kind": "digital",
+    "release": "V2",
+    "capabilities": "96 voies et plus, aliases et snapshots avancés, macros, matrices complètes, bus N-1 (mix-minus) dédiés pour duplex, téléphone, codecs et plateau TV, plusieurs stagebox",
+    "ergonomics": "Plusieurs écrans, banques personnalisables"
+  }
+]

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "conference",
+    "label": "Conférence et discours",
+    "release": "V1",
+    "scenarios": "Pupitre, table ronde 4 à 8 micros col de cygne, HF main et serre-tête, diffusion distribuée",
+    "skills": "Gain avant larsen, automixer, délais de ligne, enregistrement et sortie pour la vidéo"
+  },
+  {
+    "id": "concert-small",
+    "label": "Concert petite et moyenne jauge",
+    "release": "V1",
+    "scenarios": "Bar trio, groupe rock 5 musiciens, chorale, acoustique",
+    "skills": "Fiche technique, patch, retours en pré-fader, aux, inserts, effets, gestion du sub"
+  },
+  {
+    "id": "radio",
+    "label": "Plateau radio",
+    "release": "V2",
+    "scenarios": "Matinale 3 micros + invité téléphone, duplex par codec IP, podcast vidéo",
+    "skills": "N-1 (mix-minus), PFL, coupure HP studio à l'ouverture micro, lampe ON AIR, talkback, normes de diffusion"
+  },
+  {
+    "id": "concert-large",
+    "label": "Concert grande jauge",
+    "release": "V2",
+    "scenarios": "Festival : façade, retours séparés, splitter, ear monitors",
+    "skills": "Split actif et passif, deux consoles, gestion de la HF, multipistes"
+  },
+  {
+    "id": "tv",
+    "label": "Plateau TV et captation",
+    "release": "V3",
+    "scenarios": "Talk-show, captation de concert, émission en public",
+    "skills": "Mix antenne, clean feed, N-1 pour les duplex, ordres, intercom, synchro, sortie pour la régie vidéo"
+  },
+  {
+    "id": "theatre",
+    "label": "Théâtre et spectacle",
+    "release": "V3",
+    "scenarios": "Pièce avec micros HF, diffusion sonore, scènes mémorisées",
+    "skills": "Scènes et rappels, DCA par scène, lecteur de cues"
+  },
+  {
+    "id": "event",
+    "label": "Événementiel",
+    "release": "V3",
+    "scenarios": "Mariage, gala, soirée d'entreprise, DJ + discours",
+    "skills": "Plusieurs zones, sources grand public, adaptations de niveaux"
+  }
+]

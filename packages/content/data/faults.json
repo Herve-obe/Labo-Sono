@@ -1,0 +1,252 @@
+[
+  {
+    "id": "xlr-broken-conductor",
+    "category": "cabling-power-wireless",
+    "label": "Câble XLR avec un point coupé",
+    "symptom": "Voie faible et bruyante",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "stagebox-swapped-channels",
+    "category": "cabling-power-wireless",
+    "label": "Inversion de deux voies au boitier de scène",
+    "symptom": "« La caisse claire sort sur la voie du charley »",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "inverted-polarity",
+    "category": "cabling-power-wireless",
+    "label": "Polarité inversée sur un câble ou une enceinte",
+    "symptom": "Grave qui disparaît entre les deux enceintes",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "long-unbalanced-run",
+    "category": "cabling-power-wireless",
+    "label": "Liaison asymétrique sur une grande longueur",
+    "symptom": "Ronflette et bruit sur une source",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "ground-loop",
+    "category": "cabling-power-wireless",
+    "label": "Boucle de masse (ordinateur, vidéoprojecteur)",
+    "symptom": "Ronflette à 50 Hz dès qu'on branche l'ordinateur",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "speakon-nl4-wrong-pair",
+    "category": "cabling-power-wireless",
+    "label": "speakON NL4 câblé sur 2+/2- alors que l'ampli sort sur 1+/1-",
+    "symptom": "Enceinte muette, ampli qui indique du signal",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "phantom-missing",
+    "category": "cabling-power-wireless",
+    "label": "48 V oublié sur un statique ou une DI active",
+    "symptom": "Aucun signal sur la voie",
+    "minLevel": 1,
+    "release": "V1"
+  },
+  {
+    "id": "phantom-on-unsafe-source",
+    "category": "cabling-power-wireless",
+    "label": "48 V sur une source asymétrique ou un ruban ancien",
+    "symptom": "Bruit, risque pour le micro",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "dead-battery",
+    "category": "cabling-power-wireless",
+    "label": "Pile vide (DI, émetteur HF)",
+    "symptom": "Coupures puis plus de signal",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "wireless-frequency-mismatch",
+    "category": "cabling-power-wireless",
+    "label": "Émetteur et récepteur HF sur des fréquences différentes",
+    "symptom": "Micro HF muet",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "wireless-line-into-mic-input",
+    "category": "cabling-power-wireless",
+    "label": "Sortie ligne du récepteur HF sur une entrée micro",
+    "symptom": "Voix saturée même gain au minimum",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "gain-wrong",
+    "category": "console",
+    "label": "Gain trop haut ou trop bas",
+    "symptom": "Saturation ou souffle",
+    "minLevel": 1,
+    "release": "V1"
+  },
+  {
+    "id": "hpf-missing-on-vocals",
+    "category": "console",
+    "label": "Pas de HPF sur les micros de voix",
+    "symptom": "Bourdonnement et accrochage dans le grave",
+    "minLevel": 1,
+    "release": "V1"
+  },
+  {
+    "id": "pad-engaged",
+    "category": "console",
+    "label": "Pad enclenché par erreur",
+    "symptom": "Voie faible malgré le gain au maximum",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "muted-or-vca-down",
+    "category": "console",
+    "label": "Mute, mute group ou VCA/DCA à zéro",
+    "symptom": "Voie muette en façade",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "channel-not-routed-to-main",
+    "category": "console",
+    "label": "Voie non assignée au bus principal",
+    "symptom": "Signal au vumètre, rien en façade",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "monitor-send-post-fader",
+    "category": "console",
+    "label": "Envoi de retour en post-fader",
+    "symptom": "« Mon retour change quand tu bouges la façade »",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "talkback-to-main",
+    "category": "console",
+    "label": "Talkback assigné à la façade",
+    "symptom": "Le public entend les consignes de la régie",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "input-patch-wrong",
+    "category": "console",
+    "label": "Patch logiciel d'entrée erroné (N1)",
+    "symptom": "Mauvaise source sur une voie",
+    "minLevel": 2,
+    "consoleRange": "N1",
+    "release": "V1"
+  },
+  {
+    "id": "wrong-fader-layer",
+    "category": "console",
+    "label": "Mauvaise couche ou banque de faders (N1)",
+    "symptom": "« Le fader ne fait rien »",
+    "minLevel": 2,
+    "consoleRange": "N1",
+    "release": "V1"
+  },
+  {
+    "id": "solo-in-place-active",
+    "category": "console",
+    "label": "Solo en place (SIP) laissé actif",
+    "symptom": "La façade ne diffuse plus qu'une voie",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "insert-without-return",
+    "category": "console",
+    "label": "Insert enclenché sans appareil en retour",
+    "symptom": "Voie muette après le préampli",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "digital-link-unplugged",
+    "category": "digital-pa-feedback",
+    "label": "Liaison numérique scène-régie débranchée",
+    "symptom": "Toutes les voies de scène muettes",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "stagebox-clock-mismatch",
+    "category": "digital-pa-feedback",
+    "label": "Stagebox en horloge interne ou fréquence différente",
+    "symptom": "Clics réguliers, alerte de synchronisation",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "amp-input-attenuator-closed",
+    "category": "digital-pa-feedback",
+    "label": "Atténuateur d'entrée de l'ampli fermé",
+    "symptom": "Une enceinte muette",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "amp-load-below-minimum",
+    "category": "digital-pa-feedback",
+    "label": "Ampli chargé sous son impédance minimale",
+    "symptom": "Coupures, ampli en protection",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "sub-on-top-output",
+    "category": "digital-pa-feedback",
+    "label": "Sub sur la sortie du processeur prévue pour les tops",
+    "symptom": "Grave dans les tops, sub muet",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "processor-limiter-too-low",
+    "category": "digital-pa-feedback",
+    "label": "Limiteur du processeur réglé trop bas",
+    "symptom": "Niveau insuffisant malgré la console",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "delay-speakers-not-aligned",
+    "category": "digital-pa-feedback",
+    "label": "Délai des enceintes de rappel non réglé",
+    "symptom": "Son en double au fond de la salle",
+    "minLevel": 3,
+    "release": "V1"
+  },
+  {
+    "id": "monitor-feedback",
+    "category": "digital-pa-feedback",
+    "label": "Retour trop fort face à un micro cardioïde",
+    "symptom": "Larsen au retour du chanteur",
+    "minLevel": 2,
+    "release": "V1"
+  },
+  {
+    "id": "mix-minus-contains-own-voice",
+    "category": "digital-pa-feedback",
+    "label": "N-1 de l'invité contenant sa propre voix (V2)",
+    "symptom": "L'invité s'entend en écho",
+    "minLevel": 3,
+    "release": "V2"
+  }
+]

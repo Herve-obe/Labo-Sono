@@ -1,0 +1,27 @@
+[
+  {
+    "id": "mic-dynamic-vocal",
+    "family": "microphone",
+    "label": "Micro dynamique chant",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "sensitivity": { "value": 2, "unit": "mV/Pa" }
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : 2 mV/Pa est la sensibilité que le PRD (section 6) prend comme exemple pour un micro générique. Cette valeur n'a pas de source officielle et ne décrit aucun micro réel."
+      }
+    ]
+  }
+]

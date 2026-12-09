@@ -1,0 +1,32 @@
+[
+  {
+    "level": 1,
+    "title": "Réglage guidé",
+    "start": "Installation câblée et routée",
+    "task": "Gains, 48 V, HPF, niveaux des retours"
+  },
+  {
+    "level": 2,
+    "title": "Une panne",
+    "start": "Installation complète avec 1 défaut",
+    "task": "Trouver et corriger sans casser le reste"
+  },
+  {
+    "level": 3,
+    "title": "Plusieurs pannes",
+    "start": "2 à 3 défauts de nature différente",
+    "task": "Diagnostiquer à partir des symptômes signalés"
+  },
+  {
+    "level": 4,
+    "title": "Terminer l'installation",
+    "start": "Environ 60 % du câblage et du routage retirés",
+    "task": "Compléter selon la fiche technique"
+  },
+  {
+    "level": 5,
+    "title": "Concevoir",
+    "start": "Plateau vide, matériel disponible listé",
+    "task": "Choisir, placer, câbler, router, régler selon le cahier des charges"
+  }
+]
