@@ -13,7 +13,7 @@
     "dev": "pnpm --filter @labo-sono/app dev",
     "build": "pnpm --filter @labo-sono/app build",
     "preview": "pnpm --filter @labo-sono/app preview",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.tests.json",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
