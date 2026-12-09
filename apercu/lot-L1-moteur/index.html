@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Site non indexé jusqu'à la V1 publique (décision D-005). -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      name="description"
+      content="Simulateur pédagogique de sonorisation : installation, câblage, routage et réglages, du micro à l'enceinte."
+    />
+    <!-- Couleur de fond des thèmes clair et sombre (variable --bg). -->
+    <meta name="theme-color" content="#E7EBF0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#10141A" media="(prefers-color-scheme: dark)" />
+    <title>Labo Sono</title>
+    <link rel="icon" href="/Labo-Sono/apercu/lot-L1-moteur/icons/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/Labo-Sono/apercu/lot-L1-moteur/icons/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/Labo-Sono/apercu/lot-L1-moteur/icons/apple-touch-icon.png" />
+    <script>
+      // Thème mémorisé, posé avant le premier affichage pour éviter un passage par l'autre thème.
+      // La clé et les valeurs sont celles de src/theme/theme.ts.
+      (function () {
+        try {
+          var theme = window.localStorage.getItem('labo-sono-theme');
+          if (theme === 'light' || theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', theme);
+          }
+        } catch (error) {
+          // Stockage indisponible : le thème suit le réglage du système.
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/Labo-Sono/apercu/lot-L1-moteur/assets/index-DqBm6HtO.js"></script>
+    <link rel="stylesheet" crossorigin href="/Labo-Sono/apercu/lot-L1-moteur/assets/index-CZv8Ilsg.css">
+  <link rel="manifest" href="/Labo-Sono/apercu/lot-L1-moteur/manifest.webmanifest"></head>
+  <body>
+    <div id="root"></div>
+    <noscript>Labo Sono a besoin de JavaScript pour fonctionner.</noscript>
+  </body>
+</html>
