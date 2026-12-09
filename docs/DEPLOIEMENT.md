@@ -37,12 +37,13 @@ Ne coche rien d'autre sur cette page (pas de domaine personnalisé).
 - l'adresse racine `https://herve-obe.github.io/Labo-Sono/` répondra « 404 » tant qu'aucun lot n'est fusionné dans `main`. Ce n'est pas une panne : avant la fusion, seule l'adresse d'aperçu existe ;
 - les libellés français ci-dessus sont ceux de la documentation de GitHub en français. Si ton écran est en anglais, suis les libellés entre parenthèses.
 
-## Point à vérifier après l'activation
+## Vérifié après l'activation (09/12/2026)
 
-La documentation de GitHub indique que les commits poussés par un workflow avec le jeton `GITHUB_TOKEN` ne déclenchent pas de construction GitHub Pages. Notre déploiement pousse dans `gh-pages` avec ce jeton. Je n'ai pas pu vérifier le comportement réel tant que Pages n'est pas activé sur ce dépôt.
+GitHub Pages a été activé par Hervé. Constaté ensuite :
 
-- À l'activation (étape 7), GitHub devrait publier l'état courant de `gh-pages`, et le premier aperçu s'afficher. C'est une hypothèse, non vérifiée sur ce dépôt : si l'aperçu ne s'affiche pas après dix minutes, dis-le-moi.
-- Au commit suivant, on contrôle que le site se met bien à jour. Si ce n'est pas le cas, le déploiement sera basculé sur la publication officielle par GitHub Actions (source « GitHub Actions » dans le même écran), en gardant `gh-pages` comme stockage des aperçus. Ce changement touche `ci.yml` et te demandera un nouveau clic dans le même écran (menu **Source**), que je te décrirai.
+- l'aperçu `apercu/lot-L0-socle/` répond et sert le dernier déploiement ;
+- après la fusion du lot L0 dans `main`, la racine du site a répondu moins de deux minutes après la fin du déploiement ;
+- chaque envoi du workflow dans `gh-pages` déclenche bien la publication (exécution « pages build and deployment » visible dans l'onglet Actions). La documentation de GitHub indique que les commits poussés avec le jeton `GITHUB_TOKEN` ne déclenchent pas de construction ; sur ce dépôt, la publication se fait. Si elle cessait un jour, le repli serait la source « GitHub Actions » dans le même écran de réglage.
 
 ## Sources
 
