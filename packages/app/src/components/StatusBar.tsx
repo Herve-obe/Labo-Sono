@@ -19,6 +19,7 @@ const OFFLINE_TEXT: Record<OfflineState, string> = {
   pending: 'Hors ligne : préparation en cours',
   ready: 'Disponible hors ligne',
   unsupported: 'Hors ligne : impossible avec ce navigateur',
+  error: "Hors ligne : indisponible. L'application a besoin du réseau pour s'ouvrir.",
 };
 
 export function StatusBar() {

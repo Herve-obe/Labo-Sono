@@ -30,6 +30,11 @@
   word-spacing: -0.25em;
 }
 
+/* Un raccourci à plusieurs touches ne se coupe pas en fin de ligne. */
+.min-resolution .keys {
+  white-space: nowrap;
+}
+
 .min-resolution kbd {
   padding: 1px 6px;
   border: 1px solid var(--line);

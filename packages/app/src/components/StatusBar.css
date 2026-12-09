@@ -35,8 +35,11 @@
   background: var(--ok);
 }
 
+/* Erreur : le texte la dit en toutes lettres, dans la couleur du texte courant et en plus gras.
+   Le rouge de la palette est réservé à la pastille : il est trop peu contrasté pour du texte. */
 .status[data-state='error'] {
-  color: var(--err);
+  color: var(--fg);
+  font-weight: 600;
 }
 
 .status[data-state='error']::before {

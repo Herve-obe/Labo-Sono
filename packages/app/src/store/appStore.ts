@@ -13,8 +13,9 @@ export type EngineStatus =
   | { state: 'ready'; engineVersion: string }
   | { state: 'error'; message: string };
 
-// Disponibilité hors ligne : en préparation, prête, ou impossible dans ce navigateur.
-export type OfflineState = 'pending' | 'ready' | 'unsupported';
+// Disponibilité hors ligne : en préparation, prête, impossible dans ce navigateur, ou indisponible
+// parce que le service worker n'a pas pu s'installer.
+export type OfflineState = 'pending' | 'ready' | 'unsupported' | 'error';
 
 interface AppState {
   activeView: ViewId;

@@ -24,8 +24,11 @@ export function MinResolutionNotice({ size }: MinResolutionNoticeProps) {
         pixels.
       </p>
       <p>
-        Agrandis la fenêtre ou passe en plein écran avec la touche <kbd>F11</kbd>. L'application
-        s'ouvrira dès que la fenêtre sera assez grande.
+        Agrandis la fenêtre ou passe en plein écran : touche <kbd>F11</kbd> sous Windows et Linux,{' '}
+        <span className="keys">
+          <kbd>Ctrl</kbd> + <kbd>Cmd</kbd> + <kbd>F</kbd>
+        </span>{' '}
+        sous macOS. L'application s'ouvrira dès que la fenêtre sera assez grande.
       </p>
     </section>
   );
