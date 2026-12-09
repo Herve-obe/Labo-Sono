@@ -1,0 +1,19 @@
+{
+  "name": "@labo-sono/content",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Contenu de Labo Sono : fichiers JSON validés par schémas Zod",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@labo-sono/engine": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
