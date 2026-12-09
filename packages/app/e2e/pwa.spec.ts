@@ -350,21 +350,33 @@ test.describe("service worker d'une autre portée", () => {
     expect(parent).toEqual({ scope: parentScope, scriptURL: parentScriptUrl });
 
     // 2. Première visite de l'application : elle est contrôlée par ce service worker étranger,
-    //    et le sien ne peut pas encore s'installer.
+    //    et le sien ne peut pas encore s'installer. La situation est lue sans passer par
+    //    navigator.serviceWorker.ready : cette promesse est créée à sa première lecture, et ce
+    //    qu'elle rend dépend du moment où l'application l'a lue, ou non, avant le test.
     await openApp(page);
     await expect.poll(() => held).toBeGreaterThanOrEqual(1);
-    const foreign = await page.evaluate(async () => {
-      const ready = await navigator.serviceWorker.ready;
-      // Deux images : l'interface a eu le temps d'afficher l'état qui découle de cette promesse.
+    const foreign = await page.evaluate(async (ownScope) => {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      // Deux images : l'interface a eu le temps d'afficher l'état qui découle de cette situation.
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       });
       return {
-        readyScope: ready.scope,
         controllerURL: navigator.serviceWorker.controller?.scriptURL ?? null,
+        // Scripts actifs, par portée : seul le service worker étranger est actif.
+        activeScripts: registrations
+          .filter((registration) => registration.active !== null)
+          .map((registration) => `${registration.scope} -> ${registration.active?.scriptURL}`),
+        ownActiveScript:
+          registrations.find((registration) => registration.scope === ownScope)?.active
+            ?.scriptURL ?? null,
       };
+    }, base);
+    expect(foreign).toEqual({
+      controllerURL: parentScriptUrl,
+      activeScripts: [`${parentScope} -> ${parentScriptUrl}`],
+      ownActiveScript: null,
     });
-    expect(foreign).toEqual({ readyScope: parentScope, controllerURL: parentScriptUrl });
 
     const status = page.getByTestId('offline-status');
     // Rien n'est en cache pour l'application : elle n'est pas disponible hors ligne.
@@ -376,17 +388,28 @@ test.describe("service worker d'une autre portée", () => {
     release();
     await expect(status).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
     await expect(status).toContainText('Disponible hors ligne');
-    const own = await page.evaluate(async (scope) => {
-      const registration = await navigator.serviceWorker.getRegistration(scope);
-      return {
-        scope: registration?.scope ?? null,
-        activeState: registration?.active?.state ?? null,
-        scriptURL: registration?.active?.scriptURL ?? null,
-      };
-    }, base);
-    expect(own.scope).toBe(base);
-    expect(own.activeState).toMatch(/^(activating|activated)$/);
-    expect(own.scriptURL).toBe(`${base}${SERVICE_WORKER_FILE}`);
+    // La page peut se recharger d'elle-même quand son service worker remplace le contrôleur
+    // étranger (mise à jour automatique : point ouvert O-6 de docs/DECISIONS.md, ni exigé ni
+    // interdit ici). Une lecture qui tombe pendant ce rechargement est refaite. L'état affiché et
+    // l'enregistrement sont lus au même instant, dans la page.
+    await expect(async () => {
+      const own = await page.evaluate(async (scope) => {
+        const registration = await navigator.serviceWorker.getRegistration(scope);
+        const shown = document.querySelector('[data-testid="offline-status"]');
+        return {
+          state: shown?.getAttribute('data-state') ?? null,
+          text: shown?.textContent ?? '',
+          scope: registration?.scope ?? null,
+          activeState: registration?.active?.state ?? null,
+          scriptURL: registration?.active?.scriptURL ?? null,
+        };
+      }, base);
+      expect(own.state).toBe('ready');
+      expect(own.text).toContain('Disponible hors ligne');
+      expect(own.scope).toBe(base);
+      expect(own.activeState).toMatch(/^(activating|activated)$/);
+      expect(own.scriptURL).toBe(`${base}${SERVICE_WORKER_FILE}`);
+    }).toPass({ timeout: 30_000 });
   });
 });
 
