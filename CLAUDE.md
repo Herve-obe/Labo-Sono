@@ -48,7 +48,7 @@ Sens des dépendances : `app` dépend de `engine` et de `content` ; `content` n'
 - **Langues** : interface en français ; code et identifiants en anglais ; commentaires en français.
 - **Valeurs techniques** : uniquement celles du PRD ou des normes qu'il cite (section 6). Toute autre valeur est une **hypothèse du simulateur** : elle est marquée comme telle dans les données (liste `assumptions` de l'appareil : chemin du champ concerné et note ; voir D-012), dans le code (commentaire `HYPOTHÈSE DU SIMULATEUR`) et dans le Mémo.
 - **Unités** : SI. Niveaux en dBu (0 dBu = 0,775 V eff.), dBV (0 dBV = 1 V eff.) et dBFS. Ligne pro à +4 dBu, ligne grand public à -10 dBV.
-- **Marques** : aucun nom de marque, aucun logo, aucune reproduction d'interface réelle dans l'application (noms de menus, dispositions, couleurs propres à un fabricant).
+- **Marques** : aucun nom de marque, aucun logo, aucune reproduction d'interface réelle dans l'application (noms de menus, dispositions, couleurs propres à un fabricant). Seule exception, décidée par Hervé (D-018) : les noms de connecteurs « speakON » et « etherCON », employés par le PRD, sont gardés tels quels.
 - **Identité visuelle** : palette et polices du Labo Réseau Audio (accord d'Hervé du 09/12/2026). Polices embarquées, aucune requête vers l'extérieur.
 - **Accessibilité** : information jamais portée par la seule couleur, navigation au clavier, animations réductibles, thèmes clair et sombre.
 - **Texte** : pas d'émojis ni de tirets cadratins dans l'interface et la documentation.

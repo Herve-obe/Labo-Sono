@@ -4,17 +4,17 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 
 ## Vue d'ensemble
 
-| Lot                 | Contenu (PRD, section 11)                                                                       | Branche             | État                             |
-| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------- | -------------------------------- |
-| L0 Socle            | Dépôt, intégration continue, PWA vide déployée, schémas de données                              | `lot/L0-socle`      | livré (en attente de validation) |
-| L1 Moteur de signal | Graphe, ports typés, câbles, propagation des niveaux, défauts électriques                       | `lot/L1-moteur`     | à faire                          |
-| L2 Plateau          | Vue Plateau, palette, câblage à la souris, sondes, annuler, export et import                    | `lot/L2-plateau`    | à faire                          |
-| L3 Console A1       | Moteur de mixage commun et surface petite analogique                                            | `lot/L3-console-a1` | à faire                          |
-| L4 Console N1       | Patch logiciel, couches, tranche sélectionnée, scènes, stagebox, synchronisation                | `lot/L4-console-n1` | à faire                          |
-| L5 Diffusion        | Processeur, amplis, enceintes, SPL, charge, larsen simplifié                                    | `lot/L5-diffusion`  | à faire                          |
-| L6 Exercices        | Générateur, pannes, exigences, correction, 5 niveaux, 2 modules, exercices guidés, bacs à sable | `lot/L6-exercices`  | à faire                          |
-| L7 Examen           | Portage du mode examen du Labo Réseau Audio                                                     | `lot/L7-examen`     | à faire                          |
-| L8 Finition         | Mémo, accessibilité, performances, test avec 3 à 5 étudiants                                    | `lot/L8-finition`   | à faire                          |
+| Lot                 | Contenu (PRD, section 11)                                                                       | Branche             | État    |
+| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------- | ------- |
+| L0 Socle            | Dépôt, intégration continue, PWA vide déployée, schémas de données                              | `lot/L0-socle`      | validé  |
+| L1 Moteur de signal | Graphe, ports typés, câbles, propagation des niveaux, défauts électriques                       | `lot/L1-moteur`     | à faire |
+| L2 Plateau          | Vue Plateau, palette, câblage à la souris, sondes, annuler, export et import                    | `lot/L2-plateau`    | à faire |
+| L3 Console A1       | Moteur de mixage commun et surface petite analogique                                            | `lot/L3-console-a1` | à faire |
+| L4 Console N1       | Patch logiciel, couches, tranche sélectionnée, scènes, stagebox, synchronisation                | `lot/L4-console-n1` | à faire |
+| L5 Diffusion        | Processeur, amplis, enceintes, SPL, charge, larsen simplifié                                    | `lot/L5-diffusion`  | à faire |
+| L6 Exercices        | Générateur, pannes, exigences, correction, 5 niveaux, 2 modules, exercices guidés, bacs à sable | `lot/L6-exercices`  | à faire |
+| L7 Examen           | Portage du mode examen du Labo Réseau Audio                                                     | `lot/L7-examen`     | à faire |
+| L8 Finition         | Mémo, accessibilité, performances, test avec 3 à 5 étudiants                                    | `lot/L8-finition`   | à faire |
 
 ## L0 Socle
 
@@ -33,6 +33,6 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 | 9   | Relecture de la branche entière, puis corrections                                                      | relecteur                          | fait |
 | 10  | Tests des réserves du relecteur, puis corrections (script de publication, verrous, interface)          | testeur, interface, chef-de-projet | fait |
 
-**Reste à faire par Hervé** : activer GitHub Pages (`docs/DEPLOIEMENT.md`), tester l'aperçu, valider le lot.
+**Validé par Hervé le 09/12/2026** (D-019) : GitHub Pages activé, lot fusionné dans `main`.
 
 **Reporté aux lots suivants** : voir les points ouverts O-6 à O-9 et la décision D-012 dans `docs/DECISIONS.md`.
