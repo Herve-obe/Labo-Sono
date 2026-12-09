@@ -4,5 +4,10 @@
     "lib": ["ES2022"],
     "types": ["node"]
   },
-  "include": ["packages/engine/tests", "packages/content/tests", "vitest.config.ts"]
+  "include": [
+    "packages/engine/tests",
+    "packages/content/tests",
+    "packages/*/src/**/*.test.ts",
+    "vitest.config.ts"
+  ]
 }
