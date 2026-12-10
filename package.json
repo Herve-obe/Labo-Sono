@@ -19,6 +19,7 @@
     "test": "vitest run",
     "e2e": "pnpm --filter @labo-sono/app e2e",
     "icons": "pnpm --filter @labo-sono/app icons",
+    "cases:l1": "node scripts/generate-l1-reference-cases.mjs && prettier --write docs/lots/L1-cas-de-reference.md docs/lots/L1-cas-de-reference.json",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm e2e"
   },
   "devDependencies": {

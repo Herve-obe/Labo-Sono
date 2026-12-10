@@ -183,6 +183,15 @@ Ces modèles sont utilisés par le cahier des 50 cas (`docs/lots/L1-cas-de-refer
 2. **Transformateur idéal** (DI passive, splitter). Tension divisée par le rapport ; impédance ramenée au primaire égale au carré du rapport multiplié par la charge. Aucune perte d'insertion.
 3. **Deux sorties en parallèle.** Chaque sortie est une source de tension en série avec son impédance ; chacune débite dans l'autre. Le moteur calcule l'affaiblissement de chaque signal et signale le défaut. Il ne simule pas l'échauffement ni la distorsion des étages de sortie.
 
+### Simplifications retenues sans question
+
+Elles sont écrites dans le contrat du lot (`docs/lots/L1-contrat.md`) et seront signalées dans le Mémo. Dis-le si l'une d'elles te gêne.
+
+- Une liaison entre un port symétrique et un port asymétrique ne change pas le niveau.
+- Avant le lot L3 (moteur de mixage), les signaux ne sont pas additionnés : un port qui en reçoit plusieurs affiche le plus fort.
+- Un micro capte une seule source.
+- Règle mécanique des connecteurs : un jack TS entre dans une embase TRS et inversement ; une fiche speakON NL2 entre dans une embase NL4, pas l'inverse ; une fiche RJ45 nue entre dans une embase etherCON, pas l'inverse.
+
 ## 7. Écart relevé entre le PRD et un texte officiel
 
 Le PRD (section 6) cite EBU R 128 dans sa version 4 : « -23 LUFS, tolérance ±0,5 LU hors direct ». La version en vigueur (v5, novembre 2023) écrit : -23,0 LUFS, tolérance de ±0,2 LU pour les erreurs de mesure, et ±1,0 LU pour les programmes en direct. Ce point ne touche pas le lot L1 (la sonie n'y est pas calculée). Il est noté au point ouvert O-11 pour qu'Hervé tranche avant la rédaction du Mémo.
