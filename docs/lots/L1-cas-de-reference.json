@@ -1,0 +1,790 @@
+{
+  "tolerance": {
+    "value": 0.1,
+    "unit": "dB"
+  },
+  "cases": [
+    {
+      "id": 1,
+      "group": "A. Conversions de niveaux",
+      "title": "Tension vers dBu",
+      "given": ["Tension : 1,228 V eff."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": 3.9979,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "group": "A. Conversions de niveaux",
+      "title": "Niveau grand public en dBu",
+      "given": ["Niveau : -10 dBV."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": -7.786,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "group": "A. Conversions de niveaux",
+      "title": "Tension de 2 V vers dBu",
+      "given": ["Tension : 2 V eff."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": 8.2346,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "group": "A. Conversions de niveaux",
+      "title": "Niveau professionnel en dBV",
+      "given": ["Niveau : +4 dBu."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": 1.786,
+          "unit": "dBV"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "group": "A. Conversions de niveaux",
+      "title": "Niveau d'alignement en numérique",
+      "given": ["Niveau analogique : 0 dBu.", "Alignement : -18 dBFS = 0 dBu."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": -18,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "group": "A. Conversions de niveaux",
+      "title": "Niveau professionnel en numérique",
+      "given": ["Niveau analogique : +4 dBu.", "Alignement : -18 dBFS = 0 dBu."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": -14,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "group": "A. Conversions de niveaux",
+      "title": "Niveau grand public en numérique",
+      "given": ["Niveau analogique : -10 dBV.", "Alignement : -18 dBFS = 0 dBu."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": -25.786,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "group": "A. Conversions de niveaux",
+      "title": "Conversion numérique vers analogique",
+      "given": ["Niveau numérique : -6 dBFS.", "Alignement : -18 dBFS = 0 dBu."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": 12,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "group": "B. Niveau de sortie à vide d’un microphone",
+      "title": "Exemple du PRD",
+      "given": ["Sensibilité : 2,0 mV/Pa.", "Niveau acoustique à la capsule : 94 dB SPL."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau à vide",
+          "value": -51.7654,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "group": "B. Niveau de sortie à vide d’un microphone",
+      "title": "Même micro, 20 dB de plus",
+      "given": ["Sensibilité : 2,0 mV/Pa.", "Niveau acoustique à la capsule : 114 dB SPL."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau à vide",
+          "value": -31.7654,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "group": "B. Niveau de sortie à vide d’un microphone",
+      "title": "Micro dynamique, source faible",
+      "given": ["Sensibilité : 1,5 mV/Pa.", "Niveau acoustique à la capsule : 74 dB SPL."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau à vide",
+          "value": -74.2642,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "group": "B. Niveau de sortie à vide d’un microphone",
+      "title": "Micro statique",
+      "given": ["Sensibilité : 25,0 mV/Pa.", "Niveau acoustique à la capsule : 94 dB SPL."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau à vide",
+          "value": -29.8272,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "group": "B. Niveau de sortie à vide d’un microphone",
+      "title": "Micro à ruban",
+      "given": ["Sensibilité : 0,5 mV/Pa.", "Niveau acoustique à la capsule : 94 dB SPL."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau à vide",
+          "value": -63.8066,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "group": "B. Niveau de sortie à vide d’un microphone",
+      "title": "Micro dynamique, niveau très fort",
+      "given": ["Sensibilité : 4,0 mV/Pa.", "Niveau acoustique à la capsule : 130 dB SPL."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau à vide",
+          "value": -9.7448,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "group": "B. Niveau de sortie à vide d’un microphone",
+      "title": "Niveau moyen et niveau de crête",
+      "given": [
+        "Sensibilité : 2,0 mV/Pa.",
+        "Niveau acoustique moyen à la capsule : 86 dB SPL.",
+        "Facteur de crête de la source : 14 dB."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau de crête à vide",
+          "value": -45.7654,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "group": "B. Niveau de sortie à vide d’un microphone",
+      "title": "Effet de la distance",
+      "given": [
+        "Sensibilité : 2,0 mV/Pa.",
+        "Source : 60 dB SPL à 1 m.",
+        "Distance de la capsule : 0,10 m."
+      ],
+      "model": "distance",
+      "results": [
+        {
+          "label": "Niveau à vide",
+          "value": -65.7654,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Micro sur la charge minimale",
+      "given": ["Impédance du micro : 200 Ω.", "Impédance d'entrée : 1 kΩ."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -1.5836,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Micro sur une entrée micro",
+      "given": ["Impédance du micro : 150 Ω.", "Impédance d'entrée : 2 kΩ."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -0.6282,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Micro sur une entrée micro de 3 kΩ",
+      "given": ["Impédance du micro : 200 Ω.", "Impédance d'entrée : 3 kΩ."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -0.5606,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Sortie ligne sur une entrée ligne",
+      "given": ["Impédance de sortie : 100 Ω.", "Impédance d'entrée : 10 kΩ."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -0.0864,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Guitare passive sur une entrée ligne",
+      "given": ["Impédance de l'instrument : 10 kΩ.", "Impédance d'entrée : 10 kΩ."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -6.0206,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Guitare passive sur une entrée instrument",
+      "given": ["Impédance de l'instrument : 10 kΩ.", "Impédance d'entrée : 1 MΩ."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -0.0864,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Guitare passive sur une entrée micro",
+      "given": ["Impédance de l'instrument : 10 kΩ.", "Impédance d'entrée : 2 kΩ."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -15.563,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Un micro sur deux entrées en parallèle",
+      "given": ["Impédance du micro : 200 Ω.", "Deux entrées de 2 kΩ en parallèle (câble en Y)."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -1.5836,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Un micro sur trois entrées en parallèle",
+      "given": ["Impédance du micro : 150 Ω.", "Trois entrées de 1,5 kΩ en parallèle."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -2.2789,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "group": "C. Pont diviseur entre impédance de source et impédance de charge",
+      "title": "Source et charge égales",
+      "given": ["Impédance de sortie : 600 Ω.", "Impédance d'entrée : 600 Ω."],
+      "model": null,
+      "results": [
+        {
+          "label": "Perte",
+          "value": -6.0206,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "group": "D. Chaînes micro, entrée et gain",
+      "title": "Micro, entrée et gain de 40 dB",
+      "given": [
+        "Micro : 2,0 mV/Pa, 200 Ω, 94 dB SPL à la capsule.",
+        "Entrée micro : 2 kΩ.",
+        "Gain : +40 dB."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau après le gain",
+          "value": -12.5933,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "group": "D. Chaînes micro, entrée et gain",
+      "title": "Gain nécessaire pour atteindre 0 dBu",
+      "given": ["Même chaîne que le cas précédent.", "Cible : 0 dBu après le gain."],
+      "model": null,
+      "results": [
+        {
+          "label": "Gain",
+          "value": 52.5933,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "group": "D. Chaînes micro, entrée et gain",
+      "title": "Voix forte, gain de 30 dB",
+      "given": [
+        "Micro : 2,0 mV/Pa, 150 Ω, 104 dB SPL à la capsule.",
+        "Entrée micro : 3 kΩ.",
+        "Gain : +30 dB."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau après le gain",
+          "value": -12.1892,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "group": "D. Chaînes micro, entrée et gain",
+      "title": "Micro statique sur une source forte, atténuateur de 20 dB",
+      "given": [
+        "Micro : 25,0 mV/Pa, 50 Ω, 120 dB SPL à la capsule.",
+        "Entrée micro : 2 kΩ.",
+        "Atténuateur (pad) : -20 dB. Gain : +20 dB."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau après le gain",
+          "value": -4.0417,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "group": "D. Chaînes micro, entrée et gain",
+      "title": "Micro à ruban, gain de 60 dB",
+      "given": [
+        "Micro : 0,5 mV/Pa, 300 Ω, 94 dB SPL à la capsule.",
+        "Entrée micro : 1,5 kΩ.",
+        "Gain : +60 dB."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau après le gain",
+          "value": -5.3903,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "group": "D. Chaînes micro, entrée et gain",
+      "title": "Micro, gain et conversion en numérique",
+      "given": [
+        "Micro : 2,0 mV/Pa, 200 Ω, 94 dB SPL à la capsule.",
+        "Entrée micro : 2 kΩ. Gain : +45 dB.",
+        "Alignement : -18 dBFS = 0 dBu."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": -25.5933,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "group": "D. Chaînes micro, entrée et gain",
+      "title": "Gain pour une crête à -12 dBFS",
+      "given": [
+        "Micro : 2,0 mV/Pa, 200 Ω.",
+        "Niveau acoustique moyen : 94 dB SPL ; facteur de crête : 14 dB.",
+        "Entrée micro : 2 kΩ. Cible : crête à -12 dBFS."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Gain",
+          "value": 44.5933,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "group": "D. Chaînes micro, entrée et gain",
+      "title": "Lecteur grand public sur une entrée ligne",
+      "given": [
+        "Source : -10 dBV à vide, impédance de sortie 1 kΩ.",
+        "Entrée ligne : 10 kΩ. Gain : +12 dB."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau après le gain",
+          "value": 3.3861,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "group": "E. Boîte de direct",
+      "title": "DI passive de rapport 12:1",
+      "given": ["Transformateur abaisseur de rapport 12:1, supposé idéal."],
+      "model": "transformateur",
+      "results": [
+        {
+          "label": "Gain en tension",
+          "value": -21.5836,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "group": "E. Boîte de direct",
+      "title": "DI passive de rapport 10:1",
+      "given": ["Transformateur abaisseur de rapport 10:1, supposé idéal."],
+      "model": "transformateur",
+      "results": [
+        {
+          "label": "Gain en tension",
+          "value": -20,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "group": "E. Boîte de direct",
+      "title": "Guitare passive, DI passive, entrée micro de 1,5 kΩ",
+      "given": [
+        "Guitare : -20,00 dBu à vide, 10 kΩ.",
+        "DI passive : transformateur 12:1, supposé idéal.",
+        "Entrée micro : 1,5 kΩ.",
+        "Gain : +40 dB."
+      ],
+      "model": "transformateur",
+      "results": [
+        {
+          "label": "Niveau après le gain",
+          "value": -1.9767,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "group": "E. Boîte de direct",
+      "title": "Guitare passive, DI passive, entrée micro de 1 kΩ",
+      "given": [
+        "Guitare : -20,00 dBu à vide, 10 kΩ.",
+        "DI passive : transformateur 12:1, supposé idéal.",
+        "Entrée micro : 1 kΩ."
+      ],
+      "model": "transformateur",
+      "results": [
+        {
+          "label": "Niveau à l'entrée micro",
+          "value": -42.1668,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "group": "E. Boîte de direct",
+      "title": "Guitare passive, DI active",
+      "given": [
+        "Guitare : -20 dBu à vide, 10 kΩ.",
+        "DI active : entrée 1 MΩ, gain 0 dB, sortie 150 Ω.",
+        "Entrée micro : 2 kΩ."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau à l'entrée micro",
+          "value": -20.7146,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "group": "E. Boîte de direct",
+      "title": "Clavier, DI active avec atténuateur",
+      "given": [
+        "Clavier : +4 dBu à vide, 100 Ω.",
+        "DI active : entrée 1 MΩ, atténuateur -20 dB, sortie 150 Ω.",
+        "Entrée micro : 1,5 kΩ."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau à l'entrée micro",
+          "value": -16.8287,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "group": "F. Sorties en parallèle et répartition",
+      "title": "Deux sorties identiques en parallèle",
+      "given": [
+        "Deux sorties ligne de 100 Ω reliées ensemble (câble en Y).",
+        "Entrée ligne : 10 kΩ."
+      ],
+      "model": "parallele",
+      "results": [
+        {
+          "label": "Perte sur chaque signal",
+          "value": -6.0639,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "group": "F. Sorties en parallèle et répartition",
+      "title": "Deux sorties différentes en parallèle",
+      "given": [
+        "Une sortie de 100 Ω et une sortie de 1 kΩ reliées ensemble.",
+        "Entrée ligne : 10 kΩ."
+      ],
+      "model": "parallele",
+      "results": [
+        {
+          "label": "Perte sur le signal de la sortie de 1 kΩ",
+          "value": -20.9065,
+          "unit": "dB"
+        },
+        {
+          "label": "Perte sur le signal de la sortie de 100 Ω",
+          "value": -0.9065,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "group": "F. Sorties en parallèle et répartition",
+      "title": "Splitter passif à transformateur 1:1",
+      "given": [
+        "Micro : 200 Ω.",
+        "Splitter passif : une sortie directe et une sortie isolée par un transformateur 1:1, supposé idéal.",
+        "Chaque sortie alimente une entrée micro de 2 kΩ."
+      ],
+      "model": "transformateur",
+      "results": [
+        {
+          "label": "Perte sur chaque sortie",
+          "value": -1.5836,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "group": "F. Sorties en parallèle et répartition",
+      "title": "Lecteur grand public, DI passive",
+      "given": [
+        "Lecteur (-10 dBV) : -7,79 dBu à vide, 1 kΩ.",
+        "DI passive : transformateur 12:1, supposé idéal.",
+        "Entrée micro : 1,5 kΩ."
+      ],
+      "model": "transformateur",
+      "results": [
+        {
+          "label": "Niveau à l'entrée micro",
+          "value": -29.4098,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "group": "G. Numérique, crêtes et chaînes complètes",
+      "title": "Écrêtage du convertisseur",
+      "given": [
+        "Niveau analogique à l’entrée du convertisseur : +20 dBu.",
+        "Alignement : -18 dBFS = 0 dBu, donc 0 dBFS = +18 dBu."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": 0,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "group": "G. Numérique, crêtes et chaînes complètes",
+      "title": "Crête en numérique après un gain de 50 dB",
+      "given": [
+        "Micro : 2,0 mV/Pa, 200 Ω.",
+        "Niveau acoustique de crête : 108 dB SPL.",
+        "Entrée micro : 2 kΩ. Gain : +50 dB."
+      ],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau de crête",
+          "value": -6.5933,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "group": "G. Numérique, crêtes et chaînes complètes",
+      "title": "Niveau moyen de la même chaîne",
+      "given": ["Même chaîne que le cas précédent.", "Niveau acoustique moyen : 94 dB SPL."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau moyen",
+          "value": -20.5933,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "group": "G. Numérique, crêtes et chaînes complètes",
+      "title": "Sortie analogique d’un appareil numérique",
+      "given": ["Niveau numérique : -20 dBFS.", "Sortie ligne : 100 Ω. Entrée suivante : 10 kΩ."],
+      "model": null,
+      "results": [
+        {
+          "label": "Niveau",
+          "value": -2.0864,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "group": "G. Numérique, crêtes et chaînes complètes",
+      "title": "Caisse claire en proximité",
+      "given": ["Source : crête de 120 dB SPL à 1 m.", "Micro dynamique : 1,5 mV/Pa, à 0,05 m."],
+      "model": "distance",
+      "results": [
+        {
+          "label": "Niveau de crête à vide",
+          "value": -2.2436,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "group": "G. Numérique, crêtes et chaînes complètes",
+      "title": "Chaîne complète : guitare, DI passive, multipaire, gain, convertisseur",
+      "given": [
+        "Guitare : -20 dBu à vide, 10 kΩ.",
+        "DI passive 12:1, supposée idéale. Multipaire : sans perte en V1.",
+        "Entrée micro : 2 kΩ. Gain : +35 dB. Alignement : -18 dBFS = 0 dBu."
+      ],
+      "model": "transformateur",
+      "results": [
+        {
+          "label": "Niveau",
+          "value": -24.8801,
+          "unit": "dBFS"
+        }
+      ]
+    }
+  ]
+}
