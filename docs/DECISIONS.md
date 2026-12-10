@@ -176,6 +176,25 @@ Réponses d'Hervé au plan du lot L1.
 
 - **Décision d'Hervé** : accord pour une page provisoire qui affiche les 50 cas de référence du lot L1 (valeur attendue, valeur calculée, écart). Elle sert à la validation du lot et sera retirée au lot L2.
 
+### D-026 : version locale, résultat de l'essai de faisabilité
+
+- **Contexte** : D-020 annonçait un essai. Il a été fait le 10/12/2026 sur une copie de travail ; rien n'est encore intégré à l'application.
+- **Résultat** : concluant. Une construction particulière (`vite build --mode singlefile`) produit un seul fichier `labo-sono.html` d'environ 470 ko (471 267 octets à l'essai), qui s'ouvre par double-clic, sans serveur et sans Internet. Le moteur tourne dans un Web Worker créé depuis le fichier lui-même ; les polices sont intégrées ; il n'y a pas de service worker.
+- **Vérifié** : 13 contrôles au vert sous Chromium sans écran, en `file://` (moteur prêt, cinq vues, thème, stockage local, aucune requête réseau). Dans la copie de travail : types, style, 285 tests unitaires et 236 parcours au vert.
+- **Non vérifié** : double-clic sur un poste réel (Chrome, Edge), Firefox, Safari, dialogues de choix de fichier, fichier marqué « téléchargé depuis Internet » par le système. Le fichier d'essai a été remis à Hervé pour un essai sur son poste.
+- **Limites connues sous `file://`** : le stockage du navigateur est partagé entre tous les fichiers ouverts depuis le disque ; l'application ne s'installe pas et ne se met pas à jour seule (on remplace le fichier) ; le dossier Rendus du mode examen (lot L7) devra être étudié à part.
+- **Conséquences** : la barre d'état reçoit un nouvel état « Version locale : fonctionne sans Internet » (`data-state="local"`), ce qui complète le contrat du lot L0. Le correctif de l'essai est gardé dans `docs/lots/essais/version-locale.patch`.
+- **Décision technique** : le fichier est construit par l'intégration continue et publié sur le site GitHub Pages du dépôt, à côté de la PWA, avec un lien de téléchargement. Rien n'est hébergé ailleurs que sur GitHub (D-020). L'intégration se fait dans le lot L1, par les tâches 9 à 11 de `docs/PROGRESS.md`, si l'essai d'Hervé sur son poste est concluant.
+
+### D-027 : documents du lot L1 soumis à Hervé
+
+- **Contexte** : D-021 et D-022 demandent des valeurs proposées par le chef de projet et des seuils tirés des documents officiels.
+- **Fait le 10/12/2026** :
+  - `docs/lots/L1-recherche-valeurs-officielles.md` et `docs/lots/L1-recherche-niveaux-sources.md` : ce que disent les textes et les sources publiées, avec leur niveau de fiabilité ;
+  - `docs/lots/L1-hypotheses.md` : valeurs proposées (trois plages par source, micros, boîtes de direct, entrées et sorties) et sept questions sur ce qu'aucun document officiel ne fixe ;
+  - `docs/lots/L1-cas-de-reference.md` : les 50 cas, posés par `scripts/generate-l1-reference-cases.mjs`, qui n'utilise pas le moteur.
+- **Règle** : aucun code du moteur avant la validation des 50 cas et des réponses aux sept questions par Hervé.
+
 ## Points ouverts pour les lots suivants
 
 | #    | Point                                                                                                                                                                                                                                                                                                                          | Lot concerné         |
@@ -190,3 +209,4 @@ Réponses d'Hervé au plan du lot L1.
 | O-8  | Raccourcis clavier de changement de vue (PRD, section 9) : absents au lot L0, qui ne les exige pas.                                                                                                                                                                                                                            | L2                   |
 | O-9  | Identifiants des 31 pannes : inventés en anglais par l'agent contenu à partir des libellés du PRD. À relire avant d'écrire les injections.                                                                                                                                                                                     | L6                   |
 | O-10 | Diffusion « en local » : confirmer avec Hervé que la PWA (un lien, une première visite, puis usage hors ligne) répond à son besoin, ou étudier en plus un fichier unique à ouvrir par double-clic. Faisabilité du fichier unique non vérifiée (Web Worker, stockage, dossier Rendus). **Clos : voir D-020.**                   | à trancher par Hervé |
+| O-11 | Le PRD (section 6) cite EBU R 128 v4 : « -23 LUFS, tolérance ±0,5 LU hors direct ». La version en vigueur (v5, novembre 2023) donne -23,0 LUFS, ±0,2 LU pour les erreurs de mesure et ±1,0 LU en direct. Valeur à retenir pour le Mémo et les exigences : à trancher par Hervé.                                                | L5, L8               |

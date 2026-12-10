@@ -4,17 +4,17 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 
 ## Vue d'ensemble
 
-| Lot                 | Contenu (PRD, section 11)                                                                       | Branche             | État                                |
-| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------- |
-| L0 Socle            | Dépôt, intégration continue, PWA vide déployée, schémas de données                              | `lot/L0-socle`      | validé                              |
-| L1 Moteur de signal | Graphe, ports typés, câbles, propagation des niveaux, défauts électriques                       | `lot/L1-moteur`     | plan proposé (en attente d\'accord) |
-| L2 Plateau          | Vue Plateau, palette, câblage à la souris, sondes, annuler, export et import                    | `lot/L2-plateau`    | à faire                             |
-| L3 Console A1       | Moteur de mixage commun et surface petite analogique                                            | `lot/L3-console-a1` | à faire                             |
-| L4 Console N1       | Patch logiciel, couches, tranche sélectionnée, scènes, stagebox, synchronisation                | `lot/L4-console-n1` | à faire                             |
-| L5 Diffusion        | Processeur, amplis, enceintes, SPL, charge, larsen simplifié                                    | `lot/L5-diffusion`  | à faire                             |
-| L6 Exercices        | Générateur, pannes, exigences, correction, 5 niveaux, 2 modules, exercices guidés, bacs à sable | `lot/L6-exercices`  | à faire                             |
-| L7 Examen           | Portage du mode examen du Labo Réseau Audio                                                     | `lot/L7-examen`     | à faire                             |
-| L8 Finition         | Mémo, accessibilité, performances, test avec 3 à 5 étudiants                                    | `lot/L8-finition`   | à faire                             |
+| Lot                 | Contenu (PRD, section 11)                                                                       | Branche             | État                                  |
+| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------- |
+| L0 Socle            | Dépôt, intégration continue, PWA vide déployée, schémas de données                              | `lot/L0-socle`      | validé                                |
+| L1 Moteur de signal | Graphe, ports typés, câbles, propagation des niveaux, défauts électriques                       | `lot/L1-moteur`     | en cours (cas de référence à valider) |
+| L2 Plateau          | Vue Plateau, palette, câblage à la souris, sondes, annuler, export et import                    | `lot/L2-plateau`    | à faire                               |
+| L3 Console A1       | Moteur de mixage commun et surface petite analogique                                            | `lot/L3-console-a1` | à faire                               |
+| L4 Console N1       | Patch logiciel, couches, tranche sélectionnée, scènes, stagebox, synchronisation                | `lot/L4-console-n1` | à faire                               |
+| L5 Diffusion        | Processeur, amplis, enceintes, SPL, charge, larsen simplifié                                    | `lot/L5-diffusion`  | à faire                               |
+| L6 Exercices        | Générateur, pannes, exigences, correction, 5 niveaux, 2 modules, exercices guidés, bacs à sable | `lot/L6-exercices`  | à faire                               |
+| L7 Examen           | Portage du mode examen du Labo Réseau Audio                                                     | `lot/L7-examen`     | à faire                               |
+| L8 Finition         | Mémo, accessibilité, performances, test avec 3 à 5 étudiants                                    | `lot/L8-finition`   | à faire                               |
 
 ## L0 Socle
 
@@ -43,7 +43,7 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 
 **Critère d'acceptation du PRD** : 50 cas calculés à la main retrouvés à 0,1 dB près.
 
-**État** : plan proposé à Hervé le 09/12/2026. Aucun code avant son accord.
+**État** : plan accepté par Hervé le 10/12/2026 (D-020 à D-025). Cahier des 50 cas, hypothèses et sept questions soumis à Hervé le 10/12/2026 (D-027). Aucun code du moteur avant sa validation.
 
 ### Périmètre proposé
 
@@ -61,17 +61,29 @@ Reporté aux lots qui le portent dans le PRD : moteur de mixage (L3), synchronis
 
 ### Tâches
 
-| #   | Tâche                                                                                                                             | Agent                 | Critère d'acceptation                                                                                 | État    |
-| --- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- | ------- |
-| 1   | Contrat du lot (`docs/lots/L1-contrat.md`) : modèle de graphe, description d'un comportement par données, actions, état calculé   | chef-de-projet        | Chaque agent peut travailler seul à partir du contrat                                                 | à faire |
-| 2   | Cahier des 50 cas de référence (`docs/lots/L1-cas-de-reference.md`) : énoncé, étapes de calcul en unités SI, résultat attendu     | chef-de-projet, Hervé | Hervé a validé les 50 cas avant l'écriture du code                                                    | à faire |
-| 3   | Tests d'acceptation écrits avant le code                                                                                          | testeur               | Les 50 cas à 0,1 dB près, règle de branchement, déterminisme, schémas ; tous en échec avant le code   | à faire |
-| 4   | Moteur : graphe, branchement, propagation, états, défauts électriques                                                             | moteur                | Tests de la tâche 3 au vert ; ni DOM, ni dépendance, ni hasard, ni horloge                            | à faire |
-| 5   | Contenu : schémas enrichis (comportement, paramètres, profils de source), règle « valeur sourcée ou hypothèse », catalogue du lot | contenu               | Tout fichier validé par son schéma ; aucune valeur chiffrée sans source ni marque d'hypothèse (D-012) | à faire |
-| 6   | Interface : protocole du Web Worker étendu, banc d'essai provisoire affichant les 50 cas (attendu, calculé, écart)                | interface             | Les 50 cas s'affichent au vert dans la version déployée ; captures à 1280 × 720 et 1920 × 1080        | à faire |
-| 7   | Relecture de la branche entière, puis corrections                                                                                 | relecteur             | Fusion validée                                                                                        | à faire |
-| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                         | chef-de-projet        | Hervé valide la version déployée                                                                      | à faire |
+| #   | Tâche                                                                                                                                 | Agent                 | Critère d'acceptation                                                                                 | État                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------- |
+| 1   | Contrat du lot (`docs/lots/L1-contrat.md`) : modèle de graphe, description d'un comportement par données, actions, état calculé       | chef-de-projet        | Chaque agent peut travailler seul à partir du contrat                                                 | à faire                         |
+| 2   | Cahier des 50 cas de référence (`docs/lots/L1-cas-de-reference.md`) : énoncé, étapes de calcul en unités SI, résultat attendu         | chef-de-projet, Hervé | Hervé a validé les 50 cas avant l'écriture du code                                                    | proposé, à valider              |
+| 3   | Tests d'acceptation écrits avant le code                                                                                              | testeur               | Les 50 cas à 0,1 dB près, règle de branchement, déterminisme, schémas ; tous en échec avant le code   | à faire                         |
+| 4   | Moteur : graphe, branchement, propagation, états, défauts électriques                                                                 | moteur                | Tests de la tâche 3 au vert ; ni DOM, ni dépendance, ni hasard, ni horloge                            | à faire                         |
+| 5   | Contenu : schémas enrichis (comportement, paramètres, profils de source), règle « valeur sourcée ou hypothèse », catalogue du lot     | contenu               | Tout fichier validé par son schéma ; aucune valeur chiffrée sans source ni marque d'hypothèse (D-012) | à faire                         |
+| 6   | Interface : protocole du Web Worker étendu, banc d'essai provisoire affichant les 50 cas (attendu, calculé, écart)                    | interface             | Les 50 cas s'affichent au vert dans la version déployée ; captures à 1280 × 720 et 1920 × 1080        | à faire                         |
+| 7   | Relecture de la branche entière, puis corrections                                                                                     | relecteur             | Fusion validée                                                                                        | à faire                         |
+| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                             | chef-de-projet        | Hervé valide la version déployée                                                                      | à faire                         |
+| 9   | Version locale : tests d'acceptation en `file://` (ouverture, moteur prêt, état « Version locale », aucune requête réseau)            | testeur               | Tests en échec avant le code                                                                          | à faire (après l'essai d'Hervé) |
+| 10  | Version locale : construction `build:local` d'un fichier unique `labo-sono.html`, à partir de `docs/lots/essais/version-locale.patch` | interface             | Tests de la tâche 9 au vert ; la PWA est inchangée                                                    | à faire                         |
+| 11  | Version locale : l'intégration continue construit le fichier et le publie sur le site GitHub Pages, avec un lien de téléchargement    | chef-de-projet        | Le fichier se télécharge depuis le site et s'ouvre par double-clic                                    | à faire                         |
 
-### Questions posées à Hervé avant de commencer
+### Documents soumis à Hervé
 
-Voir le compte rendu du 09/12/2026 : valeurs des hypothèses du simulateur (profils de source, seuils), modélisation de l'impédance, câble USB (O-4), banc d'essai provisoire, mode de diffusion (O-10).
+| Document                                        | Contenu                                                                  | État             |
+| ----------------------------------------------- | ------------------------------------------------------------------------ | ---------------- |
+| `docs/lots/L1-cas-de-reference.md`              | Les 50 cas : données, calcul pas à pas, résultat attendu                 | à valider        |
+| `docs/lots/L1-hypotheses.md`                    | Valeurs génériques proposées (trois plages par source) et sept questions | à valider        |
+| `docs/lots/L1-recherche-valeurs-officielles.md` | Ce que fixent les textes officiels                                       | pour information |
+| `docs/lots/L1-recherche-niveaux-sources.md`     | Niveaux publiés des sources, micros et boîtes de direct                  | pour information |
+
+### Réponses d'Hervé au plan (10/12/2026)
+
+Diffusion par GitHub seulement, avec une version locale (D-020, D-026) ; valeurs génériques proposées avec plusieurs plages (D-021) ; seuils tirés des documents officiels, le reste demandé précisément (D-022) ; pont diviseur calculé (D-023) ; câble USB ajouté (D-024) ; banc d'essai provisoire accepté (D-025).
