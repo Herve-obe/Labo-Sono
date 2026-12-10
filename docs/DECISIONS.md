@@ -143,6 +143,39 @@ Le test « contrôlée par un service worker de portée parente » lisait `navig
 - **Validation d'Hervé (09/12/2026)** : « je valide ». La branche `lot/L0-socle` est fusionnée dans `main`.
 - **Question restée ouverte** : Hervé indique ne pas comprendre le principe de l'hébergement, « le but est d'utiliser cette page en local ». Le PRD (section 10) retient une PWA diffusée par un lien, qui fonctionne hors ligne après la première visite. L'explication lui est donnée et la question lui est posée : ce mode de diffusion lui convient-il, ou attend-il aussi un fichier à ouvrir par double-clic comme le Labo Réseau Audio ? Voir le point ouvert O-10.
 
+## 10/12/2026
+
+Réponses d'Hervé au plan du lot L1.
+
+### D-020 : diffusion par GitHub seulement, et version locale
+
+- **Demande d'Hervé** : « je ne veux pas avoir besoin d'héberger le logiciel, je préfère uploader le logiciel depuis github ou depuis un disque dur mais je ne veux pas devoir l'héberger sur internet ou sur un site autre que sur github ».
+- **Décision** :
+  - aucun hébergeur autre que GitHub. Cloudflare Pages, laissé ouvert par le PRD (section 10), est écarté. Le site GitHub Pages du dépôt reste le lien de diffusion de la PWA ; il confirme D-002 ;
+  - une **version locale** s'ajoute à la PWA : un fichier que l'on télécharge depuis GitHub ou que l'on copie depuis un disque dur, et qui s'ouvre sur le poste sans serveur et sans Internet. C'est un ajout au PRD, demandé par Hervé ; la PWA du PRD est conservée.
+- **Mise en oeuvre** : essai de faisabilité en cours (fichier unique `labo-sono.html`). Le résultat et la forme retenue seront consignés ici avant tout développement. Clôt le point ouvert O-10.
+
+### D-021 : valeurs des hypothèses du simulateur
+
+- **Décision d'Hervé** : le chef de projet propose des valeurs génériques, avec plusieurs plages par source ; Hervé les valide.
+- **Mise en oeuvre** : tableau proposé dans le cahier du lot L1, chaque valeur avec sa source documentaire quand il en existe une, et marquée « hypothèse du simulateur » dans les données et dans le Mémo.
+
+### D-022 : seuils et valeurs cibles
+
+- **Décision d'Hervé** : on prend les valeurs cibles recommandées par les documents techniques officiels (EBU, ITU, etc.). Si une autre valeur reste nécessaire, la demande lui est faite précisément, valeur par valeur.
+
+### D-023 : impédance calculée
+
+- **Décision d'Hervé** : le moteur calcule la perte de niveau du pont diviseur entre l'impédance de source Zs et l'impédance de charge Zc : perte = 20 log10(Zc / (Zs + Zc)), en dB. C'est une formule, pas une valeur supposée.
+
+### D-024 : câble USB ajouté
+
+- **Décision d'Hervé** : le câble USB est ajouté à la liste des câbles. Le PRD cite une « interface USB » (section 4) sans câble USB. Clôt le point ouvert O-4.
+
+### D-025 : banc d'essai provisoire du moteur
+
+- **Décision d'Hervé** : accord pour une page provisoire qui affiche les 50 cas de référence du lot L1 (valeur attendue, valeur calculée, écart). Elle sert à la validation du lot et sera retirée au lot L2.
+
 ## Points ouverts pour les lots suivants
 
 | #    | Point                                                                                                                                                                                                                                                                                                                          | Lot concerné         |
@@ -156,4 +189,4 @@ Le test « contrôlée par un service worker de portée parente » lisait `navig
 | O-7  | « speakON » et « etherCON » sont des marques déposées d'un fabricant de connecteurs. Le PRD les emploie (sections 4 et 7) et interdit par ailleurs tout nom de marque. Ils figurent aujourd'hui dans un libellé de panne et dans des identifiants de connecteurs. Question posée à Hervé le 09/12/2026. **Clos : voir D-018.** | L1                   |
 | O-8  | Raccourcis clavier de changement de vue (PRD, section 9) : absents au lot L0, qui ne les exige pas.                                                                                                                                                                                                                            | L2                   |
 | O-9  | Identifiants des 31 pannes : inventés en anglais par l'agent contenu à partir des libellés du PRD. À relire avant d'écrire les injections.                                                                                                                                                                                     | L6                   |
-| O-10 | Diffusion « en local » : confirmer avec Hervé que la PWA (un lien, une première visite, puis usage hors ligne) répond à son besoin, ou étudier en plus un fichier unique à ouvrir par double-clic. Faisabilité du fichier unique non vérifiée (Web Worker, stockage, dossier Rendus).                                          | à trancher par Hervé |
+| O-10 | Diffusion « en local » : confirmer avec Hervé que la PWA (un lien, une première visite, puis usage hors ligne) répond à son besoin, ou étudier en plus un fichier unique à ouvrir par double-clic. Faisabilité du fichier unique non vérifiée (Web Worker, stockage, dossier Rendus). **Clos : voir D-020.**                   | à trancher par Hervé |
