@@ -70,6 +70,7 @@ Toutes se lancent à la racine du dépôt.
 | `pnpm format`    | Remet en forme les fichiers                                 |
 | `pnpm test`      | Tests unitaires Vitest (moteur, contenu)                    |
 | `pnpm e2e`       | Parcours Playwright et captures à 1280 × 720 et 1920 × 1080 |
+| `pnpm cases:l1`  | Régénère le cahier des 50 cas du lot L1 (`docs/lots/`)      |
 | `pnpm check`     | Enchaîne types, style, tests unitaires et parcours          |
 
 ## Définition de « terminé »
