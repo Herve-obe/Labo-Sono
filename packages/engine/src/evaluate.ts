@@ -16,7 +16,7 @@ import { EngineError } from './errors';
 import { findFaults } from './faults';
 import { generatedSignals } from './generators';
 import type { Model, ModelPort } from './model';
-import { clipLimitOf, resolveModel } from './model';
+import { resolveModel } from './model';
 import { buildNetworks } from './network';
 import { phantomPresence } from './phantom';
 import type { Arrival, PortSignals } from './propagation';
@@ -61,10 +61,9 @@ function statusOf(
     return signals.cut.size > 0 ? 'cut' : 'absent';
   }
   const { settings } = model;
-  const limit = clipLimitOf(port, settings);
-  // Saturation : la crête atteint la limite du port (0 dBFS, niveau maximal, niveau acoustique
-  // maximal de la capsule).
-  if (arrivals.some((arrival) => arrival.hitLimit) || (limit !== null && strongest.peak >= limit)) {
+  // Saturation : la crête d'un signal atteint la limite du port (0 dBFS, niveau maximal, niveau
+  // acoustique maximal de la capsule). La limite d'une sortie ne vaut que pour son propre signal.
+  if (arrivals.some((arrival) => arrival.hitLimit)) {
     return 'clipping';
   }
   // Trop faible : port ligne ou numérique dont la crête, exprimée en dBFS par l'alignement, est
@@ -100,6 +99,11 @@ function warningsOf(
   return reduced ? ['reduced-headroom'] : [];
 }
 
+// JSON ne garde pas le signe du zéro : un zéro négatif est rendu sous la forme 0.
+function plainZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
 function signalAtPort(model: Model, arrival: Arrival): SignalAtPort {
   return {
     origin: arrival.origin,
@@ -107,8 +111,8 @@ function signalAtPort(model: Model, arrival: Arrival): SignalAtPort {
       const port = model.ports[index];
       return { device: port?.deviceId ?? '', port: port?.def.id ?? '' };
     }),
-    peak: arrival.peak,
-    mean: arrival.mean,
+    peak: plainZero(arrival.peak),
+    mean: plainZero(arrival.mean),
     polarityInverted: arrival.inverted,
     clipped: arrival.clipped,
   };
@@ -157,8 +161,8 @@ export function evaluate(catalog: Catalog, installation: Installation): Installa
       port: port.def.id,
       unit: port.domain === 'analog' ? 'dBu' : port.domain === 'digital' ? 'dBFS' : null,
       signals: own.map((arrival) => signalAtPort(model, arrival)),
-      peak: top === null ? null : top.peak,
-      mean: top === null ? null : top.mean,
+      peak: top === null ? null : plainZero(top.peak),
+      mean: top === null ? null : plainZero(top.mean),
       status,
       faults: faults.byPort[port.index] ?? [],
       warnings: warningsOf(model, port, status, top),

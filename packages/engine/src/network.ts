@@ -62,12 +62,16 @@ function buildAdjacency(model: Model): Edge[][] {
 
   for (const cable of model.cables) {
     const [a, b] = cable.ends;
-    // Un câble entre un port analogique et un port numérique, ou vers un port sans niveau audio,
-    // ne transporte aucun signal : les deux ports restent sur des réseaux séparés.
+    // HYPOTHÈSE DU SIMULATEUR : un câble entre un port analogique et un port numérique, ou vers un
+    // port sans niveau audio, ne transporte aucun signal ; les deux ports restent sur des réseaux
+    // séparés.
     if (a === b || !sameAudioDomain(model.ports[a], model.ports[b])) {
       continue;
     }
     const inverts = cable.def.invertsPolarity === true;
+    // Câbles sans perte (PRD, section 4) : la tension est la même aux deux bouts.
+    // HYPOTHÈSE DU SIMULATEUR : une liaison entre un port symétrique et un port asymétrique ne
+    // change pas le niveau.
     addEdge(adjacency, a, { to: b, inverts, voltageRatio: 1, natureAfter: null });
     addEdge(adjacency, b, { to: a, inverts, voltageRatio: 1, natureAfter: null });
   }
@@ -130,7 +134,8 @@ function driveOf(
     if (port === undefined || (impedance === null && !port.isSource)) {
       continue;
     }
-    // Une source sans impédance déclarée est une source de tension parfaite : 0 Ω.
+    // HYPOTHÈSE DU SIMULATEUR : une source dont le port ne déclare pas d'impédance est une source
+    // de tension parfaite (0 Ω) ; une entrée dont le port n'en déclare pas ne charge pas le réseau.
     const seen = (impedance ?? 0) * ((scale[other] ?? 1) / sourceScale) ** 2;
     admittance += 1 / seen;
   }

@@ -144,6 +144,15 @@ function throughActivePath(
   return { levels: limitLevels(levels, clipLimitOf(to, settings)), inverted, cut };
 }
 
+// Traversée possible depuis un port : le chemin interne, et le port où le signal ressort.
+interface Crossing {
+  path: ModelPath;
+  target: number;
+}
+
+// Un signal coupé n'a plus de niveau : ces valeurs ne sont jamais lues.
+const CUT_LEVELS: Levels = { peak: 0, mean: 0, clipped: false, hitLimit: false };
+
 // De deux signaux de même origine, garde le plus fort : crête, puis niveau moyen ; à égalité, le
 // premier venu. Un signal vivant l'emporte sur un signal coupé.
 function isStronger(candidate: Emission | Arrival, current: Emission | Arrival): boolean {
@@ -192,12 +201,16 @@ export function propagate(
   const { settings } = model;
   const signals: PortSignals[] = model.ports.map(() => ({ live: new Map(), cut: new Set() }));
 
-  // Chemins qu'un signal arrivé sur un port traverse : chemins actifs, et chemins passifs coupés
-  // (interrupteur ouvert : rien ne passe, mais l'aval sait qu'un signal existait).
-  const pathsFrom: ModelPath[][] = model.ports.map(() => []);
+  // Ce qu'un signal arrivé sur un port traverse : les chemins actifs qui en partent, et les chemins
+  // passifs coupés (interrupteur ouvert : rien ne passe, dans un sens comme dans l'autre, mais
+  // l'autre côté sait qu'un signal existait).
+  const crossingsFrom: Crossing[][] = model.ports.map(() => []);
   for (const path of model.paths) {
-    if (path.coupling === 'active' || path.muted) {
-      pathsFrom[path.from]?.push(path);
+    if (path.coupling === 'active') {
+      crossingsFrom[path.from]?.push({ path, target: path.to });
+    } else if (path.muted) {
+      crossingsFrom[path.from]?.push({ path, target: path.to });
+      crossingsFrom[path.to]?.push({ path, target: path.from });
     }
   }
 
@@ -293,34 +306,26 @@ export function propagate(
         if (isOwnPort) {
           continue;
         }
-        for (const internal of pathsFrom[reached] ?? []) {
-          const target = model.ports[internal.to];
+        for (const crossing of crossingsFrom[reached] ?? []) {
+          const target = model.ports[crossing.target];
           if (
             target === undefined ||
             target.domain === 'none' ||
-            path.includes(internal.to) ||
+            path.includes(crossing.target) ||
             !isPowered(target)
           ) {
             continue;
           }
           const base = {
-            port: internal.to,
+            port: crossing.target,
             origin: emission.origin,
-            path: [...path, internal.to],
+            path: [...path, crossing.target],
           };
-          if (arrival === null || internal.coupling === 'passive') {
-            keepStrongest(next, {
-              ...base,
-              peak: 0,
-              mean: 0,
-              clipped: false,
-              hitLimit: false,
-              inverted,
-              cut: true,
-            });
+          if (arrival === null || crossing.path.coupling === 'passive') {
+            keepStrongest(next, { ...base, ...CUT_LEVELS, inverted, cut: true });
             continue;
           }
-          const result = throughActivePath(arrival, internal, port, target, settings);
+          const result = throughActivePath(arrival, crossing.path, port, target, settings);
           keepStrongest(next, {
             ...base,
             ...result.levels,
