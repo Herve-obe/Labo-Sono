@@ -558,7 +558,7 @@ passiveDiCase(
     ],
     [
       dIn.line,
-      `Après l'atténuateur : 4 ${signed(dIn.loss)} - 20 = ${signed(4 + dIn.loss - 20)} dBu.`,
+      `Après l'atténuateur : 4 - ${num(Math.abs(dIn.loss))} - 20 = ${signed(4 + dIn.loss - 20)} dBu.`,
       dOut.line,
       `Niveau à l'entrée micro : ${signed(4 + dIn.loss - 20)} ${signed(dOut.loss)} = ${signed(out)} dBu.`,
     ],
@@ -762,11 +762,12 @@ if (cases.length !== 50) {
 
 // --- Écriture ---
 const MODEL_NOTES = {
-  distance: 'Modèle à valider : loi en 1/r appliquée entre la source et la capsule (champ libre).',
+  distance:
+    'Modèle validé par Hervé le 14/12/2026 (réponse G) : loi en 1/r appliquée entre la source et la capsule (champ libre).',
   transformateur:
-    'Modèle à valider : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport).',
+    'Modèle validé par Hervé le 14/12/2026 (réponse G) : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport).',
   parallele:
-    'Modèle à valider : chaque sortie est une source de tension en série avec son impédance (théorème de Millman).',
+    'Modèle validé par Hervé le 14/12/2026 (réponse G) : chaque sortie est une source de tension en série avec son impédance (théorème de Millman).',
 };
 
 const md = [];
@@ -800,9 +801,11 @@ md.push(
 md.push('| Pont diviseur | perte = 20 log(Zc / (Zs + Zc)) | Décision D-023 |');
 md.push("| Charges en parallèle | Zc = 1 / (1 / Z1 + 1 / Z2 + ...) | Loi d'Ohm |");
 md.push('| Gain, atténuateur | addition des décibels | |');
-md.push('| Loi de distance | L(d) = L(1 m) - 20 log(d / 1 m) | Champ libre ; modèle à valider |');
 md.push(
-  '| Transformateur idéal n:1 | tension divisée par n ; impédance ramenée au primaire = n² × charge | Modèle à valider |',
+  '| Loi de distance | L(d) = L(1 m) - 20 log(d / 1 m) | Champ libre ; modèle validé par Hervé le 14/12/2026 (réponse G) |',
+);
+md.push(
+  '| Transformateur idéal n:1 | tension divisée par n ; impédance ramenée au primaire = n² × charge | Modèle validé par Hervé le 14/12/2026 (réponse G) |',
 );
 md.push('');
 md.push(

@@ -8,18 +8,18 @@ Chaque cas donne les données, le calcul pas à pas et le résultat attendu. Le 
 
 ## Formules et conventions
 
-| Grandeur                  | Formule                                                                                                                   | Origine                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Niveau en dBu             | 20 log(U / 0,775 V)                                                                                                       | Définition (PRD, section 6)    |
-| Niveau en dBV             | 20 log(U / 1 V)                                                                                                           | Définition (PRD, section 6)    |
-| Pression acoustique       | p = 10^((L - 94) / 20) Pa, avec 94 dB SPL = 1 Pa                                                                          | PRD, section 6                 |
-| Tension à vide d'un micro | e = sensibilité × p                                                                                                       | PRD, section 6                 |
-| Alignement numérique      | -18 dBFS correspond à 0 dBu ; le niveau numérique correspondant à un niveau analogique s'obtient en lui retranchant 18 dB | EBU R 68 (PRD, section 6)      |
-| Pont diviseur             | perte = 20 log(Zc / (Zs + Zc))                                                                                            | Décision D-023                 |
-| Charges en parallèle      | Zc = 1 / (1 / Z1 + 1 / Z2 + ...)                                                                                          | Loi d'Ohm                      |
-| Gain, atténuateur         | addition des décibels                                                                                                     |                                |
-| Loi de distance           | L(d) = L(1 m) - 20 log(d / 1 m)                                                                                           | Champ libre ; modèle à valider |
-| Transformateur idéal n:1  | tension divisée par n ; impédance ramenée au primaire = n² × charge                                                       | Modèle à valider               |
+| Grandeur                  | Formule                                                                                                                   | Origine                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Niveau en dBu             | 20 log(U / 0,775 V)                                                                                                       | Définition (PRD, section 6)                                     |
+| Niveau en dBV             | 20 log(U / 1 V)                                                                                                           | Définition (PRD, section 6)                                     |
+| Pression acoustique       | p = 10^((L - 94) / 20) Pa, avec 94 dB SPL = 1 Pa                                                                          | PRD, section 6                                                  |
+| Tension à vide d'un micro | e = sensibilité × p                                                                                                       | PRD, section 6                                                  |
+| Alignement numérique      | -18 dBFS correspond à 0 dBu ; le niveau numérique correspondant à un niveau analogique s'obtient en lui retranchant 18 dB | EBU R 68 (PRD, section 6)                                       |
+| Pont diviseur             | perte = 20 log(Zc / (Zs + Zc))                                                                                            | Décision D-023                                                  |
+| Charges en parallèle      | Zc = 1 / (1 / Z1 + 1 / Z2 + ...)                                                                                          | Loi d'Ohm                                                       |
+| Gain, atténuateur         | addition des décibels                                                                                                     |                                                                 |
+| Loi de distance           | L(d) = L(1 m) - 20 log(d / 1 m)                                                                                           | Champ libre ; modèle validé par Hervé le 14/12/2026 (réponse G) |
+| Transformateur idéal n:1  | tension divisée par n ; impédance ramenée au primaire = n² × charge                                                       | Modèle validé par Hervé le 14/12/2026 (réponse G)               |
 
 Conventions : les niveaux des sources et des micros sont donnés **à vide** (sans charge) ; la perte due à la charge est calculée par le pont diviseur. Les câbles et les multipaires sont sans perte en V1 (PRD, section 4). Les résultats sont arrondis à 0,01 dB ; les valeurs intermédiaires affichées sont arrondies, le calcul garde toute la précision.
 
@@ -260,7 +260,7 @@ Calcul :
 
 **Résultat attendu : Niveau à vide = -65,77 dBu**
 
-_Modèle à valider : loi en 1/r appliquée entre la source et la capsule (champ libre)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : loi en 1/r appliquée entre la source et la capsule (champ libre)._
 
 ## C. Pont diviseur entre impédance de source et impédance de charge
 
@@ -556,7 +556,7 @@ Calcul :
 
 **Résultat attendu : Gain en tension = -21,58 dB**
 
-_Modèle à valider : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
 
 ### Cas 36 : DI passive de rapport 10:1
 
@@ -570,7 +570,7 @@ Calcul :
 
 **Résultat attendu : Gain en tension = -20,00 dB**
 
-_Modèle à valider : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
 
 ### Cas 37 : Guitare passive, DI passive, entrée micro de 1,5 kΩ
 
@@ -592,7 +592,7 @@ Calcul :
 
 **Résultat attendu : Niveau après le gain = -1,98 dBu**
 
-_Modèle à valider : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
 
 ### Cas 38 : Guitare passive, DI passive, entrée micro de 1 kΩ
 
@@ -612,7 +612,7 @@ Calcul :
 
 **Résultat attendu : Niveau à l'entrée micro = -42,17 dBu**
 
-_Modèle à valider : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
 
 ### Cas 39 : Guitare passive, DI active
 
@@ -642,7 +642,7 @@ Données :
 Calcul :
 
 1. Pont diviseur à l'entrée de la DI : 20 log(1 MΩ / (100 Ω + 1 MΩ)) = 0,00 dB.
-2. Après l'atténuateur : 4 0,00 - 20 = -16,00 dBu.
+2. Après l'atténuateur : 4 - 0,00 - 20 = -16,00 dBu.
 3. Pont diviseur en sortie de la DI : 20 log(1,5 kΩ / (150 Ω + 1,5 kΩ)) = -0,83 dB.
 4. Niveau à l'entrée micro : -16,00 -0,83 = -16,83 dBu.
 
@@ -665,7 +665,7 @@ Calcul :
 
 **Résultat attendu : Perte sur chaque signal = -6,06 dB**
 
-_Modèle à valider : chaque sortie est une source de tension en série avec son impédance (théorème de Millman)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : chaque sortie est une source de tension en série avec son impédance (théorème de Millman)._
 
 ### Cas 42 : Deux sorties différentes en parallèle
 
@@ -686,7 +686,7 @@ Calcul :
 
 **Résultat attendu : Perte sur le signal de la sortie de 100 Ω = -0,91 dB**
 
-_Modèle à valider : chaque sortie est une source de tension en série avec son impédance (théorème de Millman)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : chaque sortie est une source de tension en série avec son impédance (théorème de Millman)._
 
 ### Cas 43 : Splitter passif à transformateur 1:1
 
@@ -705,7 +705,7 @@ Calcul :
 
 **Résultat attendu : Perte sur chaque sortie = -1,58 dB**
 
-_Modèle à valider : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
 
 ### Cas 44 : Lecteur grand public, DI passive
 
@@ -725,7 +725,7 @@ Calcul :
 
 **Résultat attendu : Niveau à l'entrée micro = -29,41 dBu**
 
-_Modèle à valider : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
 
 ## G. Numérique, crêtes et chaînes complètes
 
@@ -806,7 +806,7 @@ Calcul :
 
 **Résultat attendu : Niveau de crête à vide = -2,24 dBu**
 
-_Modèle à valider : loi en 1/r appliquée entre la source et la capsule (champ libre)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : loi en 1/r appliquée entre la source et la capsule (champ libre)._
 
 ### Cas 50 : Chaîne complète : guitare, DI passive, multipaire, gain, convertisseur
 
@@ -828,7 +828,7 @@ Calcul :
 
 **Résultat attendu : Niveau = -24,88 dBFS**
 
-_Modèle à valider : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
+_Modèle validé par Hervé le 14/12/2026 (réponse G) : transformateur idéal (tension divisée par le rapport, impédance multipliée par le carré du rapport)._
 
 ## Récapitulatif
 

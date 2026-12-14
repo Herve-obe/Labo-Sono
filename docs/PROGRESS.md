@@ -77,12 +77,13 @@ Reporté aux lots qui le portent dans le PRD : moteur de mixage (L3), synchronis
 
 ### Documents soumis à Hervé
 
-| Document                                        | Contenu                                                                  | État             |
-| ----------------------------------------------- | ------------------------------------------------------------------------ | ---------------- |
-| `docs/lots/L1-cas-de-reference.md`              | Les 50 cas : données, calcul pas à pas, résultat attendu                 | validé (D-028)   |
-| `docs/lots/L1-hypotheses.md`                    | Valeurs génériques proposées (trois plages par source) et sept questions | à valider        |
-| `docs/lots/L1-recherche-valeurs-officielles.md` | Ce que fixent les textes officiels                                       | pour information |
-| `docs/lots/L1-recherche-niveaux-sources.md`     | Niveaux publiés des sources, micros et boîtes de direct                  | pour information |
+| Document                                         | Contenu                                                                        | État                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `docs/lots/L1-cas-de-reference.md`               | Les 50 cas : données, calcul pas à pas, résultat attendu                       | validé (D-028)                                                |
+| `docs/lots/L1-hypotheses.md`                     | Valeurs génériques (trois plages par source) et sept questions                 | validé (D-028), sauf trois confirmations demandées (partie 7) |
+| `docs/lots/L1-recherche-valeurs-officielles.md`  | Ce que fixent les textes officiels                                             | pour information                                              |
+| `docs/lots/L1-recherche-niveaux-sources.md`      | Niveaux publiés des sources, micros et boîtes de direct                        | pour information                                              |
+| `docs/lots/L1-recherche-modeles-de-reference.md` | Valeurs relevées sur les modèles désignés par Hervé (D-030) ; document interne | pour information                                              |
 
 ### Réponses d'Hervé au plan (10/12/2026)
 

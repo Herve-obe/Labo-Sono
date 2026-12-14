@@ -46,7 +46,16 @@ Le moteur est **sans mémoire** : chaque appel reçoit le catalogue et l'install
 
 - Une liaison entre un port symétrique et un port asymétrique ne change pas le niveau.
 - Avant le lot L3, les signaux ne sont pas additionnés : le niveau d'un port qui reçoit plusieurs signaux est celui du plus fort.
-- Un micro capte une seule source acoustique.
+- Un micro capte une seule source acoustique : placé devant plusieurs sources, il capte la plus forte à sa capsule.
+- Un câble entre un port analogique et un port numérique, ou vers un port sans niveau audio, ne transporte aucun signal.
+- Une sortie sans impédance déclarée est une source de tension parfaite (0 Ω) ; une entrée sans impédance déclarée ne charge pas le réseau.
+- Sur un chemin passif, un gain ou un atténuateur est un rapport de tension idéal : les impédances sont ramenées par le carré du rapport, comme pour un transformateur.
+- Sur un chemin passif, une coupure (`mute`) active ouvre le chemin : rien ne passe, et les ports en aval sont à l'état `cut`.
+- Un signal ne repasse pas deux fois par le même port de son trajet (point 10 de la partie 7).
+- Une boucle de transformateurs dont les rapports ne se referment pas donne un résultat stable et fini, mais sans valeur physique : deux ports reliés par un fil peuvent y afficher des niveaux différents.
+- Un chemin actif qui relie un port analogique à un port numérique sans étage `adc` ou `dac` convertit quand même par l'alignement ; le schéma du contenu refuse cette description (point 31 de la partie 8).
+
+La liste complète, avec les décisions, est dans `docs/DECISIONS.md` (D-033).
 
 ---
 
@@ -88,6 +97,7 @@ Constantes de définition (PRD, section 6) : `V_REF_DBU = 0.775`, `V_REF_DBV = 1
 interface PortDef {
   // ... champs du lot L0 ...
   phantom?: PhantomNeed; // sur une sortie : besoin de 48 V ('tolerated' par défaut)
+  accepts?: SignalKind[]; // sur une entrée : natures de signal admises sans défaut (par défaut, la seule nature du port)
 }
 
 // Référence à un paramètre de l'équipement.
@@ -258,15 +268,15 @@ Priorité quand plusieurs règles s'appliquent : `cut`, puis `clipping`, puis `l
 
 ### 2.6 Règles des défauts
 
-| Code                  | Règle                                                                                                                                                                                                                                              |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `level-mismatch`      | Sur une entrée active analogique : la nature du signal qui l'alimente (celle de la sortie non transparente la plus proche en amont) diffère de la nature du port. Exemples : sortie ligne dans une entrée micro, instrument dans une entrée ligne. |
-| `impedance`           | Réseau à une seule source : charge totale inférieure à `minLoadToSourceRatio` fois l'impédance de la source. Porté par la sortie et par les entrées du réseau.                                                                                     |
-| `phantom-missing`     | Sortie `phantom: 'required'` qui ne reçoit pas le 48 V. Elle ne produit aucun signal.                                                                                                                                                              |
-| `phantom-danger`      | Sortie `phantom: 'danger'` qui reçoit le 48 V.                                                                                                                                                                                                     |
-| `unbalanced-long`     | Câble d'un réseau analogique plus long que `unbalancedMaxLengthM`, quand le câble ou l'un des deux ports reliés est asymétrique. Porté par les deux ports.                                                                                         |
-| `polarity-inverted`   | Port dont le signal le plus fort a `polarityInverted` vrai.                                                                                                                                                                                        |
-| `outputs-in-parallel` | Réseau analogique qui contient au moins deux sorties actives ou générateurs. Porté par tous les ports du réseau.                                                                                                                                   |
+| Code                  | Règle                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `level-mismatch`      | Sur une entrée active analogique : la nature du signal qui l'alimente (celle de la sortie non transparente la plus proche en amont) n'est pas admise par le port. Un port admet sa propre nature, ou celles de sa liste `accepts` quand il en a une (partie 8, point 28). Exemples : sortie ligne dans une entrée micro, guitare dans une entrée ligne. |
+| `impedance`           | Réseau à une seule source : charge totale inférieure à `minLoadToSourceRatio` fois l'impédance de la source. Porté par la sortie et par les entrées du réseau.                                                                                                                                                                                          |
+| `phantom-missing`     | Sortie `phantom: 'required'` qui ne reçoit pas le 48 V. Elle ne produit aucun signal.                                                                                                                                                                                                                                                                   |
+| `phantom-danger`      | Sortie `phantom: 'danger'` qui reçoit le 48 V.                                                                                                                                                                                                                                                                                                          |
+| `unbalanced-long`     | Câble d'un réseau analogique plus long que `unbalancedMaxLengthM`, quand le câble ou l'un des deux ports reliés est asymétrique. Porté par les deux ports.                                                                                                                                                                                              |
+| `polarity-inverted`   | Port dont le signal le plus fort a `polarityInverted` vrai.                                                                                                                                                                                                                                                                                             |
+| `outputs-in-parallel` | Réseau analogique qui contient au moins deux sorties actives ou générateurs. Porté par tous les ports du réseau.                                                                                                                                                                                                                                        |
 
 Alimentation fantôme : elle part des ports listés par un `PhantomSupply` actif, suit les câbles symétriques dont les deux extrémités sont des XLR 3 points et les chemins passifs transparents, et s'arrête aux transformateurs et aux chemins actifs.
 
@@ -540,3 +550,34 @@ Réponses du chef de projet aux points relevés par le testeur. Elles font parti
 25. **Écrêtage d'une entrée** : seul le port d'entrée est borné ; la sortie qui l'alimente et le reste du réseau gardent leur niveau. **Écrêtage d'une sortie** : le port reste en `clipping` même si la charge fait retomber sa crête sous son `maxLevel`.
 26. **`references`** : un identifiant inconnu de `reference-values.json` est refusé par le schéma. Une valeur soumise est couverte par une hypothèse ou par une référence, pas par les deux.
 27. **Ports d'enceinte** : niveau exprimé en dBu, comme les autres ports analogiques. **Signe moins** : tiret simple.
+
+---
+
+## 8. Précisions du 14/12/2026, après la première relecture
+
+Elles répondent aux réserves du relecteur (première passe, moteur et contenu). Ordre de travail : contrat, puis tests, puis code.
+
+### Moteur
+
+28. **`accepts`** (D-035) : champ facultatif d'un port d'entrée. Sans lui, le port n'admet que sa propre nature. Avec lui, il admet les natures listées. Le défaut `level-mismatch` est levé quand la nature du signal reçu n'est pas admise ; son message cite les natures admises. La règle reste limitée aux entrées actives analogiques. Les règles des états ne changent pas : un port est jugé d'après sa propre nature.
+29. **Bornes des paramètres** (D-037) : le moteur refuse, par une `EngineError` en français, un paramètre numérique hors de `min` ou de `max` quand le modèle les déclare, et une longueur de câble négative ou non finie. Le pas (`step`) n'est pas contrôlé : c'est une aide de l'interface.
+30. **Transformateur sur un chemin actif** : `EngineError` en français. Le schéma du contenu le refusait déjà ; le moteur ne réinterprète plus cette donnée en silence.
+31. **Changement de domaine** : le moteur garde son comportement (conversion par l'alignement) et le marque `HYPOTHÈSE DU SIMULATEUR`. Le schéma du contenu, lui, devient strict (point 35).
+32. **Marques** : toute simplification de la partie 1.4 porte le commentaire `HYPOTHÈSE DU SIMULATEUR` à l'endroit du code qui l'applique.
+
+### Contenu
+
+33. **Règle D-012, rattachement à une valeur de référence** (D-036). Remplace la fin du point 16 et complète le point 26. Un rattachement (`references`) désigne une valeur feuille, jamais un groupe : `ports.<id>.nominalLevel`, `ports.<id>.maxLevel`, `mean.medium`, etc. Le schéma vérifie que la valeur et son unité égalent une grandeur de la valeur de référence citée. Un rattachement vers une valeur de référence sans grandeur chiffrée (`phantom-power`) reste admis pour un champ qui ne porte pas de nombre (`phantomSupplies.<rang>`).
+34. **Règle D-012, portée d'une hypothèse** (D-036). Remplace la dernière phrase du point 14. Dans un équipement, un chemin d'hypothèse descend au moins jusqu'à un port (`ports.<id>`), un étage (`paths.<rang>.stages.<rang>`) ou un générateur (`generators.<rang>`). Les chemins `ports`, `paths`, `paths.<rang>`, `paths.<rang>.stages` et `generators` seuls sont refusés. Dans un profil, `mean` reste admis pour les trois plages.
+35. **Chemins internes** : un chemin actif entre un port analogique et un port numérique porte exactement un étage `adc` ; l'inverse, exactement un étage `dac` ; un chemin entre deux ports du même domaine n'en porte aucun. Un chemin passif ne porte ni `adc` ni `dac`. Le port d'entrée d'un chemin passif ne déclare pas d'impédance (elle est celle de la charge, ramenée par le chemin).
+36. **`accepts` dans le schéma** : réservé aux ports qui ne sont pas des sorties ; liste non vide, sans doublon, de natures analogiques (`mic`, `line`, `instrument`, `speaker`) ; elle contient la nature du port.
+37. **Catalogue** : le clavier sort un signal de nature `line` (asymétrique) ; l'entrée de la boîte de direct active admet `instrument` et `line` (celle de la boîte passive n'est pas une entrée active : elle n'est pas jugée). Aucune valeur chiffrée ne change.
+38. **Notes d'hypothèse** : elles sont destinées au Mémo. Elles ne citent ni Hervé, ni un numéro de décision, ni une confirmation attendue.
+
+### Tests
+
+39. **Tolérance** : 0,001 dB dans les tests unitaires du moteur ; 0,1 dB reste le critère des 50 cas de référence.
+40. **Réglages** : chaque réglage de `EngineSettings` a au moins un test avec une valeur différente de celle du contenu, pour prouver que le moteur lit le réglage.
+41. **Valeurs du catalogue** : un tableau de test fixe chaque valeur chiffrée de `equipment.json`, `source-profiles.json` et `engine-settings.json` d'après `docs/lots/L1-hypotheses.md`.
+42. **Tests unitaires de `packages/engine/src`** : écrits par l'agent moteur avec son code (commit `ac8eca4`), ils sont relus et adoptés par le testeur, qui en devient responsable. La répartition de la partie 6 ne change pas.
+43. **Régénération** : un test lance `packages/content/scripts/generate-reference-cases.mjs --check`.

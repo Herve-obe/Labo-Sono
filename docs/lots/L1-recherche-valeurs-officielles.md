@@ -183,7 +183,7 @@ Adresse de la source lue : https://www.bruit.fr/images/particuliers/bruit-et-jus
 
 1. **+4 dBu comme niveau nominal professionnel et -10 dBV comme niveau grand public.** Aucun texte lu ne les définit. IEC 61938:1996 donne 0,5 V et +8 dB (0,775 V). Le PRD les emploie : c'est une convention, pas une norme identifiée.
 2. **0 VU = +4 dBu.** Non vérifié dans IEC 60268-17. Les textes lus disent autre chose : 0 VU au niveau d'alignement 0 dBu0s (BS.645), ou 0 dBm plus un atténuateur de 4 dB (Tech 3205).
-3. **La correspondance dBu vers dBFS d'un convertisseur** (par exemple 0 dBFS = +18 ou +24 dBu). Seule l'égalité « alignement 0 dBu0s = -18 dBFS » se déduit de R 68 et de BS.645 réunis. RP 155 laisse le niveau analogique au convertisseur.
+3. **La correspondance dBu vers dBFS d'un convertisseur** (par exemple 0 dBFS correspond à +18 ou +24 dBu). Seule la correspondance « l'alignement 0 dBu0s correspond à -18 dBFS » se déduit de R 68 et de BS.645 réunis. RP 155 laisse le niveau analogique au convertisseur.
 4. **Toute plage de crête pour le mixage en direct ou l'enregistrement** (« -18 à -6 dBFS », « marge de 9 dB » sur une tranche). Les seuls chiffres officiels sont des plafonds de programme fini.
 5. **Un seuil de niveau « trop faible »** et **un rapport signal sur bruit minimal en sonorisation.** Les 51 dB et 70 dB de BS.644 visent une chaîne de transmission radio.
 6. **La longueur maximale d'une liaison asymétrique.** Seul existe un critère de capacité, d'où le simulateur peut calculer une longueur à partir d'une capacité linéique, elle-même hypothétique.
