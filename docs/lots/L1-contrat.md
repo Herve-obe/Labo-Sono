@@ -581,3 +581,12 @@ Elles répondent aux réserves du relecteur (première passe, moteur et contenu)
 41. **Valeurs du catalogue** : un tableau de test fixe chaque valeur chiffrée de `equipment.json`, `source-profiles.json` et `engine-settings.json` d'après `docs/lots/L1-hypotheses.md`.
 42. **Tests unitaires de `packages/engine/src`** : écrits par l'agent moteur avec son code (commit `ac8eca4`), ils sont relus et adoptés par le testeur, qui en devient responsable. La répartition de la partie 6 ne change pas.
 43. **Régénération** : un test lance `packages/content/scripts/generate-reference-cases.mjs --check`.
+
+### Interface (deuxième passe du relecteur)
+
+44. **Preuve du calcul** : les parcours prouvent que la valeur « Calculé » vient du moteur. Ils comptent les messages échangés avec le Worker (34 requêtes `evaluate` et 16 `bench-conversion`, autant de réponses), faussent une réponse et attendent un cas « Non retrouvé », provoquent une réponse `error` et attendent le message sans valeur calculée. La preuve vaut pour la PWA et pour la version locale.
+45. **Égalité à la tolérance** : un cas est retrouvé quand la valeur absolue de l'écart ne dépasse pas la tolérance ; à 0,1 dB exactement, il est retrouvé. La comparaison absorbe l'erreur d'arrondi des nombres flottants (marge de 1e-9 dB).
+46. **Unité d'une conversion** : l'unité rendue par la dernière fonction d'une suite de conversions est comparée à l'unité attendue. Si elles diffèrent, le cas n'est pas calculé et un message le dit.
+47. **Origine d'une erreur** : « Erreur du moteur : » est réservé aux réponses `error` du moteur. Une faute de lecture du banc (port introuvable, grandeur ou unité qui n'est pas celle du cahier) s'affiche sous « Lecture impossible : ». Élément du message : `bench-case-<n>-error`, attribut `data-origin` : `engine` ou `bench`.
+48. **Bilan en cas d'échec** : dès le premier cas non retrouvé, sans attendre la fin des calculs, le bilan donne le nombre et les numéros des cas non retrouvés. Élément `bench-failed`, attribut `data-failed` (nombre), texte de la forme « 2 cas non retrouvés : 27, 41. » ; absent quand aucun cas n'a échoué.
+49. **Captures** : une capture est reproductible à l'octet d'un passage à l'autre ; `pnpm e2e` ne laisse aucun fichier modifié dans un arbre propre.
