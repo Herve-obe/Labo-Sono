@@ -601,3 +601,11 @@ Elles répondent aux réserves du relecteur (première passe, moteur et contenu)
 53. **Point 38** : la règle vise les champs `note`. Le champ `source` d'un réglage, qui dit d'où vient la valeur, peut citer une décision.
 54. **Réglages** : `targetPeakDbfs.min` et `targetPeakDbu.min` ne décident d'aucun état au lot L1 (le seuil « trop faible » est `lowPeakBelowDbfs`) ; ils bornent la fenêtre affichée par les vumètres des lots suivants.
 55. **Entrées invalides** : le moteur lève une `EngineError` pour deux appareils de même identifiant, un niveau de jeu hors liste ou des réglages incomplets. Une source court-circuitée par une source parfaite n'a plus de signal propre (`loadOhm` : 0). `checkConnection` sur un câble sans extrémités rend `unknown-reference`.
+
+### Lectures confirmées après les parcours de preuve du banc
+
+56. **Point 46, forme** : module pur `packages/app/src/bench/conversionUnit.ts`, sans dépendance au Worker ni au DOM. Export : `checkConversionUnit(steps: readonly { fn: ConversionName }[], expectedUnit: string): string | null`. Il rend `null` quand l'unité rendue par la dernière fonction de la suite est l'unité attendue, sinon le message affiché sous « Lecture impossible : ». Le banc l'appelle avant d'afficher une conversion. Test unitaire : `packages/app/src/bench/conversionUnit.test.ts`.
+57. **Point 48** : un cas en erreur compte parmi les cas non retrouvés. L'élément `bench-failed` reste visible dans la fenêtre, avec le bilan.
+58. **Textes exacts** : « Retrouvé », « Non retrouvé », « Non calculé » ; « Erreur du moteur : » et « Lecture impossible : » suivis du message.
+59. **Point 45, affichage** : l'écart est affiché avec deux décimales, le verdict est rendu sur la valeur complète. Un écart de 0,100001 dB s'affiche donc « 0,10 dB » avec le verdict « Non retrouvé » : conforme.
+60. **Point 49** : pendant le remplissage du banc, la mise en page ne bouge pas (hauteur du bilan constante, largeurs de colonnes fixes).
