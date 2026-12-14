@@ -1,0 +1,44 @@
+{
+  "alignmentDbuAt0Dbfs": {
+    "value": 18,
+    "provenance": "norme",
+    "source": "EBU R 68",
+    "note": "Niveau d'alignement : -18 dBFS correspond à 0 dBu pour un signal sinusoïdal de 1 kHz (PRD, section 6). La pleine échelle, 0 dBFS, correspond donc à +18 dBu."
+  },
+  "targetPeakDbfs": {
+    "value": { "min": -18, "max": -6 },
+    "provenance": "prd",
+    "source": "PRD, section 6",
+    "note": "Fenêtre cible des crêtes en numérique : le PRD attend un niveau de crête entre -18 et -6 dBFS."
+  },
+  "targetPeakDbu": {
+    "value": { "min": 0, "max": 9 },
+    "provenance": "norme",
+    "source": "ITU-R BS.645",
+    "note": "Fenêtre cible des crêtes en analogique, de 0 à +9 dBu : le niveau maximal permis est à 9 dB au-dessus du niveau d'alignement. Fenêtre retenue par Hervé (décision D-028, réponse A) ; le PRD écrit « autour de 0 dBu en analogique »."
+  },
+  "lowPeakBelowDbfs": {
+    "value": -18,
+    "provenance": "hypothese",
+    "source": "Décision D-028, réponse C",
+    "note": "Hypothèse du simulateur, fixée par Hervé (décision D-028) : un point de niveau ligne ou numérique est « trop faible » quand sa crête est sous -18 dBFS, ce qui correspond à 0 dBu en analogique. Les points de niveau micro et instrument ne sont pas jugés."
+  },
+  "unbalancedMaxLengthM": {
+    "value": 6,
+    "provenance": "hypothese",
+    "source": "Décision D-028, réponse E",
+    "note": "Hypothèse du simulateur, fixée par Hervé (décision D-028) : une liaison asymétrique est signalée au-delà de 6 m. Aucun texte officiel ne fixe cette longueur."
+  },
+  "minLoadToSourceRatio": {
+    "value": 5,
+    "provenance": "hypothese",
+    "source": "Décision D-028, réponse F",
+    "note": "Hypothèse du simulateur, fixée par Hervé (décision D-028) : le défaut d'impédance est signalé quand la charge est inférieure à 5 fois l'impédance de la source, soit une perte de plus de 1,6 dB dans le pont diviseur."
+  },
+  "minDistanceM": {
+    "value": 0.05,
+    "provenance": "hypothese",
+    "source": "Décision D-028, réponse G",
+    "note": "Hypothèse du simulateur, fixée par Hervé (décision D-028) : la loi en 1/r s'applique jusqu'à 0,05 m de la source ; une distance plus courte est ramenée à 0,05 m."
+  }
+}

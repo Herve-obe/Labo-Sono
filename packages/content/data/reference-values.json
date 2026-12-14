@@ -2,7 +2,7 @@
   {
     "id": "alignment-level",
     "label": "Niveau d'alignement numérique",
-    "text": "-18 dBFS = 0 dBu (signal sinusoïdal de 1 kHz)",
+    "text": "-18 dBFS correspond à 0 dBu (signal sinusoïdal de 1 kHz)",
     "quantities": [
       {
         "key": "digital",

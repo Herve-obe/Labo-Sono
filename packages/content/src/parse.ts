@@ -58,7 +58,7 @@ export function parseContent<T>(schema: z.ZodType<T>, data: unknown, source: str
 
 // Gèle un objet et tout ce qu'il contient : une donnée de contenu ne se modifie pas en cours
 // d'exécution. Une écriture par erreur lève une exception au lieu de fausser toute l'application.
-function deepFreeze<T>(value: T): T {
+export function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
     Object.freeze(value);
     for (const item of Object.values(value) as unknown[]) {
@@ -66,6 +66,12 @@ function deepFreeze<T>(value: T): T {
     }
   }
   return value;
+}
+
+// Valide un objet de données et le gèle. Rend l'objet typé, en lecture seule, ou lève
+// ContentError.
+export function parseFrozen<T>(schema: z.ZodType<T>, data: unknown, source: string): T {
+  return deepFreeze(parseContent(schema, data, source));
 }
 
 // Valide une collection : un tableau dont chaque entrée suit le schéma et porte une clé unique

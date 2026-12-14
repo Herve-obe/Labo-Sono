@@ -1,0 +1,452 @@
+[
+  {
+    "id": "spoken-voice",
+    "label": "Voix parlée",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 54,
+      "medium": 60,
+      "high": 72
+    },
+    "crestDb": 14,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : niveaux de la parole à 1 m selon l'effort vocal, détendu (54), normal (60) et fort (72), en dB(A) (ISO 9921:2003, tableau A.1). Ces niveaux sont publiés en dB(A) ; le simulateur les traite comme des dB SPL, ce qui est une simplification."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : valeur typique publiée pour la parole, dont le facteur de crête mesuré va de 12,5 à 21 dB."
+      }
+    ]
+  },
+  {
+    "id": "sung-voice",
+    "label": "Voix chantée",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 70,
+      "medium": 77,
+      "high": 84
+    },
+    "crestDb": 14,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : les niveaux faible et fort arrondissent les moyennes publiées par chanteur, de 70,2 à 83,5 dB(A) à 1 m ; le niveau moyen est le milieu de cette plage. Ces niveaux sont publiés en dB(A) ; le simulateur les traite comme des dB SPL, ce qui est une simplification."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour le chant ; valeur reprise de la parole, cohérente avec les maxima mesurés, de 87,4 à 101,1 dB(A)."
+      }
+    ]
+  },
+  {
+    "id": "guitar-amp",
+    "label": "Ampli guitare",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 90,
+      "medium": 100,
+      "high": 110
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : aucune mesure publiée devant un haut-parleur d'ampli. Faible : exemple pédagogique de 100 dB SPL à 0,30 m du baffle, soit 90 dB SPL à 1 m. Moyen : 101 dB(A) relevés au poste du guitariste en répétition. Fort : valeur proposée par analogie."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée ; valeur proposée par analogie."
+      }
+    ]
+  },
+  {
+    "id": "bass-amp",
+    "label": "Ampli basse",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 90,
+      "medium": 100,
+      "high": 110
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : aucune mesure publiée ; valeurs reprises de l'ampli guitare par analogie. Repère : 101 dB(A) relevés au poste du bassiste en répétition."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée ; valeur reprise de l'ampli guitare par analogie."
+      }
+    ]
+  },
+  {
+    "id": "acoustic-guitar",
+    "label": "Guitare acoustique",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 60,
+      "medium": 70,
+      "high": 80
+    },
+    "crestDb": 18,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : aucune source trouvée ; valeurs proposées par analogie avec les cordes frottées (violon : 54, 78 et 86 dB SPL à 1 m aux nuances pianissimo, forte et fortissimo)."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour cet instrument ; valeur reprise des instruments seuls (18 à 20 dB publiés)."
+      }
+    ]
+  },
+  {
+    "id": "piano",
+    "label": "Piano",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 67,
+      "medium": 77,
+      "high": 87
+    },
+    "crestDb": 18,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour le niveau moyen du piano. Le niveau fort est choisi pour que sa crête, 105 dB SPL à 1 m, soit celle que donne la puissance de crête maximale publiée de 0,44 W ; les niveaux moyen et faible sont proposés sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour le piano ; valeur reprise des instruments seuls (18 à 20 dB publiés). Avec le niveau fort, elle donne la crête publiée de 105 dB SPL à 1 m."
+      }
+    ]
+  },
+  {
+    "id": "saxophone",
+    "label": "Saxophone",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 76,
+      "medium": 87,
+      "high": 90
+    },
+    "crestDb": 18,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : puissance acoustique publiée aux nuances pianissimo, forte et fortissimo, de 87, 98 et 101 dB, diminuée de 11 dB pour obtenir le niveau à 1 m d'une source ponctuelle en champ libre."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : le facteur de crête publié pour un instrument seul va de 18 à 20 dB ; 18 dB retenus."
+      }
+    ]
+  },
+  {
+    "id": "trumpet",
+    "label": "Trompette",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 76,
+      "medium": 90,
+      "high": 95
+    },
+    "crestDb": 18,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : puissance acoustique publiée aux nuances pianissimo, forte et fortissimo, de 87, 101 et 106 dB, diminuée de 11 dB pour obtenir le niveau à 1 m d'une source ponctuelle en champ libre."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : le facteur de crête publié pour un instrument seul va de 18 à 20 dB ; 18 dB retenus."
+      }
+    ]
+  },
+  {
+    "id": "violin",
+    "label": "Violon",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 54,
+      "medium": 78,
+      "high": 86
+    },
+    "crestDb": 18,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : puissance acoustique publiée aux nuances pianissimo, forte et fortissimo, de 65, 89 et 97 dB, diminuée de 11 dB pour obtenir le niveau à 1 m d'une source ponctuelle en champ libre."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : le facteur de crête publié pour un instrument seul va de 18 à 20 dB ; 18 dB retenus."
+      }
+    ]
+  },
+  {
+    "id": "double-bass",
+    "label": "Contrebasse",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 64,
+      "medium": 81,
+      "high": 86
+    },
+    "crestDb": 18,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : puissance acoustique publiée aux nuances pianissimo, forte et fortissimo, de 75, 92 et 97 dB, diminuée de 11 dB pour obtenir le niveau à 1 m d'une source ponctuelle en champ libre."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : le facteur de crête publié pour un instrument seul va de 18 à 20 dB ; 18 dB retenus."
+      }
+    ]
+  },
+  {
+    "id": "snare-drum",
+    "label": "Caisse claire",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 80,
+      "medium": 90,
+      "high": 100
+    },
+    "crestDb": 20,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : repère donné par Hervé (décision D-031), une caisse claire jouée fort à 115, voire 120 dB SPL, lu comme un niveau de crête de 120 dB SPL à 1 m. Une valeur publiée le recoupe : puissance de crête maximale de 12 W, soit 120 dB SPL en crête à 1 m. Cette lecture « crête » attend la confirmation d'Hervé (décision D-031). Le niveau moyen au niveau de jeu fort s'en déduit par le facteur de crête ; les niveaux moyen et faible sont proposés sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : facteur de crête de 20 dB, proposé sans source."
+      }
+    ]
+  },
+  {
+    "id": "tom",
+    "label": "Tom",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 70,
+      "medium": 80,
+      "high": 90
+    },
+    "crestDb": 20,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : repère donné par Hervé (décision D-031), un tom à 105, voire 110 dB SPL, lu comme un niveau de crête de 110 dB SPL à 1 m. Cette lecture « crête » attend la confirmation d'Hervé (décision D-031). Le niveau moyen au niveau de jeu fort s'en déduit par le facteur de crête ; les niveaux moyen et faible sont proposés sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : facteur de crête de 20 dB, proposé sans source."
+      }
+    ]
+  },
+  {
+    "id": "cymbals",
+    "label": "Charleston et cymbales",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 65,
+      "medium": 75,
+      "high": 85
+    },
+    "crestDb": 20,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : repère donné par Hervé (décision D-031), une cymbale de type china à 105 dB SPL, lu comme un niveau de crête de 105 dB SPL à 1 m. Cette lecture « crête » attend la confirmation d'Hervé (décision D-031). Le niveau moyen au niveau de jeu fort s'en déduit par le facteur de crête ; les niveaux moyen et faible sont proposés sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : facteur de crête de 20 dB, proposé sans source."
+      }
+    ]
+  },
+  {
+    "id": "kick-drum",
+    "label": "Grosse caisse",
+    "kind": "acoustic",
+    "unit": "dB SPL",
+    "mean": {
+      "low": 74,
+      "medium": 84,
+      "high": 94
+    },
+    "crestDb": 20,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : repère donné par Hervé (décision D-031), 140 dB SPL à la sortie de la peau de résonance, lu comme un niveau de crête à 0,05 m de la peau, soit 114 dB SPL à 1 m par la loi en 1/r. Cette lecture « crête » attend la confirmation d'Hervé (décision D-031). Le niveau moyen au niveau de jeu fort s'en déduit par le facteur de crête ; les niveaux moyen et faible sont proposés sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : facteur de crête de 20 dB, proposé sans source."
+      }
+    ]
+  },
+  {
+    "id": "electric-guitar-passive",
+    "label": "Guitare électrique passive",
+    "kind": "electric",
+    "unit": "dBu",
+    "mean": {
+      "low": -30,
+      "medium": -20,
+      "high": -10
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : niveau nominal publié de -20 dBu, dans une plage publiée de -30 à 0 dBu. La crête au niveau de jeu fort atteint 0 dBu, haut de cette plage."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour cette source ; 10 dB est le bas de la plage mesurée sur des extraits musicaux (10,3 à 21,7 dB)."
+      }
+    ]
+  },
+  {
+    "id": "electric-bass-passive",
+    "label": "Basse électrique passive",
+    "kind": "electric",
+    "unit": "dBu",
+    "mean": {
+      "low": -30,
+      "medium": -20,
+      "high": -10
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : valeurs reprises de la guitare électrique passive : niveau nominal publié de -20 dBu, dans une plage publiée de -30 à 0 dBu."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour cette source ; 10 dB est le bas de la plage mesurée sur des extraits musicaux (10,3 à 21,7 dB)."
+      }
+    ]
+  },
+  {
+    "id": "electric-bass-active",
+    "label": "Basse électrique active",
+    "kind": "electric",
+    "unit": "dBu",
+    "mean": {
+      "low": -20,
+      "medium": -10,
+      "high": 0
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : le niveau maximal publié est de +10 dBu : c'est la crête au niveau de jeu fort. Les autres niveaux sont proposés sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour cette source ; 10 dB est le bas de la plage mesurée sur des extraits musicaux (10,3 à 21,7 dB)."
+      }
+    ]
+  },
+  {
+    "id": "keyboard",
+    "label": "Clavier",
+    "kind": "electric",
+    "unit": "dBu",
+    "mean": {
+      "low": -20,
+      "medium": -10,
+      "high": 0
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : plage publiée de -30 à +10 dBu ; la crête au niveau de jeu fort atteint +10 dBu. La répartition entre les trois niveaux est proposée sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour cette source ; 10 dB est le bas de la plage mesurée sur des extraits musicaux (10,3 à 21,7 dB)."
+      }
+    ]
+  },
+  {
+    "id": "line-player",
+    "label": "Lecteur ou ordinateur (sortie ligne)",
+    "kind": "electric",
+    "unit": "dBV",
+    "mean": {
+      "low": -20,
+      "medium": -10,
+      "high": 0
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean.low",
+        "note": "Hypothèse du simulateur : volume réduit de l'appareil, 10 dB sous le niveau ligne grand public ; valeur proposée sans source."
+      },
+      {
+        "path": "mean.high",
+        "note": "Hypothèse du simulateur : volume au maximum de l'appareil, 10 dB au-dessus du niveau ligne grand public ; valeur proposée sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour cette source ; 10 dB est le bas de la plage mesurée sur des extraits musicaux (10,3 à 21,7 dB)."
+      }
+    ],
+    "references": [
+      {
+        "path": "mean.medium",
+        "referenceValue": "line-levels"
+      }
+    ]
+  },
+  {
+    "id": "smartphone",
+    "label": "Smartphone (sortie casque)",
+    "kind": "electric",
+    "unit": "dBu",
+    "mean": {
+      "low": -34,
+      "medium": -24,
+      "high": -14
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : les trois niveaux correspondent au réglage de volume de l'appareil. Fort (volume au maximum) : au moins 150 mV sur 32 Ω publiés pour une sortie casque, soit -14,3 dBu, arrondis à -14 dBu. Les niveaux moyen et faible sont proposés sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour cette source ; 10 dB est le bas de la plage mesurée sur des extraits musicaux (10,3 à 21,7 dB)."
+      }
+    ]
+  }
+]
