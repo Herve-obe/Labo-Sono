@@ -2,42 +2,45 @@
 
 Critère d'acceptation du PRD (section 11) : « 50 cas calculés à la main retrouvés à 0,1 dB près ».
 
-**Statut : proposé à Hervé le 10/12/2026, à valider avant l'écriture du code.**
+**Statut : validé par Hervé le 14/12/2026 (D-028), avec deux corrections de rédaction intégrées : tension de référence de 1,23 V eff. au cas 1, et « correspond à » entre niveau analogique et niveau numérique.**
 
 Chaque cas donne les données, le calcul pas à pas et le résultat attendu. Le moteur devra retrouver chaque résultat à 0,1 dB près. Les calculs sont posés un par un par `scripts/generate-l1-reference-cases.mjs`, qui n'utilise pas le moteur : il applique les formules ci-dessous comme à la calculatrice et évite les fautes de frappe.
 
 ## Formules et conventions
 
-| Grandeur                  | Formule                                                             | Origine                                      |
-| ------------------------- | ------------------------------------------------------------------- | -------------------------------------------- |
-| Niveau en dBu             | 20 log(U / 0,775 V)                                                 | Définition (PRD, section 6)                  |
-| Niveau en dBV             | 20 log(U / 1 V)                                                     | Définition (PRD, section 6)                  |
-| Pression acoustique       | p = 10^((L - 94) / 20) Pa, avec 94 dB SPL = 1 Pa                    | PRD, section 6                               |
-| Tension à vide d'un micro | e = sensibilité × p                                                 | PRD, section 6                               |
-| Alignement numérique      | niveau en dBFS = niveau en dBu - 18                                 | EBU R 68 : -18 dBFS = 0 dBu (PRD, section 6) |
-| Pont diviseur             | perte = 20 log(Zc / (Zs + Zc))                                      | Décision D-023                               |
-| Charges en parallèle      | Zc = 1 / (1 / Z1 + 1 / Z2 + ...)                                    | Loi d'Ohm                                    |
-| Gain, atténuateur         | addition des décibels                                               |                                              |
-| Loi de distance           | L(d) = L(1 m) - 20 log(d / 1 m)                                     | Champ libre ; modèle à valider               |
-| Transformateur idéal n:1  | tension divisée par n ; impédance ramenée au primaire = n² × charge | Modèle à valider                             |
+| Grandeur                  | Formule                                                                                                                   | Origine                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Niveau en dBu             | 20 log(U / 0,775 V)                                                                                                       | Définition (PRD, section 6)    |
+| Niveau en dBV             | 20 log(U / 1 V)                                                                                                           | Définition (PRD, section 6)    |
+| Pression acoustique       | p = 10^((L - 94) / 20) Pa, avec 94 dB SPL = 1 Pa                                                                          | PRD, section 6                 |
+| Tension à vide d'un micro | e = sensibilité × p                                                                                                       | PRD, section 6                 |
+| Alignement numérique      | -18 dBFS correspond à 0 dBu ; le niveau numérique correspondant à un niveau analogique s'obtient en lui retranchant 18 dB | EBU R 68 (PRD, section 6)      |
+| Pont diviseur             | perte = 20 log(Zc / (Zs + Zc))                                                                                            | Décision D-023                 |
+| Charges en parallèle      | Zc = 1 / (1 / Z1 + 1 / Z2 + ...)                                                                                          | Loi d'Ohm                      |
+| Gain, atténuateur         | addition des décibels                                                                                                     |                                |
+| Loi de distance           | L(d) = L(1 m) - 20 log(d / 1 m)                                                                                           | Champ libre ; modèle à valider |
+| Transformateur idéal n:1  | tension divisée par n ; impédance ramenée au primaire = n² × charge                                                       | Modèle à valider               |
 
 Conventions : les niveaux des sources et des micros sont donnés **à vide** (sans charge) ; la perte due à la charge est calculée par le pont diviseur. Les câbles et les multipaires sont sans perte en V1 (PRD, section 4). Les résultats sont arrondis à 0,01 dB ; les valeurs intermédiaires affichées sont arrondies, le calcul garde toute la précision.
+
+Un niveau analogique (en dBu) et un niveau numérique (en dBFS) ne sont pas égaux : ce sont deux grandeurs différentes, que l'alignement fait correspondre. Le cahier écrit donc « correspond à », jamais « = », entre les deux domaines.
 
 Les valeurs d'appareils utilisées ici (sensibilités, impédances, rapports) sont des **données de test** : elles servent à vérifier les formules et ne décrivent pas le catalogue. Les valeurs du catalogue sont proposées dans `docs/lots/L1-hypotheses.md`.
 
 ## A. Conversions de niveaux
 
-### Cas 1 : Tension vers dBu
+### Cas 1 : Tension de référence de la ligne professionnelle
 
 Données :
 
-- Tension : 1,228 V eff.
+- Tension : 1,23 V eff. (valeur de référence d'usage pour +4 dBu).
 
 Calcul :
 
-1. 20 log(1,228 / 0,775) = +4,00 dBu.
+1. 20 log(1,23 / 0,775) = +4,01 dBu.
+2. La tension de référence de 1,23 V eff. correspond donc à +4 dBu ; la valeur exacte pour +4 dBu est 1,2283 V.
 
-**Résultat attendu : Niveau = +4,00 dBu**
+**Résultat attendu : Niveau = +4,01 dBu**
 
 ### Cas 2 : Niveau grand public en dBu
 
@@ -82,11 +85,11 @@ Calcul :
 Données :
 
 - Niveau analogique : 0 dBu.
-- Alignement : -18 dBFS = 0 dBu.
+- Alignement : -18 dBFS correspond à 0 dBu.
 
 Calcul :
 
-1. 0 - 18 = -18,00 dBFS.
+1. Niveau numérique correspondant : 0 - 18 = -18,00 dBFS.
 
 **Résultat attendu : Niveau = -18,00 dBFS**
 
@@ -95,11 +98,11 @@ Calcul :
 Données :
 
 - Niveau analogique : +4 dBu.
-- Alignement : -18 dBFS = 0 dBu.
+- Alignement : -18 dBFS correspond à 0 dBu.
 
 Calcul :
 
-1. 4 - 18 = -14,00 dBFS.
+1. Niveau numérique correspondant : 4 - 18 = -14,00 dBFS.
 
 **Résultat attendu : Niveau = -14,00 dBFS**
 
@@ -108,12 +111,12 @@ Calcul :
 Données :
 
 - Niveau analogique : -10 dBV.
-- Alignement : -18 dBFS = 0 dBu.
+- Alignement : -18 dBFS correspond à 0 dBu.
 
 Calcul :
 
 1. -10 dBV = -7,79 dBu (cas 2).
-2. -7,79 - 18 = -25,79 dBFS.
+2. Niveau numérique correspondant : -7,79 - 18 = -25,79 dBFS.
 
 **Résultat attendu : Niveau = -25,79 dBFS**
 
@@ -122,11 +125,11 @@ Calcul :
 Données :
 
 - Niveau numérique : -6 dBFS.
-- Alignement : -18 dBFS = 0 dBu.
+- Alignement : -18 dBFS correspond à 0 dBu.
 
 Calcul :
 
-1. -6 + 18 = +12,00 dBu.
+1. Niveau analogique correspondant : -6 + 18 = +12,00 dBu.
 
 **Résultat attendu : Niveau = +12,00 dBu**
 
@@ -492,13 +495,13 @@ Données :
 
 - Micro : 2,0 mV/Pa, 200 Ω, 94 dB SPL à la capsule.
 - Entrée micro : 2 kΩ. Gain : +45 dB.
-- Alignement : -18 dBFS = 0 dBu.
+- Alignement : -18 dBFS correspond à 0 dBu.
 
 Calcul :
 
 1. Niveau à l'entrée : -52,59 dBu (cas 27).
 2. Après le gain : -52,59 + 45 = -7,59 dBu.
-3. En numérique : -7,59 - 18 = -25,59 dBFS.
+3. Niveau numérique correspondant : -7,59 - 18 = -25,59 dBFS.
 
 **Résultat attendu : Niveau = -25,59 dBFS**
 
@@ -518,7 +521,7 @@ Calcul :
 4. Crête. Niveau à vide : 20 log(0,010024 / 0,775) = -37,77 dBu.
 5. Pont diviseur : 20 log(2 kΩ / (200 Ω + 2 kΩ)) = -0,83 dB.
 6. Crête à l'entrée : -38,59 dBu.
-7. Cible en analogique : -12 + 18 = +6,00 dBu.
+7. Cible analogique correspondante : -12 + 18 = +6,00 dBu.
 8. Gain : +6,00 - (-38,59) = 44,59 dB.
 
 **Résultat attendu : Gain = 44,59 dB**
@@ -731,11 +734,11 @@ _Modèle à valider : transformateur idéal (tension divisée par le rapport, im
 Données :
 
 - Niveau analogique à l’entrée du convertisseur : +20 dBu.
-- Alignement : -18 dBFS = 0 dBu, donc 0 dBFS = +18 dBu.
+- Alignement : -18 dBFS correspond à 0 dBu ; 0 dBFS correspond donc à +18 dBu.
 
 Calcul :
 
-1. Niveau calculé : 20 - 18 = +2,00 dBFS, au-dessus de la pleine échelle.
+1. Niveau numérique correspondant : 20 - 18 = +2,00 dBFS, au-dessus de la pleine échelle.
 2. Le signal est écrêté : le niveau est borné à 0 dBFS et le port passe à l’état « saturation ».
 
 **Résultat attendu : Niveau = 0,00 dBFS**
@@ -752,7 +755,7 @@ Calcul :
 
 1. Crête à l'entrée : -38,59 dBu (cas 33).
 2. Après le gain : -38,59 + 50 = +11,41 dBu.
-3. En numérique : +11,41 - 18 = -6,59 dBFS.
+3. Niveau numérique correspondant : +11,41 - 18 = -6,59 dBFS.
 
 **Résultat attendu : Niveau de crête = -6,59 dBFS**
 
@@ -767,7 +770,7 @@ Calcul :
 
 1. Niveau moyen à l'entrée : -52,59 dBu (cas 27).
 2. Après le gain : -52,59 + 50 = -2,59 dBu.
-3. En numérique : -2,59 - 18 = -20,59 dBFS.
+3. Niveau numérique correspondant : -2,59 - 18 = -20,59 dBFS.
 
 **Résultat attendu : Niveau moyen = -20,59 dBFS**
 
@@ -780,7 +783,7 @@ Données :
 
 Calcul :
 
-1. Conversion : -20 + 18 = -2,00 dBu à vide.
+1. Niveau analogique correspondant : -20 + 18 = -2,00 dBu à vide.
 2. Pont diviseur : 20 log(10 kΩ / (100 Ω + 10 kΩ)) = -0,09 dB.
 3. Niveau à l'entrée suivante : -2,00 -0,09 = -2,09 dBu.
 
@@ -811,7 +814,7 @@ Données :
 
 - Guitare : -20 dBu à vide, 10 kΩ.
 - DI passive 12:1, supposée idéale. Multipaire : sans perte en V1.
-- Entrée micro : 2 kΩ. Gain : +35 dB. Alignement : -18 dBFS = 0 dBu.
+- Entrée micro : 2 kΩ. Gain : +35 dB. Alignement : -18 dBFS correspond à 0 dBu.
 
 Calcul :
 
@@ -821,7 +824,7 @@ Calcul :
 4. Transformateur 12:1 : -20 log(12) = -21,58 dB.
 5. Niveau à l'entrée micro : -41,88 dBu.
 6. Après le gain : -41,88 + 35 = -6,88 dBu.
-7. En numérique : -6,88 - 18 = -24,88 dBFS.
+7. Niveau numérique correspondant : -6,88 - 18 = -24,88 dBFS.
 
 **Résultat attendu : Niveau = -24,88 dBFS**
 
@@ -831,7 +834,7 @@ _Modèle à valider : transformateur idéal (tension divisée par le rapport, im
 
 | Cas | Intitulé                                                               | Résultat attendu     |
 | --- | ---------------------------------------------------------------------- | -------------------- |
-| 1   | Tension vers dBu                                                       | +4,00 dBu            |
+| 1   | Tension de référence de la ligne professionnelle                       | +4,01 dBu            |
 | 2   | Niveau grand public en dBu                                             | -7,79 dBu            |
 | 3   | Tension de 2 V vers dBu                                                | +8,23 dBu            |
 | 4   | Niveau professionnel en dBV                                            | +1,79 dBV            |

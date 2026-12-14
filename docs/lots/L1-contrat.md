@@ -1,6 +1,6 @@
 # Contrat du lot L1 (moteur de signal)
 
-**Statut : projet du 10/12/2026.** Le contrat devient ferme quand Hervé a validé les 50 cas (`L1-cas-de-reference.md`) et répondu aux sept questions de `L1-hypotheses.md`. Les valeurs qui en dépendent sont marquées « à confirmer ». **Aucun test ni aucun code avant cette validation.**
+**Statut : ferme depuis le 14/12/2026.** Hervé a validé les 50 cas (`L1-cas-de-reference.md`) et répondu aux sept questions de `L1-hypotheses.md` (D-028). Les valeurs qui en viennent sont marquées « réponse A » à « réponse G ».
 
 Fixé par le chef de projet. Le testeur écrit ses tests contre ce contrat ; les agents moteur, contenu et interface l'implémentent. Si un point est irréalisable ou ambigu, on le signale au chef de projet au lieu de s'en écarter.
 
@@ -38,7 +38,8 @@ Le moteur est **sans mémoire** : chaque appel reçoit le catalogue et l'install
 
 ### 1.3 Numérique
 
-- Conversion : niveau en dBFS = niveau en dBu - `alignmentDbuAt0Dbfs` (18, EBU R 68, PRD). Au-delà de 0 dBFS, le niveau est borné à 0 dBFS et le port est en saturation.
+- Conversion : le niveau numérique (dBFS) qui correspond à un niveau analogique (dBu) s'obtient en lui retranchant `alignmentDbuAt0Dbfs` (18 dB : -18 dBFS correspond à 0 dBu, EBU R 68, PRD). Au-delà de 0 dBFS, le niveau est borné à 0 dBFS et le port est en saturation.
+- **Rédaction (D-029)** : un niveau analogique et un niveau numérique ne sont pas égaux. Dans l'interface, les messages du moteur, les données et la documentation, on écrit « correspond à », jamais « = », entre dBu et dBFS.
 - Une liaison numérique transporte le niveau en dBFS sans le modifier. Pas de calcul d'impédance en numérique ni en réseau. La synchronisation est au lot L4.
 
 ### 1.4 Simplifications assumées (marquées « HYPOTHÈSE DU SIMULATEUR » dans le code)
@@ -69,7 +70,7 @@ export const FAULT_CODES = [
   'polarity-inverted', // polarité inversée
   'outputs-in-parallel', // deux sorties en parallèle (PRD, section 4)
 ] as const;
-export const WARNING_CODES = ['reduced-headroom'] as const; // à confirmer (question B)
+export const WARNING_CODES = ['reduced-headroom'] as const; // réponse B
 export const EFFORTS = ['low', 'medium', 'high'] as const; // faible, moyen, fort (D-021)
 export const PHANTOM_NEEDS = ['required', 'tolerated', 'danger'] as const;
 export const SOURCE_KINDS = ['acoustic', 'electric'] as const;
@@ -151,10 +152,11 @@ interface SourceProfile {
 interface EngineSettings {
   alignmentDbuAt0Dbfs: number; // 18 (PRD, EBU R 68)
   targetPeakDbfs: { min: number; max: number }; // -18 et -6 (PRD)
-  lowPeakBelowDbfs: number; // -18, à confirmer (question C)
-  unbalancedMaxLengthM: number; // 6, à confirmer (question E)
-  minLoadToSourceRatio: number; // 5, à confirmer (question F)
-  minDistanceM: number; // 0,05, à confirmer (question G1)
+  targetPeakDbu: { min: number; max: number }; // 0 et +9 (réponse A : niveau maximal permis de l'ITU-R BS.645)
+  lowPeakBelowDbfs: number; // -18, soit 0 dBu par l'alignement (réponse C)
+  unbalancedMaxLengthM: number; // 6 (réponse E)
+  minLoadToSourceRatio: number; // 5 (réponse F)
+  minDistanceM: number; // 0,05 (réponse G)
 }
 
 interface Catalog {
@@ -167,7 +169,7 @@ interface Catalog {
 
 Sémantique d'un chemin **actif** : le port d'entrée charge le réseau amont de son impédance ; le signal traverse les étages ; le port de sortie est une source dont le niveau à vide est le résultat, en série avec son impédance. Un port de sortie `phantom: 'required'` ne produit rien tant qu'il ne reçoit pas le 48 V (micro statique, DI active).
 
-Écrêtage analogique : quand la crête dépasse le `maxLevel` d'un port, elle y est bornée et le port est en saturation (valeur des ports génériques : à confirmer, question D). Un port sans `maxLevel` n'écrête pas.
+Écrêtage analogique : quand la crête dépasse le `maxLevel` d'un port, elle y est bornée et le port est en saturation (entrées et sorties ligne des appareils professionnels génériques : +22 dBu, réponse D, marqué comme hypothèse). Un port sans `maxLevel` n'écrête pas.
 
 ### 2.3 Installation
 
@@ -244,13 +246,13 @@ Le moteur n'arrondit pas : l'arrondi est une affaire d'affichage.
 
 ### 2.5 Règles des états (PRD, section 6)
 
-| État       | Règle                                                                                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `absent`   | Aucun signal n'arrive au port.                                                                                                                                                       |
-| `cut`      | Un signal existe en amont, mais un étage `mute` actif le coupe avant ce port.                                                                                                        |
-| `clipping` | La crête atteint la limite du port : 0 dBFS en numérique, `maxLevel` en analogique, `maxSplDb` pour une capsule.                                                                     |
-| `low`      | Port de nature `line` ou `digital` dont la crête, exprimée en dBFS par l'alignement, est sous `lowPeakBelowDbfs`. Les ports `mic` et `instrument` ne sont jamais `low`. À confirmer. |
-| `ok`       | Tous les autres cas. Avertissement `reduced-headroom` si la crête dépasse `targetPeakDbfs.max` sans écrêter (à confirmer).                                                           |
+| État       | Règle                                                                                                                                                                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `absent`   | Aucun signal n'arrive au port.                                                                                                                                                                                                                  |
+| `cut`      | Un signal existe en amont, mais un étage `mute` actif le coupe avant ce port.                                                                                                                                                                   |
+| `clipping` | La crête atteint la limite du port : 0 dBFS en numérique, `maxLevel` en analogique, `maxSplDb` pour une capsule.                                                                                                                                |
+| `low`      | Port de nature `line` ou `digital` dont la crête, exprimée en dBFS par l'alignement, est sous `lowPeakBelowDbfs`. Les ports `mic` et `instrument` ne sont jamais `low` (réponse C).                                                             |
+| `ok`       | Tous les autres cas. Avertissement `reduced-headroom` si la crête dépasse le haut de la fenêtre cible sans écrêter : `targetPeakDbfs.max` sur un port numérique, `targetPeakDbu.max` sur un port analogique de nature `line` (réponses A et B). |
 
 Priorité quand plusieurs règles s'appliquent : `cut`, puis `clipping`, puis `low`.
 
@@ -283,7 +285,7 @@ Une extrémité de câble entre dans un port si le port est libre, si les genres
 | `rj45`         | `ethercon`     | oui   | la fiche nue entre dans l'embase renforcée              |
 | `ethercon`     | `rj45`         | non   | la coque de la fiche n'entre pas dans une embase simple |
 
-Cette matrice est à faire confirmer par Hervé à la livraison du lot.
+Cette matrice a été présentée à Hervé le 10/12/2026 (simplifications de `L1-hypotheses.md`) et n'a pas reçu d'objection.
 
 ### 2.8 Fonctions exportées
 
@@ -386,7 +388,23 @@ Le catalogue voyage à chaque requête : c'est simple et sans mémoire. À revoi
 - Affichage : nombres à la française (virgule décimale, deux décimales), signe explicite pour les niveaux.
 - Captures Playwright du banc à 1280 × 720 et à 1920 × 1080, dans `docs/captures/L1/`.
 
-La version locale (tâches 9 à 11 de `docs/PROGRESS.md`, D-026) fait l'objet d'un complément à ce contrat, écrit après l'essai d'Hervé sur son poste.
+### Version locale (D-020, D-026 ; essai d'Hervé concluant le 14/12/2026)
+
+Point de départ : `docs/lots/essais/version-locale.patch`. La PWA ne change pas.
+
+- `pnpm build:local` (racine et paquet `app`) produit **un seul fichier** `packages/app/local/dist/labo-sono.html`, sans aucun autre fichier à côté : scripts, styles, polices et Worker y sont intégrés. Il s'ouvre en `file://`, ne fait aucune requête réseau et n'enregistre pas de service worker.
+- Dans ce fichier, `offline-status` porte `data-state="local"` et le texte « Version locale : fonctionne sans Internet ». Cet état complète la liste du contrat L0 (`pending`, `ready`, `unsupported`, `error`).
+- Dans la PWA, la barre d'état propose un lien « Télécharger la version locale » (`data-testid="download-local"`, attribut `download`, adresse relative `telecharger/labo-sono.html`). Le lien n'existe pas dans la version locale.
+- L'intégration continue construit le fichier et le copie dans le site publié, sous `telecharger/labo-sono.html`, pour `main` comme pour les aperçus de branche. Il n'entre pas dans le cache du service worker.
+- `pnpm e2e` construit la version locale avant les parcours qui l'ouvrent.
+
+| Parcours (`packages/app/e2e/version-locale.spec.ts`) | Ce qu'il prouve                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Ouverture en `file://`                               | Le moteur répond (`engine-status` à `ready`), les cinq vues s'ouvrent, `offline-status` est à `local`                           |
+| Réseau                                               | Aucune requête hors `file:` et `blob:` ; aucun service worker enregistré                                                        |
+| Fichier unique                                       | Le dossier de sortie ne contient que `labo-sono.html`                                                                           |
+| Banc d'essai                                         | Les 50 cas passent aussi dans la version locale                                                                                 |
+| Lien de téléchargement                               | Présent dans la PWA, absent de la version locale ; le fichier servi à `telecharger/labo-sono.html` est celui de la construction |
 
 ---
 

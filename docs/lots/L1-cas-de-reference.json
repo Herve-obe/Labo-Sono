@@ -7,13 +7,13 @@
     {
       "id": 1,
       "group": "A. Conversions de niveaux",
-      "title": "Tension vers dBu",
-      "given": ["Tension : 1,228 V eff."],
+      "title": "Tension de référence de la ligne professionnelle",
+      "given": ["Tension : 1,23 V eff. (valeur de référence d'usage pour +4 dBu)."],
       "model": null,
       "results": [
         {
           "label": "Niveau",
-          "value": 3.9979,
+          "value": 4.0121,
           "unit": "dBu"
         }
       ]
@@ -64,7 +64,7 @@
       "id": 5,
       "group": "A. Conversions de niveaux",
       "title": "Niveau d'alignement en numérique",
-      "given": ["Niveau analogique : 0 dBu.", "Alignement : -18 dBFS = 0 dBu."],
+      "given": ["Niveau analogique : 0 dBu.", "Alignement : -18 dBFS correspond à 0 dBu."],
       "model": null,
       "results": [
         {
@@ -78,7 +78,7 @@
       "id": 6,
       "group": "A. Conversions de niveaux",
       "title": "Niveau professionnel en numérique",
-      "given": ["Niveau analogique : +4 dBu.", "Alignement : -18 dBFS = 0 dBu."],
+      "given": ["Niveau analogique : +4 dBu.", "Alignement : -18 dBFS correspond à 0 dBu."],
       "model": null,
       "results": [
         {
@@ -92,7 +92,7 @@
       "id": 7,
       "group": "A. Conversions de niveaux",
       "title": "Niveau grand public en numérique",
-      "given": ["Niveau analogique : -10 dBV.", "Alignement : -18 dBFS = 0 dBu."],
+      "given": ["Niveau analogique : -10 dBV.", "Alignement : -18 dBFS correspond à 0 dBu."],
       "model": null,
       "results": [
         {
@@ -106,7 +106,7 @@
       "id": 8,
       "group": "A. Conversions de niveaux",
       "title": "Conversion numérique vers analogique",
-      "given": ["Niveau numérique : -6 dBFS.", "Alignement : -18 dBFS = 0 dBu."],
+      "given": ["Niveau numérique : -6 dBFS.", "Alignement : -18 dBFS correspond à 0 dBu."],
       "model": null,
       "results": [
         {
@@ -469,7 +469,7 @@
       "given": [
         "Micro : 2,0 mV/Pa, 200 Ω, 94 dB SPL à la capsule.",
         "Entrée micro : 2 kΩ. Gain : +45 dB.",
-        "Alignement : -18 dBFS = 0 dBu."
+        "Alignement : -18 dBFS correspond à 0 dBu."
       ],
       "model": null,
       "results": [
@@ -697,7 +697,7 @@
       "title": "Écrêtage du convertisseur",
       "given": [
         "Niveau analogique à l’entrée du convertisseur : +20 dBu.",
-        "Alignement : -18 dBFS = 0 dBu, donc 0 dBFS = +18 dBu."
+        "Alignement : -18 dBFS correspond à 0 dBu ; 0 dBFS correspond donc à +18 dBu."
       ],
       "model": null,
       "results": [
@@ -775,7 +775,7 @@
       "given": [
         "Guitare : -20 dBu à vide, 10 kΩ.",
         "DI passive 12:1, supposée idéale. Multipaire : sans perte en V1.",
-        "Entrée micro : 2 kΩ. Gain : +35 dB. Alignement : -18 dBFS = 0 dBu."
+        "Entrée micro : 2 kΩ. Gain : +35 dB. Alignement : -18 dBFS correspond à 0 dBu."
       ],
       "model": "transformateur",
       "results": [

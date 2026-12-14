@@ -18,7 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const V_REF_DBU = 0.775; // 0 dBu = 0,775 V eff. (définition)
 const V_REF_DBV = 1; // 0 dBV = 1 V eff. (définition)
 const SPL_REF_1PA = 94; // 94 dB SPL = 1 Pa (PRD, section 6)
-const ALIGNMENT_DBU_AT_0DBFS = 18; // -18 dBFS = 0 dBu (EBU R 68, PRD section 6)
+const ALIGNMENT_DBU_AT_0DBFS = 18; // -18 dBFS correspond à 0 dBu (EBU R 68, PRD section 6)
 
 // --- Formules ---
 const log20 = (ratio) => 20 * Math.log10(ratio);
@@ -75,12 +75,15 @@ const dbResult = (label, value, unit) => ({ label, value: Number(value.toFixed(4
 // ===== A. Conversions =====
 const A = 'A. Conversions de niveaux';
 {
-  const v = 1.228;
+  const v = 1.23;
   add(
     A,
-    'Tension vers dBu',
-    [`Tension : ${num(v, 3)} V eff.`],
-    [`20 log(${num(v, 3)} / 0,775) = ${signed(voltsToDbu(v))} dBu.`],
+    'Tension de référence de la ligne professionnelle',
+    [`Tension : ${num(v, 2)} V eff. (valeur de référence d'usage pour +4 dBu).`],
+    [
+      `20 log(${num(v, 2)} / 0,775) = ${signed(voltsToDbu(v))} dBu.`,
+      `La tension de référence de 1,23 V eff. correspond donc à +4 dBu ; la valeur exacte pour +4 dBu est ${volts(dbuToVolts(4))}.`,
+    ],
     dbResult('Niveau', voltsToDbu(v), 'dBu'),
   );
 }
@@ -123,15 +126,15 @@ const A = 'A. Conversions de niveaux';
 add(
   A,
   "Niveau d'alignement en numérique",
-  ['Niveau analogique : 0 dBu.', 'Alignement : -18 dBFS = 0 dBu.'],
-  ['0 - 18 = -18,00 dBFS.'],
+  ['Niveau analogique : 0 dBu.', 'Alignement : -18 dBFS correspond à 0 dBu.'],
+  ['Niveau numérique correspondant : 0 - 18 = -18,00 dBFS.'],
   dbResult('Niveau', 0 - ALIGNMENT_DBU_AT_0DBFS, 'dBFS'),
 );
 add(
   A,
   'Niveau professionnel en numérique',
-  ['Niveau analogique : +4 dBu.', 'Alignement : -18 dBFS = 0 dBu.'],
-  ['4 - 18 = -14,00 dBFS.'],
+  ['Niveau analogique : +4 dBu.', 'Alignement : -18 dBFS correspond à 0 dBu.'],
+  ['Niveau numérique correspondant : 4 - 18 = -14,00 dBFS.'],
   dbResult('Niveau', 4 - ALIGNMENT_DBU_AT_0DBFS, 'dBFS'),
 );
 {
@@ -139,16 +142,19 @@ add(
   add(
     A,
     'Niveau grand public en numérique',
-    ['Niveau analogique : -10 dBV.', 'Alignement : -18 dBFS = 0 dBu.'],
-    [`-10 dBV = ${signed(dbu)} dBu (cas 2).`, `${signed(dbu)} - 18 = ${signed(dbu - 18)} dBFS.`],
+    ['Niveau analogique : -10 dBV.', 'Alignement : -18 dBFS correspond à 0 dBu.'],
+    [
+      `-10 dBV = ${signed(dbu)} dBu (cas 2).`,
+      `Niveau numérique correspondant : ${signed(dbu)} - 18 = ${signed(dbu - 18)} dBFS.`,
+    ],
     dbResult('Niveau', dbu - 18, 'dBFS'),
   );
 }
 add(
   A,
   'Conversion numérique vers analogique',
-  ['Niveau numérique : -6 dBFS.', 'Alignement : -18 dBFS = 0 dBu.'],
-  ['-6 + 18 = +12,00 dBu.'],
+  ['Niveau numérique : -6 dBFS.', 'Alignement : -18 dBFS correspond à 0 dBu.'],
+  ['Niveau analogique correspondant : -6 + 18 = +12,00 dBu.'],
   dbResult('Niveau', -6 + ALIGNMENT_DBU_AT_0DBFS, 'dBu'),
 );
 
@@ -385,12 +391,12 @@ const D = 'D. Chaînes micro, entrée et gain';
     [
       'Micro : 2,0 mV/Pa, 200 Ω, 94 dB SPL à la capsule.',
       'Entrée micro : 2 kΩ. Gain : +45 dB.',
-      'Alignement : -18 dBFS = 0 dBu.',
+      'Alignement : -18 dBFS correspond à 0 dBu.',
     ],
     [
       `Niveau à l'entrée : ${signed(mic.dbu + div.loss)} dBu (cas 27).`,
       `Après le gain : ${signed(mic.dbu + div.loss)} + 45 = ${signed(afterGain)} dBu.`,
-      `En numérique : ${signed(afterGain)} - 18 = ${signed(afterGain - 18)} dBFS.`,
+      `Niveau numérique correspondant : ${signed(afterGain)} - 18 = ${signed(afterGain - 18)} dBFS.`,
     ],
     dbResult('Niveau', afterGain - 18, 'dBFS'),
   );
@@ -413,7 +419,7 @@ const D = 'D. Chaînes micro, entrée et gain';
       ...mic.lines.map((line) => `Crête. ${line}`),
       div.line,
       `Crête à l'entrée : ${signed(atInput)} dBu.`,
-      `Cible en analogique : -12 + 18 = ${signed(target)} dBu.`,
+      `Cible analogique correspondante : -12 + 18 = ${signed(target)} dBu.`,
       `Gain : ${signed(target)} - (${signed(atInput)}) = ${num(target - atInput)} dB.`,
     ],
     dbResult('Gain', target - atInput, 'dB'),
@@ -644,10 +650,10 @@ add(
   'Écrêtage du convertisseur',
   [
     'Niveau analogique à l’entrée du convertisseur : +20 dBu.',
-    'Alignement : -18 dBFS = 0 dBu, donc 0 dBFS = +18 dBu.',
+    'Alignement : -18 dBFS correspond à 0 dBu ; 0 dBFS correspond donc à +18 dBu.',
   ],
   [
-    'Niveau calculé : 20 - 18 = +2,00 dBFS, au-dessus de la pleine échelle.',
+    'Niveau numérique correspondant : 20 - 18 = +2,00 dBFS, au-dessus de la pleine échelle.',
     'Le signal est écrêté : le niveau est borné à 0 dBFS et le port passe à l’état « saturation ».',
   ],
   dbResult('Niveau', 0, 'dBFS'),
@@ -667,7 +673,7 @@ add(
     [
       `Crête à l'entrée : ${signed(mic.dbu + div.loss)} dBu (cas 33).`,
       `Après le gain : ${signed(mic.dbu + div.loss)} + 50 = ${signed(peak)} dBu.`,
-      `En numérique : ${signed(peak)} - 18 = ${signed(peak - 18)} dBFS.`,
+      `Niveau numérique correspondant : ${signed(peak)} - 18 = ${signed(peak - 18)} dBFS.`,
     ],
     dbResult('Niveau de crête', peak - 18, 'dBFS'),
   );
@@ -680,7 +686,7 @@ add(
     [
       `Niveau moyen à l'entrée : ${signed(meanMic.dbu + div.loss)} dBu (cas 27).`,
       `Après le gain : ${signed(meanMic.dbu + div.loss)} + 50 = ${signed(mean)} dBu.`,
-      `En numérique : ${signed(mean)} - 18 = ${signed(mean - 18)} dBFS.`,
+      `Niveau numérique correspondant : ${signed(mean)} - 18 = ${signed(mean - 18)} dBFS.`,
     ],
     dbResult('Niveau moyen', mean - 18, 'dBFS'),
   );
@@ -693,7 +699,7 @@ add(
     'Sortie analogique d’un appareil numérique',
     ['Niveau numérique : -20 dBFS.', 'Sortie ligne : 100 Ω. Entrée suivante : 10 kΩ.'],
     [
-      'Conversion : -20 + 18 = -2,00 dBu à vide.',
+      'Niveau analogique correspondant : -20 + 18 = -2,00 dBu à vide.',
       div.line,
       `Niveau à l'entrée suivante : -2,00 ${signed(div.loss)} = ${signed(out)} dBu.`,
     ],
@@ -734,7 +740,7 @@ add(
     [
       'Guitare : -20 dBu à vide, 10 kΩ.',
       'DI passive 12:1, supposée idéale. Multipaire : sans perte en V1.',
-      'Entrée micro : 2 kΩ. Gain : +35 dB. Alignement : -18 dBFS = 0 dBu.',
+      'Entrée micro : 2 kΩ. Gain : +35 dB. Alignement : -18 dBFS correspond à 0 dBu.',
     ],
     [
       `Impédance vue par la guitare : 12² × 2 kΩ = ${ohm(reflected)}.`,
@@ -743,7 +749,7 @@ add(
       transformerLines(ratio),
       `Niveau à l'entrée micro : ${signed(atInput)} dBu.`,
       `Après le gain : ${signed(atInput)} + 35 = ${signed(afterGain)} dBu.`,
-      `En numérique : ${signed(afterGain)} - 18 = ${signed(afterGain - 18)} dBFS.`,
+      `Niveau numérique correspondant : ${signed(afterGain)} - 18 = ${signed(afterGain - 18)} dBFS.`,
     ],
     dbResult('Niveau', afterGain - 18, 'dBFS'),
     'transformateur',
@@ -770,7 +776,9 @@ md.push(
   "Critère d'acceptation du PRD (section 11) : « 50 cas calculés à la main retrouvés à 0,1 dB près ».",
 );
 md.push('');
-md.push("**Statut : proposé à Hervé le 10/12/2026, à valider avant l'écriture du code.**");
+md.push(
+  '**Statut : validé par Hervé le 14/12/2026 (D-028), avec deux corrections de rédaction intégrées : tension de référence de 1,23 V eff. au cas 1, et « correspond à » entre niveau analogique et niveau numérique.**',
+);
 md.push('');
 md.push(
   "Chaque cas donne les données, le calcul pas à pas et le résultat attendu. Le moteur devra retrouver chaque résultat à 0,1 dB près. Les calculs sont posés un par un par `scripts/generate-l1-reference-cases.mjs`, qui n'utilise pas le moteur : il applique les formules ci-dessous comme à la calculatrice et évite les fautes de frappe.",
@@ -787,7 +795,7 @@ md.push(
 );
 md.push("| Tension à vide d'un micro | e = sensibilité × p | PRD, section 6 |");
 md.push(
-  '| Alignement numérique | niveau en dBFS = niveau en dBu - 18 | EBU R 68 : -18 dBFS = 0 dBu (PRD, section 6) |',
+  "| Alignement numérique | -18 dBFS correspond à 0 dBu ; le niveau numérique correspondant à un niveau analogique s'obtient en lui retranchant 18 dB | EBU R 68 (PRD, section 6) |",
 );
 md.push('| Pont diviseur | perte = 20 log(Zc / (Zs + Zc)) | Décision D-023 |');
 md.push("| Charges en parallèle | Zc = 1 / (1 / Z1 + 1 / Z2 + ...) | Loi d'Ohm |");
@@ -799,6 +807,10 @@ md.push(
 md.push('');
 md.push(
   'Conventions : les niveaux des sources et des micros sont donnés **à vide** (sans charge) ; la perte due à la charge est calculée par le pont diviseur. Les câbles et les multipaires sont sans perte en V1 (PRD, section 4). Les résultats sont arrondis à 0,01 dB ; les valeurs intermédiaires affichées sont arrondies, le calcul garde toute la précision.',
+);
+md.push('');
+md.push(
+  "Un niveau analogique (en dBu) et un niveau numérique (en dBFS) ne sont pas égaux : ce sont deux grandeurs différentes, que l'alignement fait correspondre. Le cahier écrit donc « correspond à », jamais « = », entre les deux domaines.",
 );
 md.push('');
 md.push(

@@ -195,6 +195,43 @@ Réponses d'Hervé au plan du lot L1.
   - `docs/lots/L1-cas-de-reference.md` : les 50 cas, posés par `scripts/generate-l1-reference-cases.mjs`, qui n'utilise pas le moteur.
 - **Règle** : aucun code du moteur avant la validation des 50 cas et des réponses aux sept questions par Hervé.
 
+## 14/12/2026
+
+### D-028 : cahier des 50 cas validé, réponses aux sept questions
+
+- **Décision d'Hervé** : les 50 cas sont validés, avec deux corrections de rédaction (cas 1 : tension de référence de 1,23 V eff. pour +4 dBu ; voir D-029). Le code du lot L1 peut commencer.
+- **Réponses aux questions de `docs/lots/L1-hypotheses.md`** :
+
+| Question                                             | Réponse d'Hervé                                                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A. Fenêtre cible de crête en analogique              | 0 à +9 dBu, pour respecter l'ITU-R BS.645 (niveau maximal permis à 9 dB au-dessus du niveau d'alignement) |
+| B. Signal entre le haut de la cible et la saturation | État « correct », avec l'avertissement « marge réduite »                                                  |
+| C. Seuil « trop faible »                             | Crête sous -18 dBFS, ou sous 0 dBu en analogique, jugé seulement sur les points de niveau ligne           |
+| D. Écrêtage des étages analogiques                   | +22 dBu pour les entrées et sorties ligne professionnelles génériques (hypothèse du simulateur)           |
+| E. Liaison asymétrique signalée                      | Au-delà de 6 m                                                                                            |
+| F. Défaut d'impédance                                | Charge inférieure à 5 fois l'impédance de source                                                          |
+| G. Modèles                                           | Loi en 1/r jusqu'à 0,05 m ; transformateur idéal ; sorties en parallèle calculées                         |
+
+- **Conséquence** : la fenêtre cible n'est plus la même dans les deux domaines. En numérique : -18 à -6 dBFS (PRD). En analogique : 0 à +9 dBu, ce qui correspond à -18 à -9 dBFS. Le contrat du lot porte les deux fenêtres.
+- **Version locale** : Hervé a ouvert le fichier d'essai par double-clic sur son poste ; il s'ouvre et affiche les bonnes informations. Les tâches 9 à 11 du lot L1 sont lancées (D-026).
+- **Valeurs** : parties 2 (sources électriques) et splitter passif validés tels quels. Batterie : voir D-031. Micros et boîte de direct active : voir D-030.
+
+### D-029 : rédaction « correspond à » entre analogique et numérique
+
+- **Décision d'Hervé** : un niveau analogique n'est pas égal à un niveau numérique. On n'écrit pas « -18 dBFS = 0 dBu » mais « -18 dBFS correspond à 0 dBu ».
+- **Portée** : interface, Mémo, messages du moteur, données du paquet de contenu, documentation, commentaires. Le PRD, gelé, garde sa rédaction ; le texte de la valeur de référence `alignment-level` du contenu, qui recopiait le PRD, est corrigé au lot L1.
+
+### D-030 : micros et boîte de direct génériques alignés sur des modèles de référence
+
+- **Décision d'Hervé** : les appareils génériques prennent les valeurs de modèles courants qu'il a désignés : dynamique chant, micro de surface, col de cygne, micros cravate (moyenne de deux fabricants), serre-tête, boîte de direct active. Les dynamiques instrument admettent jusqu'à 160 dB SPL.
+- **Mise en oeuvre** : les valeurs sont relevées dans les documents des fabricants et consignées, avec leur source, dans `docs/lots/L1-recherche-modeles-de-reference.md` (document interne). Les noms de modèles et de marques n'apparaissent ni dans l'application, ni dans les données, ni dans le Mémo : la note d'hypothèse dit « valeur alignée sur un modèle courant du commerce ».
+- **Statut des valeurs** : elles restent des hypothèses du simulateur (D-012), puisqu'aucune norme ne les fixe.
+
+### D-031 : niveaux des éléments de batterie relevés
+
+- **Décision d'Hervé** : les niveaux proposés étaient trop bas. Repères donnés : caisse claire jouée fort 115, voire 120 dB SPL ; tom 105 à 110 dB SPL ; cymbale (de type china) 105 dB SPL ; grosse caisse 140 dB SPL à la sortie de la peau de résonance.
+- **Lecture retenue par le chef de projet, à confirmer par Hervé** : ces repères remplacent la colonne « fort » du tableau (niveau moyen à 1 m), sauf la grosse caisse, donnée au contact de la peau (0,05 m), soit 114 dB à 1 m par la loi en 1/r. Le facteur de crête proposé pour les percussions reste une hypothèse sans source.
+
 ## Points ouverts pour les lots suivants
 
 | #    | Point                                                                                                                                                                                                                                                                                                                          | Lot concerné         |
