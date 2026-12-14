@@ -20,6 +20,12 @@ import {
   projectSize,
   settle,
 } from './support/bench';
+import {
+  expectBenchTalksToWorker,
+  expectEngineErrorIsShown,
+  expectFalsifiedConversionIsShown,
+  expectFalsifiedStateIsShown,
+} from './support/proof';
 
 // Ce fichier est dans packages/app/e2e.
 const LOCAL_DIR = path.resolve(import.meta.dirname, '../local/dist');
@@ -270,6 +276,43 @@ test.describe("banc d'essai dans la version locale", () => {
     await openBench(page);
     await expectAllCasesPass(page);
     await expect(page.getByTestId('offline-status')).toHaveAttribute('data-state', 'local');
+  });
+});
+
+// Contrat, partie 8, point 44 : « Les parcours prouvent que la valeur "Calculé" vient du moteur.
+// [...] La preuve vaut pour la PWA et pour la version locale. » Mêmes parcours que pour la PWA
+// (banc-essai.spec.ts et banc-essai-preuve.spec.ts), sur le fichier ouvert en file://, où le Worker
+// est démarré depuis un Blob.
+test.describe('preuve du calcul dans la version locale', () => {
+  test('les 50 cas partent vers le Worker : 34 « evaluate », 16 « bench-conversion », autant de réponses', async ({
+    page,
+  }) => {
+    await expectBenchTalksToWorker(page, openLocal);
+    await expect(page.getByTestId('offline-status')).toHaveAttribute('data-state', 'local');
+  });
+
+  test('une réponse « state » décalée de +0,25 dB : cas 29 non retrouvé, valeur faussée affichée', async ({
+    page,
+  }) => {
+    await expectFalsifiedStateIsShown(page, openLocal);
+  });
+
+  test('une réponse de conversion décalée de +0,25 dB : cas 3 non retrouvé, valeur faussée affichée', async ({
+    page,
+  }) => {
+    await expectFalsifiedConversionIsShown(page, openLocal);
+  });
+
+  test('une réponse « error » à la place d’un état : cas 30 en échec, non calculé, message affiché', async ({
+    page,
+  }) => {
+    await expectEngineErrorIsShown(page, openLocal, 30);
+  });
+
+  test('une réponse « error » à la place d’une conversion : cas 4 en échec, non calculé, message affiché', async ({
+    page,
+  }) => {
+    await expectEngineErrorIsShown(page, openLocal, 4);
   });
 });
 

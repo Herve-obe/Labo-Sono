@@ -113,18 +113,17 @@ const CONTENT_CASES: ContentCase[] = (
 ).cases;
 
 // Ce qui permet de reconnaître la requête de chaque cas.
-const WIRE_CASES: WireCase[] = CONTENT_CASES.map(
-  (entry): WireCase =>
-    entry.kind === 'conversion'
-      ? { id: entry.id, kind: 'conversion', steps: entry.steps }
-      : {
-          id: entry.id,
-          kind: 'installation',
-          equipment: entry.equipment,
-          cables: entry.cables,
-          sourceProfiles: entry.sourceProfiles,
-          installation: entry.installation,
-        },
+const WIRE_CASES: WireCase[] = CONTENT_CASES.map((entry): WireCase =>
+  entry.kind === 'conversion'
+    ? { id: entry.id, kind: 'conversion', steps: entry.steps }
+    : {
+        id: entry.id,
+        kind: 'installation',
+        equipment: entry.equipment,
+        cables: entry.cables,
+        sourceProfiles: entry.sourceProfiles,
+        installation: entry.installation,
+      },
 );
 
 // Numéros des cas calculés par une requête « evaluate » (installations) et par un message

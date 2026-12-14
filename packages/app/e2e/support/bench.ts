@@ -88,7 +88,17 @@ export function pngSize(file: Buffer): { width: number; height: number } {
   return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
 }
 
-// Retire le focus et le survol, attend les polices : l'écran est alors stable pour une capture.
+// Retire le focus et le survol, attend les polices, puis fait retracer la page : l'écran est alors
+// stable pour une capture, et la capture est reproductible à l'octet (partie 8, point 49).
+//
+// Pourquoi retracer. Le banc change de géométrie pendant qu'il se remplit : la ligne « Calcul en
+// cours » du bilan disparaît (le cadre du tableau remonte de 1,16 px) et les colonnes se déplacent
+// quand les valeurs remplacent « Calcul en cours ». Chromium garde le tracé des calques composés
+// (coin arrondi du cadre défilant, en-têtes collants du tableau) à la position, au sous-pixel près,
+// qu'ils avaient à leur premier tracé. L'image finale dépendait donc de l'état intermédiaire tracé
+// en premier, qui varie d'un passage à l'autre : 4 pixels dans le coin du cadre, 290 dans le mot
+// « Calculé » de l'en-tête. Cacher le corps de la page le temps d'une image, puis le montrer,
+// détruit ces calques : ils sont retracés une seule fois, à la géométrie finale.
 export async function settle(page: Page): Promise<void> {
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) {
@@ -98,6 +108,23 @@ export async function settle(page: Page): Promise<void> {
   await page.mouse.move(0, 0);
   await page.evaluate(async () => {
     await document.fonts.ready;
+  });
+  await page.evaluate(async () => {
+    // Deux images : la première prend en compte le changement, la seconde suit son tracé.
+    const twoFrames = (): Promise<void> =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      });
+    const { style } = document.body;
+    const previous = style.display;
+    style.display = 'none';
+    await twoFrames();
+    style.display = previous;
+    await twoFrames();
   });
 }
 

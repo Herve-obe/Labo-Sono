@@ -29,6 +29,7 @@ import {
   settle,
 } from './support/bench';
 import type { DisplayedValue, NotebookResult } from './support/bench';
+import { expectBenchTalksToWorker } from './support/proof';
 
 // Le contrat écrit le libellé avec une apostrophe droite ; l'apostrophe typographique est admise.
 const BUTTON_NAME = /^Banc d['’]essai du moteur \(provisoire\)$/;
@@ -191,14 +192,14 @@ test.describe('les 50 cas dans l’application servie', () => {
     expect(plain(await summary.innerText())).not.toContain('0.1');
   });
 
-  test('le moteur calcule dans le Worker et reste prêt après le passage des 50 cas', async ({
+  // Partie 8, point 44 : la présence d'un Worker ne prouve pas que le banc s'en sert. Le parcours
+  // compte les messages : 34 requêtes « evaluate » et 16 « bench-conversion » partent à l'ouverture
+  // du banc, autant de réponses reviennent. Les réponses faussées sont dans
+  // banc-essai-preuve.spec.ts.
+  test('les 50 cas partent vers le Worker : 34 « evaluate », 16 « bench-conversion », autant de réponses, et le moteur reste prêt', async ({
     page,
   }) => {
-    await openApp(page);
-    await openBench(page);
-    await expectAllCasesPass(page);
-    expect(page.workers().length).toBeGreaterThan(0);
-    await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
+    await expectBenchTalksToWorker(page, openApp);
   });
 
   test('le passage des 50 cas ne produit aucune erreur dans la console', async ({ page }) => {
@@ -533,5 +534,29 @@ test.describe('captures du lot L1 : banc d’essai', () => {
     await settle(page);
     const image = await capture(page, testInfo, 'plateau-bouton-banc-clair');
     expect(pngSize(image)).toEqual(projectSize(testInfo));
+  });
+
+  // Partie 8, point 49 : « une capture est reproductible à l'octet d'un passage à l'autre ». Le banc
+  // se remplit au fil des réponses du moteur ; deux pages neuves n'affichent pas les mêmes états
+  // intermédiaires, et doivent pourtant donner la même image.
+  test("deux captures du banc d'essai, prises dans deux pages neuves, sont identiques à l'octet", async ({
+    page,
+    context,
+  }) => {
+    const shoot = async (target: Page): Promise<Buffer> => {
+      await openApp(target);
+      await target.getByTestId('theme-select').selectOption('light');
+      await expect(target.locator('html')).toHaveAttribute('data-theme', 'light');
+      await openBench(target);
+      await expectAllCasesPass(target);
+      await expect(target.getByTestId('offline-status')).toHaveAttribute('data-state', 'ready', {
+        timeout: 30_000,
+      });
+      await settle(target);
+      return target.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' });
+    };
+    const first = await shoot(page);
+    const second = await shoot(await context.newPage());
+    expect(first.equals(second)).toBe(true);
   });
 });
