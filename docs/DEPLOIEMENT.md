@@ -15,6 +15,15 @@
 
 L'aperçu d'une branche de lot est retiré quand la branche est supprimée. Aucun secret n'est nécessaire.
 
+### Version locale (depuis le lot L1)
+
+`pnpm build` construit deux choses et les range dans `packages/app/dist`, le dossier publié :
+
+- la PWA, comme au lot L0 ;
+- la version locale : un seul fichier, `telecharger/labo-sono.html` (environ 0,74 Mo), qui s'ouvre par double-clic depuis un disque dur ou une clé USB, sans serveur et sans Internet.
+
+Chaque site publié (racine et aperçus) porte donc son propre fichier, à l'adresse du site suivie de `telecharger/labo-sono.html`. Le lien « Télécharger la version locale », en bas à droite de l'application, y mène. Le fichier n'est pas gardé dans le cache hors ligne de la PWA : il faut une connexion pour le télécharger, plus aucune ensuite. Pour mettre à jour la version locale, on télécharge le nouveau fichier et on remplace l'ancien (D-020, D-026, D-032).
+
 ## Réglage à faire une seule fois par Hervé : activer GitHub Pages
 
 Sans ce réglage, les adresses ci-dessus répondent « 404 : There isn't a GitHub Pages site here ».

@@ -235,7 +235,7 @@ Réponses d'Hervé au plan du lot L1.
 ### D-032 : banc d'essai et version locale, choix de réalisation
 
 - **Conversions du banc d'essai** : 16 des 50 cas sont de simples conversions d'unités. Le banc les fait calculer dans le Web Worker par un message provisoire `bench-conversion`, propre à l'application ; le protocole du moteur (`ping`, `evaluate`, `check-connection`) n'est pas modifié. Ce message disparaît avec le banc d'essai au lot L2 (D-025).
-- **Construction** : `pnpm build` produit le site complet en trois temps : version locale (`vite build --mode singlefile`), PWA, puis copie du fichier dans `telecharger/labo-sono.html`. L'intégration continue n'a pas changé : elle publie toujours `packages/app/dist`. `pnpm build:pwa` et `pnpm build:local` construisent l'une ou l'autre seule.
+- **Construction** : `pnpm build` produit le site complet en trois temps : version locale (`vite build --mode singlefile`), PWA, puis copie du fichier dans `telecharger/labo-sono.html`. L'intégration continue n'a pas changé : elle publie toujours `packages/app/dist`. `pnpm build:local` construit la version locale seule. Le script `build:pwa` n'existe que dans le paquet `app` : il sert d'étape à `pnpm build` et ne se lance pas seul, car il donne un site dont le lien de téléchargement ne mène à rien.
 - **Fichier local hors précache** : le service worker ne met pas `telecharger/labo-sono.html` en cache. Le téléchargement demande donc une connexion ; une fois le fichier sur le disque, il n'en demande plus.
 - **Choix d'interface non prévus par le contrat** : colonne « Grandeur » dans le tableau du banc ; verdicts écrits en toutes lettres (« Retrouvé », « Non retrouvé », « En attente ») en plus de la pastille, pour ne pas porter l'information par la seule couleur ; code du banc chargé à la demande ; lien « Télécharger la version locale » visible même quand la fenêtre est trop petite ; lien absent dans la version locale elle-même.
 - **Catalogue transmis à chaque requête** : le moteur est sans mémoire (`evaluate(catalog, installation)`). Suffisant pour le lot L1 ; à revoir au lot L2 si le coût se voit à l'usage.
@@ -282,6 +282,12 @@ Après la première relecture (14/12/2026), deux cas ne sont plus traités en si
 
 - **Contexte** : le moteur ne vérifiait que le genre d'un paramètre. Une atténuation de +13 sur la boîte de direct active (bornes -40 à 0) était calculée comme un gain.
 - **Décision technique** : le moteur refuse, par une erreur en français, un paramètre numérique hors des bornes `min` et `max` de son modèle, une longueur de câble négative, et un transformateur décrit sur un chemin actif. Le pas n'est pas contrôlé. Motif : le moteur est le seul garde-fou pour une installation importée ou un rendu d'examen (lots L6 et L7) ; l'interface, elle, ne propose que des valeurs valides.
+
+### D-038 : captures vivantes
+
+- **Contexte** : relevé par le relecteur. `pnpm e2e` réécrit à chaque passage les captures de tous les lots. Celles de `docs/captures/L0/` ont changé au lot L1, parce que la vue Plateau porte le bouton du banc d'essai et la barre d'état le lien de téléchargement.
+- **Décision technique** : les captures sont vivantes. Le dossier `docs/captures/<lot>/` montre l'état actuel des écrans que ce lot a introduits, pas leur état au jour de la validation. L'état validé par Hervé se retrouve dans l'historique Git, au commit de fusion du lot dans `main`.
+- **Conséquences** : une capture qui change sans raison apparente est un signal à examiner en relecture. Les captures `plateau-bouton-banc-clair` du lot L1 doublent aujourd'hui `plateau-clair` du lot L0 ; elles disparaissent avec le banc d'essai au lot L2 (D-025).
 
 ## Points ouverts pour les lots suivants
 
