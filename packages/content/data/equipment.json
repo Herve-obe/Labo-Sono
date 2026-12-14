@@ -539,7 +539,7 @@
       },
       {
         "path": "ports.out.phantom",
-        "note": "Hypothèse du simulateur : le modèle retenu accepte une alimentation fantôme de 20 à 48 V ou une pile de 9 V. Au lot L1, seule l'alimentation fantôme est simulée : sans 48 V, la boîte ne sort aucun signal."
+        "note": "Hypothèse du simulateur : le modèle retenu accepte une alimentation fantôme de 20 à 48 V ou une pile de 9 V. Le simulateur ne simule que l'alimentation fantôme : sans 48 V, la boîte ne sort aucun signal."
       },
       {
         "path": "params.attenuation",
