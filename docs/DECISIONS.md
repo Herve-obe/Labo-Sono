@@ -230,7 +230,7 @@ Réponses d'Hervé au plan du lot L1.
 ### D-031 : niveaux des éléments de batterie relevés
 
 - **Décision d'Hervé** : les niveaux proposés étaient trop bas. Repères donnés : caisse claire jouée fort 115, voire 120 dB SPL ; tom 105 à 110 dB SPL ; cymbale (de type china) 105 dB SPL ; grosse caisse 140 dB SPL à la sortie de la peau de résonance.
-- **Lecture retenue par le chef de projet, à confirmer par Hervé** : ces repères remplacent la colonne « fort » du tableau (niveau moyen à 1 m), sauf la grosse caisse, donnée au contact de la peau (0,05 m), soit 114 dB à 1 m par la loi en 1/r. Le facteur de crête proposé pour les percussions reste une hypothèse sans source.
+- **Lecture retenue par le chef de projet, à confirmer par Hervé** : ces repères sont des niveaux de crête, à 1 m pour la caisse claire, le tom et la cymbale, et au contact de la peau (0,05 m) pour la grosse caisse, soit 114 dB à 1 m par la loi en 1/r. Le niveau moyen s'en déduit par un facteur de crête de 20 dB, hypothèse sans source. Motif : cette lecture recoupe la valeur publiée de 120 dB crête à 1 m pour une caisse claire et donne des niveaux plausibles en sortie de micro ; l'autre lecture (repères pris comme niveaux moyens) donne jusqu'à +19 dBu en sortie de micro. Question posée à Hervé le 14/12/2026, avec deux autres confirmations (sensibilité du dynamique chant, versions des micros cravate) : `docs/lots/L1-hypotheses.md`, partie 7.
 
 ## Points ouverts pour les lots suivants
 
