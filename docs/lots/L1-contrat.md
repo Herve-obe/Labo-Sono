@@ -366,6 +366,64 @@ Le catalogue voyage à chaque requête : c'est simple et sans mémoire. À revoi
 
 - `equipment.json` et `cables.json` : le catalogue du lot se limite à ce que les 50 cas et le banc d'essai utilisent (micros, DI passive et active, sources électriques, entrées et sorties génériques, splitter, câbles dont l'USB). Le catalogue complet de la V1 arrive avec les lots qui s'en servent.
 - `reference-cases.json` : les appareils d'un cas portent les valeurs **du cahier** (données de test), pas celles du catalogue. Le résultat attendu de chaque cas est recopié de `docs/lots/L1-cas-de-reference.json` ; un test vérifie l'égalité, cas par cas.
+- Forme de `reference-cases.json` (types exportés par le paquet de contenu, schéma Zod `referenceCasesSchema`) :
+
+```ts
+type ConversionName =
+  | 'voltsToDbu'
+  | 'dbuToVolts'
+  | 'voltsToDbv'
+  | 'dbvToVolts'
+  | 'dbvToDbu'
+  | 'dbuToDbv'
+  | 'dbuToDbfs'
+  | 'dbfsToDbu'
+  | 'splToPascal'
+  | 'pascalToSpl'
+  | 'dividerLossDb'
+  | 'parallelOhm';
+
+// Résultat attendu, recopié du cahier (même ordre, mêmes valeurs à 4 décimales).
+interface ExpectedResult {
+  label: string;
+  value: number;
+  unit: 'dBu' | 'dBV' | 'dBFS' | 'dB';
+}
+
+// Lecture d'une grandeur dans l'état calculé.
+type Probe =
+  | { kind: 'level'; port: PortRef; value: 'peak' | 'mean'; origin?: string } // niveau du port (ou d'un de ses signaux), dans l'unité du port
+  | { kind: 'difference'; port: PortRef; minus: PortRef; value: 'peak' | 'mean' } // écart entre deux ports, en dB
+  | { kind: 'gain-to-target'; port: PortRef; value: 'peak' | 'mean'; target: number }; // target - niveau du port, en dB
+
+type ReferenceCase =
+  | {
+      id: number; // 1 à 50
+      title: string; // intitulé du cahier
+      kind: 'conversion';
+      // Fonctions du moteur appelées à la suite : le résultat d'une étape devient le premier argument de la suivante.
+      steps: { fn: ConversionName; args: number[] }[];
+      expected: [ExpectedResult];
+    }
+  | {
+      id: number;
+      title: string;
+      kind: 'installation';
+      equipment: EquipmentDef[]; // données de test du cahier, dispensées de la règle D-012
+      cables: CableDef[];
+      sourceProfiles: SourceProfile[];
+      installation: Installation;
+      probes: Probe[]; // probes[i] donne expected[i]
+      expected: ExpectedResult[];
+    };
+
+interface ReferenceCases {
+  tolerance: { value: number; unit: 'dB' }; // 0,1 dB
+  cases: ReferenceCase[]; // 50 cas, triés par id
+}
+```
+
+- Les réglages utilisés pour calculer un cas sont ceux de `engine-settings.json`. Une perte de pont diviseur se lit comme le niveau d'un port alimenté par une source de 0 dBu à vide. Un « gain nécessaire » se lit par une sonde `gain-to-target` placée avant l'étage de gain.
 - Exports : `sourceProfiles`, `engineSettings`, `referenceCases`, `catalog` (assemblage prêt à passer au moteur), et leurs schémas.
 
 ---
@@ -422,7 +480,7 @@ Point de départ : `docs/lots/essais/version-locale.patch`. La PWA ne change pas
 | Schémas      | Tout fichier de données est validé ; un équipement avec une valeur chiffrée sans source ni hypothèse est refusé (D-012)                                          |
 | Banc d'essai | Les 50 lignes passent à `pass` dans l'application servie ; le bilan annonce 50 sur 50 ; captures aux deux tailles                                                |
 
-Les cas 28 et 33 du cahier (« gain nécessaire ») se vérifient en réglant le gain à la valeur attendue et en contrôlant que le niveau atteint la cible à 0,1 dB près.
+Les cas 28 et 33 du cahier (« gain nécessaire ») se lisent par une sonde `gain-to-target` ; un test complémentaire règle le gain à la valeur attendue et contrôle que le niveau atteint la cible à 0,1 dB près.
 
 ---
 
