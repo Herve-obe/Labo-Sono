@@ -121,6 +121,9 @@ function throughActivePath(
       case 'mute':
         cut = true;
         break;
+      // HYPOTHÈSE DU SIMULATEUR : un étage « adc » sur un signal déjà numérique, ou « dac » sur un
+      // signal déjà analogique, est sans effet. Le schéma du contenu refuse cette description
+      // (contrat, partie 8, point 35).
       case 'adc':
         if (domain === 'analog') {
           // Au-delà de 0 dBFS, le convertisseur sature : le niveau est borné à la pleine échelle.
@@ -230,6 +233,8 @@ export function propagate(
     if (port === undefined || port.domain === 'none' || !isPowered(port)) {
       continue;
     }
+    // HYPOTHÈSE DU SIMULATEUR : un générateur posé sur un port numérique est converti par
+    // l'alignement. Son niveau à vide, calculé en dBu, est exprimé dans l'unité du port.
     const inPortUnit = convertLevels(
       { peak: signal.peakDbu, mean: signal.meanDbu, clipped: signal.clipped, hitLimit: false },
       'analog',
