@@ -600,7 +600,7 @@ Elles répondent aux réserves du relecteur (première passe, moteur et contenu)
 52. **Point 34** : un chemin de groupe fait refuser la donnée, même si chaque valeur est déjà couverte par un chemin fin. Les chemins `params.<id>` et `ports.<id>.<champ>` restent admis.
 53. **Point 38** : la règle vise les champs `note`. Le champ `source` d'un réglage, qui dit d'où vient la valeur, peut citer une décision.
 54. **Réglages** : `targetPeakDbfs.min` et `targetPeakDbu.min` ne décident d'aucun état au lot L1 (le seuil « trop faible » est `lowPeakBelowDbfs`) ; ils bornent la fenêtre affichée par les vumètres des lots suivants.
-55. **Entrées invalides** : le moteur lève une `EngineError` pour deux appareils de même identifiant, un niveau de jeu hors liste ou des réglages incomplets. Une source court-circuitée par une source parfaite n'a plus de signal propre (`loadOhm` : 0). `checkConnection` sur un câble sans extrémités rend `unknown-reference`.
+55. **Entrées invalides** : le moteur lève une `EngineError` pour deux appareils de même identifiant, un niveau de jeu hors liste ou des réglages incomplets. Une source court-circuitée par une source parfaite n'a plus de signal propre (`loadOhm` : 0). `checkConnection` sur un câble sans extrémités rend `unknown-reference`. `dividerLossDb(0, 0)` vaut 0 et `parallelOhm()` sans argument vaut l'infini : ces deux fonctions ne protègent pas leurs entrées, le moteur les appelle avec des valeurs contrôlées.
 
 ### Lectures confirmées après les parcours de preuve du banc
 

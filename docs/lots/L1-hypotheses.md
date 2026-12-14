@@ -163,12 +163,38 @@ Conséquence de la réponse A : la fenêtre cible diffère selon le domaine. En 
 
 ### Simplifications retenues
 
-Elles sont écrites dans le contrat du lot (`docs/lots/L1-contrat.md`) et seront signalées dans le Mémo.
+Elles sont écrites dans le contrat du lot (`docs/lots/L1-contrat.md`, partie 1.4), consignées dans `docs/DECISIONS.md` (D-033), marquées `HYPOTHÈSE DU SIMULATEUR` dans le code, et seront signalées dans le Mémo.
+
+Niveaux et impédances :
 
 - Une liaison entre un port symétrique et un port asymétrique ne change pas le niveau.
 - Avant le lot L3 (moteur de mixage), les signaux ne sont pas additionnés : un port qui en reçoit plusieurs affiche le plus fort.
-- Un micro capte une seule source.
+- Un micro capte une seule source : placé devant plusieurs, il capte la plus forte à sa capsule.
+- Une sortie dont l'impédance n'est pas décrite est une source de tension parfaite (0 Ω) ; une entrée dont l'impédance n'est pas décrite ne charge pas la source.
+- Dans un appareil passif, un gain ou un atténuateur est un rapport de tension idéal : les impédances sont ramenées par le carré du rapport, comme pour un transformateur.
+
+Analogique et numérique :
+
+- Un câble entre un port analogique et un port numérique, ou vers un port sans niveau audio, ne transporte aucun signal : la conversion se fait dans un appareil, jamais dans un câble.
+- Un appareil actif qui relie les deux domaines sans que sa description nomme le convertisseur convertit quand même, par l'alignement (-18 dBFS correspond à 0 dBu). Le catalogue refuse une telle description.
+- Une source posée sur un port numérique est convertie par l'alignement.
+- Un convertisseur placé sur un signal déjà dans le domaine d'arrivée est sans effet. Le catalogue refuse une telle description.
+
+Parcours du signal :
+
+- Une coupure active dans un appareil passif ouvre le chemin : rien ne passe, et les points en aval sont à l'état « coupure ».
+- Un signal ne repasse pas deux fois par le même point de son trajet : une boucle ne tourne pas sans fin.
+- Une boucle de transformateurs dont les rapports ne se referment pas donne un résultat stable, mais sans valeur physique. Aucun défaut du PRD ne s'y prête ; aucun n'est ajouté.
+
+Branchement :
+
 - Règle mécanique des connecteurs : un jack TS entre dans une embase TRS et inversement ; une fiche speakON NL2 entre dans une embase NL4, pas l'inverse ; une fiche RJ45 nue entre dans une embase etherCON, pas l'inverse.
+- Un câble que l'on déplace n'occupe pas le port qu'il quitte.
+
+Précisions ajoutées après les relectures du 14/12/2026 :
+
+- Le clavier sort un signal de niveau ligne, asymétrique. L'entrée de la boîte de direct active admet les niveaux instrument et ligne (D-035).
+- Le moteur refuse un réglage hors des bornes de son appareil et une longueur de câble négative (D-037).
 
 ## 7. Trois points à confirmer par Hervé
 

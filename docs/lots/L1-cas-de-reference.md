@@ -412,7 +412,7 @@ Calcul :
 2. Tension à vide : e = 2,0 mV/Pa × 1,0000 Pa = 2,000 mV.
 3. Niveau à vide : 20 log(0,002000 / 0,775) = -51,77 dBu.
 4. Pont diviseur : 20 log(2 kΩ / (200 Ω + 2 kΩ)) = -0,83 dB.
-5. Niveau à l'entrée : -51,77 -0,83 = -52,59 dBu.
+5. Niveau à l'entrée : -51,77 - 0,83 = -52,59 dBu.
 6. Après le gain : -52,59 + 40 = -12,59 dBu.
 
 **Résultat attendu : Niveau après le gain = -12,59 dBu**
@@ -585,9 +585,9 @@ Calcul :
 
 1. Impédance vue par l'instrument : 12² × 1,5 kΩ = 216 kΩ.
 2. Pont diviseur à l'entrée de la DI : 20 log(216 kΩ / (10 kΩ + 216 kΩ)) = -0,39 dB.
-3. Niveau au primaire : -20,00 -0,39 = -20,39 dBu.
+3. Niveau au primaire : -20,00 - 0,39 = -20,39 dBu.
 4. Transformateur 12:1 : -20 log(12) = -21,58 dB.
-5. Niveau à l'entrée micro : -20,39 -21,58 = -41,98 dBu.
+5. Niveau à l'entrée micro : -20,39 - 21,58 = -41,98 dBu.
 6. Après le gain : -41,98 + 40 = -1,98 dBu.
 
 **Résultat attendu : Niveau après le gain = -1,98 dBu**
@@ -606,9 +606,9 @@ Calcul :
 
 1. Impédance vue par l'instrument : 12² × 1 kΩ = 144 kΩ.
 2. Pont diviseur à l'entrée de la DI : 20 log(144 kΩ / (10 kΩ + 144 kΩ)) = -0,58 dB.
-3. Niveau au primaire : -20,00 -0,58 = -20,58 dBu.
+3. Niveau au primaire : -20,00 - 0,58 = -20,58 dBu.
 4. Transformateur 12:1 : -20 log(12) = -21,58 dB.
-5. Niveau à l'entrée micro : -20,58 -21,58 = -42,17 dBu.
+5. Niveau à l'entrée micro : -20,58 - 21,58 = -42,17 dBu.
 
 **Résultat attendu : Niveau à l'entrée micro = -42,17 dBu**
 
@@ -625,9 +625,9 @@ Données :
 Calcul :
 
 1. Pont diviseur à l'entrée de la DI : 20 log(1 MΩ / (10 kΩ + 1 MΩ)) = -0,09 dB.
-2. Niveau dans la DI : -20 -0,09 = -20,09 dBu.
+2. Niveau dans la DI : -20 - 0,09 = -20,09 dBu.
 3. Pont diviseur en sortie de la DI : 20 log(2 kΩ / (150 Ω + 2 kΩ)) = -0,63 dB.
-4. Niveau à l'entrée micro : -20,09 -0,63 = -20,71 dBu.
+4. Niveau à l'entrée micro : -20,09 - 0,63 = -20,71 dBu.
 
 **Résultat attendu : Niveau à l'entrée micro = -20,71 dBu**
 
@@ -644,7 +644,7 @@ Calcul :
 1. Pont diviseur à l'entrée de la DI : 20 log(1 MΩ / (100 Ω + 1 MΩ)) = 0,00 dB.
 2. Après l'atténuateur : 4 - 0,00 - 20 = -16,00 dBu.
 3. Pont diviseur en sortie de la DI : 20 log(1,5 kΩ / (150 Ω + 1,5 kΩ)) = -0,83 dB.
-4. Niveau à l'entrée micro : -16,00 -0,83 = -16,83 dBu.
+4. Niveau à l'entrée micro : -16,00 - 0,83 = -16,83 dBu.
 
 **Résultat attendu : Niveau à l'entrée micro = -16,83 dBu**
 
@@ -719,9 +719,9 @@ Calcul :
 
 1. Impédance vue par l'instrument : 12² × 1,5 kΩ = 216 kΩ.
 2. Pont diviseur à l'entrée de la DI : 20 log(216 kΩ / (1 kΩ + 216 kΩ)) = -0,04 dB.
-3. Niveau au primaire : -7,79 -0,04 = -7,83 dBu.
+3. Niveau au primaire : -7,79 - 0,04 = -7,83 dBu.
 4. Transformateur 12:1 : -20 log(12) = -21,58 dB.
-5. Niveau à l'entrée micro : -7,83 -21,58 = -29,41 dBu.
+5. Niveau à l'entrée micro : -7,83 - 21,58 = -29,41 dBu.
 
 **Résultat attendu : Niveau à l'entrée micro = -29,41 dBu**
 
@@ -785,7 +785,7 @@ Calcul :
 
 1. Niveau analogique correspondant : -20 + 18 = -2,00 dBu à vide.
 2. Pont diviseur : 20 log(10 kΩ / (100 Ω + 10 kΩ)) = -0,09 dB.
-3. Niveau à l'entrée suivante : -2,00 -0,09 = -2,09 dBu.
+3. Niveau à l'entrée suivante : -2,00 - 0,09 = -2,09 dBu.
 
 **Résultat attendu : Niveau = -2,09 dBu**
 

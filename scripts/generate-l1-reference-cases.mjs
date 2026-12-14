@@ -36,6 +36,9 @@ const num = (value, digits = 2) => {
   return text === `-${(0).toFixed(digits).replace('.', ',')}` ? text.slice(1) : text;
 };
 const signed = (value, digits = 2) => (value > 0 ? `+${num(value, digits)}` : num(value, digits));
+// Second terme d'une addition : le signe est un opérateur, suivi d'une espace.
+const term = (value, digits = 2) =>
+  value < 0 ? `- ${num(-value, digits)}` : `+ ${num(value, digits)}`;
 const ohm = (value) => {
   if (value >= 1e6) return `${num(value / 1e6, value % 1e6 === 0 ? 0 : 2)} MΩ`;
   if (value >= 1e3)
@@ -301,7 +304,7 @@ const D = 'D. Chaînes micro, entrée et gain';
     [
       ...mic.lines,
       div.line,
-      `Niveau à l'entrée : ${signed(mic.dbu)} ${signed(div.loss)} = ${signed(atInput)} dBu.`,
+      `Niveau à l'entrée : ${signed(mic.dbu)} ${term(div.loss)} = ${signed(atInput)} dBu.`,
       `Après le gain : ${signed(atInput)} + 40 = ${signed(atInput + 40)} dBu.`,
     ],
     dbResult('Niveau après le gain', atInput + 40, 'dBu'),
@@ -471,9 +474,9 @@ const passiveDiCase = (title, sourceDbu, zSource, ratio, zPreamp, gain, sourceLa
   const lines = [
     `Impédance vue par l'instrument : ${ratio}² × ${ohm(zPreamp)} = ${ohm(reflected)}.`,
     div.line,
-    `Niveau au primaire : ${signed(sourceDbu)} ${signed(div.loss)} = ${signed(atPrimary)} dBu.`,
+    `Niveau au primaire : ${signed(sourceDbu)} ${term(div.loss)} = ${signed(atPrimary)} dBu.`,
     transformerLines(ratio),
-    `Niveau à l'entrée micro : ${signed(atPrimary)} ${signed(-log20(ratio))} = ${signed(atSecondary)} dBu.`,
+    `Niveau à l'entrée micro : ${signed(atPrimary)} ${term(-log20(ratio))} = ${signed(atSecondary)} dBu.`,
   ];
   const given = [
     `${sourceLabel} : ${signed(sourceDbu)} dBu à vide, ${ohm(zSource)}.`,
@@ -537,9 +540,9 @@ passiveDiCase(
     ],
     [
       dIn.line,
-      `Niveau dans la DI : -20 ${signed(dIn.loss)} = ${signed(-20 + dIn.loss)} dBu.`,
+      `Niveau dans la DI : -20 ${term(dIn.loss)} = ${signed(-20 + dIn.loss)} dBu.`,
       dOut.line,
-      `Niveau à l'entrée micro : ${signed(-20 + dIn.loss)} ${signed(dOut.loss)} = ${signed(out)} dBu.`,
+      `Niveau à l'entrée micro : ${signed(-20 + dIn.loss)} ${term(dOut.loss)} = ${signed(out)} dBu.`,
     ],
     dbResult("Niveau à l'entrée micro", out, 'dBu'),
   );
@@ -560,7 +563,7 @@ passiveDiCase(
       dIn.line,
       `Après l'atténuateur : 4 - ${num(Math.abs(dIn.loss))} - 20 = ${signed(4 + dIn.loss - 20)} dBu.`,
       dOut.line,
-      `Niveau à l'entrée micro : ${signed(4 + dIn.loss - 20)} ${signed(dOut.loss)} = ${signed(out)} dBu.`,
+      `Niveau à l'entrée micro : ${signed(4 + dIn.loss - 20)} ${term(dOut.loss)} = ${signed(out)} dBu.`,
     ],
     dbResult("Niveau à l'entrée micro", out, 'dBu'),
   );
@@ -701,7 +704,7 @@ add(
     [
       'Niveau analogique correspondant : -20 + 18 = -2,00 dBu à vide.',
       div.line,
-      `Niveau à l'entrée suivante : -2,00 ${signed(div.loss)} = ${signed(out)} dBu.`,
+      `Niveau à l'entrée suivante : -2,00 ${term(div.loss)} = ${signed(out)} dBu.`,
     ],
     dbResult('Niveau', out, 'dBu'),
   );
