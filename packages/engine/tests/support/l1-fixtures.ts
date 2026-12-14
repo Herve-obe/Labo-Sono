@@ -47,7 +47,8 @@ export const ENGLISH_WORDS =
   /\b(invalid|unknown|request|requests|expected|missing|unsupported|must|should|cannot|not|found|error|port is|already|occupied|mismatch)\b/i;
 
 // Écriture interdite par D-029 : un signe « = » entre un niveau numérique et un niveau analogique.
-export const EQUALS_BETWEEN_DOMAINS = /dBFS\s*=|=\s*[+-]?\d+(?:[.,]\d+)?\s*dBFS|dBFS[^.;]*=[^.;]*dBu/;
+export const EQUALS_BETWEEN_DOMAINS =
+  /dBFS\s*=|=\s*[+-]?\d+(?:[.,]\d+)?\s*dBFS|dBFS[^.;]*=[^.;]*dBu/;
 
 // ---------------------------------------------------------------------------------------------
 // Profils de source
@@ -135,7 +136,9 @@ export function electricSource(options: SourceOptions): EquipmentDef {
     params: [EFFORT_PARAM],
     behavior: 'test-source',
     paths: [],
-    generators: [{ kind: 'electric', port: 'out', profile: options.profile, effortParam: 'effort' }],
+    generators: [
+      { kind: 'electric', port: 'out', profile: options.profile, effortParam: 'effort' },
+    ],
     phantomSupplies: [],
     assumptions: [],
   };
@@ -331,7 +334,13 @@ export function adConverter(id: string): EquipmentDef {
         balanced: true,
         impedanceOhm: 10000,
       },
-      { id: 'out', label: 'Sortie numérique', connector: 'bnc', direction: 'out', signal: 'digital' },
+      {
+        id: 'out',
+        label: 'Sortie numérique',
+        connector: 'bnc',
+        direction: 'out',
+        signal: 'digital',
+      },
     ],
     params: [],
     behavior: 'test-adc',
@@ -399,7 +408,9 @@ export function passiveDi(id: string, ratio: number): EquipmentDef {
     ],
     params: [],
     behavior: 'test-passive-di',
-    paths: [{ from: 'in', to: 'out', coupling: 'passive', stages: [{ kind: 'transformer', ratio }] }],
+    paths: [
+      { from: 'in', to: 'out', coupling: 'passive', stages: [{ kind: 'transformer', ratio }] },
+    ],
     generators: [],
     phantomSupplies: [],
     assumptions: [],
@@ -666,4 +677,98 @@ export function deepFreeze<T>(value: T): T {
     }
   }
   return value;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Installation chargée de défauts
+// ---------------------------------------------------------------------------------------------
+
+// Câble jack asymétrique et croisé : données de test, pour cumuler deux défauts sur une liaison.
+export const JACK_TS_CROSSED: CableDef = {
+  id: 'jack-ts-crossed',
+  label: 'Câble jack asymétrique croisé de test',
+  ends: [{ connector: 'jack635-ts' }, { connector: 'jack635-ts' }],
+  balanced: false,
+  invertsPolarity: true,
+};
+
+// Installation qui réunit les sept défauts du contrat (partie 2.6) et une chaîne saine. Elle sert
+// aux tests d'ordre, de cohérence et de déterminisme.
+//
+//   gtr (instrument, 10 kΩ, asymétrique) -- jack croisé de 10 m --> stage-1.in (ligne, 10 kΩ)
+//       stage-1.in : level-mismatch, impedance, unbalanced-long, polarity-inverted
+//   cond-1 (statique, 48 V requis), rien de branché : phantom-missing
+//   rib-1 (ruban, 48 V dangereux) --> pre-1.in, 48 V enclenché : phantom-danger
+//   src-a et src-b (sorties ligne de 100 Ω) --> y --> stage-2.in : outputs-in-parallel
+//   dyn-1 (dynamique) --> pre-2 (gain de 40 dB) --> ad-1 : chaîne saine
+export function messyRig(): { catalog: Catalog; installation: Installation } {
+  const catalog = catalogOf(
+    [
+      electricSource({
+        id: 'guitar',
+        profile: 'tone',
+        signal: 'instrument',
+        impedanceOhm: 10000,
+        balanced: false,
+      }),
+      electricSource({ id: 'line-out', profile: 'tone', impedanceOhm: 100 }),
+      activeStage({ id: 'line-stage' }),
+      preamp({ id: 'preamp' }),
+      microphone({ id: 'condenser', sensitivityMvPa: 10, phantom: 'required' }),
+      microphone({ id: 'ribbon', sensitivityMvPa: 1, phantom: 'danger' }),
+      microphone({ id: 'dynamic' }),
+      passiveHub('y-join', ['a', 'b'], ['out']),
+      adConverter('adc'),
+    ],
+    [electricProfile('tone', 4), acousticProfile('voice', 94)],
+    [...TEST_CABLES, JACK_TS_CROSSED],
+  );
+  const installation = installationOf({
+    devices: [
+      device('gtr', 'guitar'),
+      device('stage-1', 'line-stage'),
+      device('cond-1', 'condenser'),
+      device('rib-1', 'ribbon'),
+      device('pre-1', 'preamp', { phantom: true }),
+      device('src-a', 'line-out'),
+      device('src-b', 'line-out'),
+      device('y', 'y-join'),
+      device('stage-2', 'line-stage'),
+      device('dyn-1', 'dynamic'),
+      device('pre-2', 'preamp', { gain: 40 }),
+      device('ad-1', 'adc'),
+    ],
+    cables: [
+      link('c1', JACK_TS_CROSSED, 'gtr.out', 'stage-1.in', 10),
+      link('c2', XLR, 'rib-1.out', 'pre-1.in'),
+      link('c3', XLR, 'src-a.out', 'y.a'),
+      link('c4', XLR, 'src-b.out', 'y.b'),
+      link('c5', XLR, 'y.out', 'stage-2.in'),
+      link('c6', XLR, 'dyn-1.out', 'pre-2.in'),
+      link('c7', XLR, 'pre-2.out', 'ad-1.in'),
+    ],
+    acousticSources: [
+      acousticSource('voice-1', 'voice'),
+      acousticSource('voice-2', 'voice'),
+      acousticSource('voice-3', 'voice'),
+    ],
+    placements: [
+      placement('voice-1', 'cond-1', 0.3),
+      placement('voice-2', 'rib-1', 0.3),
+      placement('voice-3', 'dyn-1', 0.1),
+    ],
+  });
+  return { catalog, installation };
+}
+
+// Ordre attendu des ports de l'état calculé : appareils dans l'ordre de l'installation, puis ports
+// dans l'ordre de la description (contrat, partie 2.4).
+export function expectedPortOrder(catalog: Catalog, installation: Installation): string[] {
+  return installation.devices.flatMap((instance) => {
+    const def = catalog.equipment.find((candidate) => candidate.id === instance.def);
+    if (def === undefined) {
+      throw new Error(`modèle « ${instance.def} » absent du catalogue de test`);
+    }
+    return def.ports.map((port) => `${instance.id}.${port.id}`);
+  });
 }

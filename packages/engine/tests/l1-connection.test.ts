@@ -23,7 +23,14 @@ import type {
   PortDirection,
   SignalKind,
 } from '@labo-sono/engine';
-import { ENGLISH_WORDS, SETTINGS, deepFreeze, device, installationOf, ref } from './support/l1-fixtures';
+import {
+  ENGLISH_WORDS,
+  SETTINGS,
+  deepFreeze,
+  device,
+  installationOf,
+  ref,
+} from './support/l1-fixtures';
 
 // Les 14 connecteurs du contrat (partie 2.1), écrits ici en dur : la matrice ne dépend pas de la
 // liste exportée par le moteur.
@@ -181,7 +188,9 @@ function isAllowedByContract(plug: Connector, socket: Connector): boolean {
 // Catalogue XLR : une sortie mâle, une entrée femelle, comme sur un micro et une console.
 const XLR_CATALOG = catalogOf(
   [
-    panel('mic', [{ id: 'out', connector: 'xlr3', gender: 'male', direction: 'out', signal: 'mic' }]),
+    panel('mic', [
+      { id: 'out', connector: 'xlr3', gender: 'male', direction: 'out', signal: 'mic' },
+    ]),
     panel('desk', [
       { id: 'in-1', connector: 'xlr3', gender: 'female', direction: 'in', signal: 'mic' },
       { id: 'in-2', connector: 'xlr3', gender: 'female', direction: 'in', signal: 'mic' },
@@ -194,13 +203,21 @@ const XLR_CATALOG = catalogOf(
   ],
   [
     // Extrémité 0 femelle, extrémité 1 mâle.
-    cableDef('xlr-fm', { connector: 'xlr3', gender: 'female' }, { connector: 'xlr3', gender: 'male' }),
+    cableDef(
+      'xlr-fm',
+      { connector: 'xlr3', gender: 'female' },
+      { connector: 'xlr3', gender: 'male' },
+    ),
     cableDef(
       'xlr-ff',
       { connector: 'xlr3', gender: 'female' },
       { connector: 'xlr3', gender: 'female' },
     ),
-    cableDef('xlr-mm', { connector: 'xlr3', gender: 'male' }, { connector: 'xlr3', gender: 'male' }),
+    cableDef(
+      'xlr-mm',
+      { connector: 'xlr3', gender: 'male' },
+      { connector: 'xlr3', gender: 'male' },
+    ),
     // Extrémité 0 XLR femelle, extrémité 1 jack TRS.
     cableDef('xlr-f-trs', { connector: 'xlr3', gender: 'female' }, { connector: 'jack635-trs' }),
   ],
@@ -208,7 +225,12 @@ const XLR_CATALOG = catalogOf(
 
 function xlrInstallation(cables: CableInstance[] = []): Installation {
   return installationOf({
-    devices: [device('mic-1', 'mic'), device('mic-2', 'mic'), device('desk-1', 'desk'), device('amp-1', 'amp')],
+    devices: [
+      device('mic-1', 'mic'),
+      device('mic-2', 'mic'),
+      device('desk-1', 'desk'),
+      device('amp-1', 'amp'),
+    ],
     cables,
   });
 }
@@ -266,7 +288,9 @@ describe('matrice de compatibilité (contrat, partie 2.7)', () => {
         const result = tryPlug(plug, socket);
         const expected = isAllowedByContract(plug, socket);
         if (result.ok !== expected) {
-          wrong.push(`${plug} dans ${socket} : ok = ${String(result.ok)}, attendu ${String(expected)}`);
+          wrong.push(
+            `${plug} dans ${socket} : ok = ${String(result.ok)}, attendu ${String(expected)}`,
+          );
         } else if (!result.ok && result.reason !== 'connector-mismatch') {
           wrong.push(`${plug} dans ${socket} : motif « ${result.reason} »`);
         }
@@ -382,18 +406,9 @@ describe('port occupé', () => {
     );
   });
 
-  it('les autres ports du même appareil restent libres', () => {
-    expectAccepted(
-      checkConnection(
-        XLR_CATALOG,
-        xlrInstallation([existing]),
-        cableBetween('c2', 'xlr-fm', 'mic-2.out', 'desk-1.in-2'),
-      ),
-    );
-  });
-
-  it("le même port d'un autre appareil de même modèle reste libre", () => {
-    // mic-1.out est pris ; mic-2.out, même description, ne l'est pas.
+  it("les autres ports restent libres : autre port du même appareil, même port d'un autre appareil", () => {
+    // mic-1.out et desk-1.in-1 sont pris ; mic-2.out (même description que mic-1) et desk-1.in-2
+    // (même appareil que desk-1.in-1) ne le sont pas.
     expectAccepted(
       checkConnection(
         XLR_CATALOG,
@@ -439,9 +454,18 @@ describe('sens des ports et nature du signal : tout le reste est accepté', () =
 
 describe('références inconnues', () => {
   it.each([
-    ['un câble absent du catalogue', cableBetween('c1', 'cable-inexistant', 'mic-1.out', 'desk-1.in-1')],
-    ['un appareil absent de l’installation', cableBetween('c1', 'xlr-fm', 'fantome.out', 'desk-1.in-1')],
-    ['un port absent de la description', cableBetween('c1', 'xlr-fm', 'mic-1.sortie-9', 'desk-1.in-1')],
+    [
+      'un câble absent du catalogue',
+      cableBetween('c1', 'cable-inexistant', 'mic-1.out', 'desk-1.in-1'),
+    ],
+    [
+      'un appareil absent de l’installation',
+      cableBetween('c1', 'xlr-fm', 'fantome.out', 'desk-1.in-1'),
+    ],
+    [
+      'un port absent de la description',
+      cableBetween('c1', 'xlr-fm', 'mic-1.sortie-9', 'desk-1.in-1'),
+    ],
     [
       'un port absent à la seconde extrémité',
       cableBetween('c1', 'xlr-fm', 'mic-1.out', 'desk-1.in-99'),
@@ -450,7 +474,7 @@ describe('références inconnues', () => {
     expectRefused(checkConnection(XLR_CATALOG, xlrInstallation(), cable), 'unknown-reference');
   });
 
-  it("un appareil dont le modèle est absent du catalogue : refus « unknown-reference »", () => {
+  it('un appareil dont le modèle est absent du catalogue : refus « unknown-reference »', () => {
     const installation = installationOf({
       devices: [device('mic-1', 'modele-inexistant'), device('desk-1', 'desk')],
     });

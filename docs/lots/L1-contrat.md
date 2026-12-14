@@ -361,7 +361,7 @@ Le catalogue voyage à chaque requête : c'est simple et sans mémoire. À revoi
 | Fichier                | Contenu                                                                                                       |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `source-profiles.json` | Profils des parties 1 et 2 de `L1-hypotheses.md`, une fois validés                                            |
-| `engine-settings.json` | Les six réglages, chacun avec sa provenance (`prd`, `norme` ou `hypothese`)                                   |
+| `engine-settings.json` | Les sept réglages, chacun avec sa provenance (`prd`, `norme` ou `hypothese`)                                  |
 | `reference-cases.json` | Les 50 cas sous forme calculable : catalogue de test, installation, grandeur lue, résultat attendu, tolérance |
 
 - `equipment.json` et `cables.json` : le catalogue du lot se limite à ce que les 50 cas et le banc d'essai utilisent (micros, DI passive et active, sources électriques, entrées et sorties génériques, splitter, câbles dont l'USB). Le catalogue complet de la V1 arrive avec les lots qui s'en servent.
@@ -486,12 +486,51 @@ Les cas 28 et 33 du cahier (« gain nécessaire ») se lisent par une sonde `gai
 
 ## 6. Répartition
 
-| Agent     | Fichiers                                                           |
-| --------- | ------------------------------------------------------------------ |
-| testeur   | `packages/*/src/**/*.test.ts`, `packages/app/e2e/*.spec.ts`        |
-| moteur    | `packages/engine/src/**` (hors tests)                              |
-| contenu   | `packages/content/src/**`, `packages/content/data/**` (hors tests) |
-| interface | `packages/app/src/**` (hors tests)                                 |
-| relecteur | lecture seule                                                      |
+| Agent     | Fichiers                                                                           |
+| --------- | ---------------------------------------------------------------------------------- |
+| testeur   | `packages/<paquet>/tests/**`, `packages/*/src/**/*.test.ts`, `packages/app/e2e/**` |
+| moteur    | `packages/engine/src/**` (hors tests)                                              |
+| contenu   | `packages/content/src/**`, `packages/content/data/**` (hors tests)                 |
+| interface | `packages/app/src/**` (hors tests)                                                 |
+| relecteur | lecture seule                                                                      |
 
 Ordre : testeur ; puis moteur et contenu en parallèle (le contenu a besoin des types du moteur : le moteur publie `domain.ts` en premier) ; puis interface ; puis relecteur.
+
+---
+
+## 7. Précisions du 14/12/2026, après l'écriture des tests
+
+Réponses du chef de projet aux points relevés par le testeur. Elles font partie du contrat.
+
+### Moteur
+
+1. **Étage `pad`** : `db` est la valeur de l'atténuation, positive (`db: 20` retire 20 dB).
+2. **Entrée sans chemin interne** : c'est une charge comme une autre.
+3. **Port `cut`** : `signals: []`, `peak: null`, `mean: null`.
+4. **`loadOhm`** : renseigné seulement sur une sortie active ou un générateur qui débite dans au moins une impédance ; c'est l'impédance totale vue par le port (charges et impédances des autres sorties du réseau, ramenées à travers les transformateurs). `null` partout ailleurs.
+5. **Ordre de `faults`** : par code (ordre de `FAULT_CODES`), puis par rang du premier port concerné. Tout défaut porté par un port est cité par un rapport, et réciproquement.
+6. **`path`** : inclusif, du port du générateur jusqu'au port décrit, port par port, y compris à travers les appareils passifs.
+7. **`balanced` absent** : le port est tenu pour asymétrique. Le défaut `unbalanced-long` ne concerne que les réseaux de nature `mic`, `line` ou `instrument`.
+8. **Branchement** : un genre absent d'un côté ne contraint rien ; les deux extrémités d'un câble dans le même port donnent `port-occupied`. L'unicité des identifiants de câble est garantie par l'interface.
+9. **Écrêtage** : le `maxLevel` d'une sortie borne son niveau à vide ; celui d'une entrée borne le niveau présent sur le réseau. Crête et niveau moyen sont bornés à la même limite ; le signal garde `clipped: true` en aval.
+10. **Boucles** : une boucle passive ou active ne doit jamais empêcher `evaluate` de finir. Un signal ne repasse pas deux fois par le même port ; le résultat reste déterministe.
+11. **Critère d'impédance** : les charges situées derrière un transformateur comptent, ramenées par le carré du rapport ; de même l'impédance d'une source vue depuis l'autre côté d'un transformateur est divisée par le carré du rapport.
+12. **`handleRequest`** : réponse `error` quand un champ de premier niveau manque ou n'a pas la bonne nature. Plus profond : jamais d'exception, réponse sérialisable, message en français, sans mot anglais.
+13. **Installation vide** : `{ ports: [], faults: [] }`. Les entrées ne sont jamais modifiées ; l'état rendu ne partage aucun objet avec elles.
+
+### Contenu
+
+14. **Règle D-012, chemins.** Un chemin est une suite de clés séparées par des points. Les ports et les paramètres se désignent par leur identifiant (`ports.out.sensitivity`), les autres tableaux par leur rang (`paths.0.stages.1.ratio`, `generators.0.maxSplDb`). Dans un profil : `mean.low`, `mean.medium`, `mean.high`, `crestDb`. Un chemin couvre tout ce qui se trouve sous lui (`mean` couvre les trois plages).
+15. **Règle D-012, valeurs soumises** : `nominalLevel`, `maxLevel`, `impedanceOhm`, `sensitivity`, `powerW` d'un port ; `db` et `ratio` d'un étage quand ce sont des nombres ; `maxSplDb` d'un générateur ; `mean` et `crestDb` d'un profil. Les bornes, le pas et la valeur par défaut d'un paramètre ne sont pas soumis.
+16. **Règle D-012, valeur rattachée au PRD** : `EquipmentDef` et `SourceProfile` reçoivent un champ facultatif `references: { path: string; referenceValue: string }[]`, où `referenceValue` est l'identifiant d'une entrée de `reference-values.json`. Une valeur soumise doit être couverte par `assumptions` ou par `references`. Ce champ s'ajoute aux types de la partie 2.2.
+17. **`engine-settings.json`** : un objet dont chaque clé est un réglage, de la forme `{ "value": ..., "provenance": "prd" | "norme" | "hypothese", "source": "...", "note": "..." }`. L'export `engineSettings` est l'objet `EngineSettings` à plat. Provenances : `alignmentDbuAt0Dbfs` norme (EBU R 68) ; `targetPeakDbfs` prd ; `targetPeakDbu` norme (ITU-R BS.645, décision D-028) ; les quatre autres hypothese (décision D-028).
+18. **Exports** : `sourceProfileSchema`, `engineSettingsSchema`, `referenceCasesSchema`, `sourceProfiles`, `engineSettings`, `catalog`, `referenceCases` ; types `ReferenceCase` et `Probe`.
+19. **Cas de référence** : les cas 24 et 25 sont des installations (les étapes de conversion ne savent pas les exprimer). Cas 28 et 33 : sondes `gain-to-target` de cible 0 dBu et +6 dBu, devant un étage de gain piloté par un paramètre. Cas 45 : la source et l'entrée du convertisseur sont choisies pour que la perte du pont diviseur soit négligeable (moins de 0,001 dB).
+20. **Catalogue réel minimal** : un micro à capsule, une source électrique, une boîte de direct passive et une active, un splitter, une entrée à gain réglable, un câble USB, le câble `xlr3-mf`. Les valeurs sont celles de `L1-hypotheses.md` (version du 14/12/2026). Aucun nom de marque ni de modèle (D-030). Aucun texte « dBFS = » ni « = 0 dBu » (D-029).
+
+### Interface
+
+21. **Banc** : cellule du verdict `bench-case-<n>-verdict`, verdict écrit en toutes lettres ; bouton « Fermer le banc d'essai » (`bench-close`) qui revient à la vue Plateau ; le banc remplace le contenu de la vue, il n'est pas modal ; le bilan est visible dès l'ouverture ; la barre d'état reste visible.
+22. **Nombres** : signe « + » devant un niveau positif en dBu, dBV ou dBFS ; pas de « + » devant un écart ou un gain en dB ; signe « - » simple devant tout négatif ; zéro écrit « 0,00 ».
+23. **Version locale** : les adresses `data:` sont admises avec `file:` et `blob:`. Le lien `download-local` est visible dans les cinq vues de la PWA.
+24. **Construction** : script `build:local` à la racine et dans le paquet `app` ; la commande du serveur des parcours construit la version locale, puis la PWA, puis copie le fichier dans `packages/app/dist/telecharger/labo-sono.html`, puis sert. La copie se fait après la construction de la PWA, pour que le fichier n'entre pas dans le cache du service worker.

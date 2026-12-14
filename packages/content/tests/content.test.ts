@@ -24,6 +24,7 @@ import {
   cables,
   consoleRangeSchema,
   consoleRanges,
+  engineSettings,
   equipment,
   equipmentSchema,
   exerciseLevelSchema,
@@ -36,9 +37,11 @@ import {
   modules,
   parseContent,
   portSchema,
+  referenceCases,
   referenceQuantity,
   referenceValueSchema,
   referenceValues,
+  sourceProfiles,
   stageTemplateSchema,
   stageTemplates,
 } from '@labo-sono/content';
@@ -65,15 +68,6 @@ function accepts(schema: SchemaLike, data: unknown): boolean {
 // la comparaison des unités ne doit pas dépendre de ce choix invisible.
 function sameText(a: string, b: string): boolean {
   return a.normalize('NFKC') === b.normalize('NFKC');
-}
-
-function only<T>(list: readonly T[], what: string): T {
-  expect(list, what).toHaveLength(1);
-  const item = list[0];
-  if (item === undefined) {
-    throw new Error(`${what} : une entrée est attendue`);
-  }
-  return item;
 }
 
 function findById<T extends { id: string }>(list: readonly T[], id: string): T {
@@ -173,7 +167,10 @@ const DECREE_URL = 'https://www.legifrance.gouv.fr/eli/decret/2017/8/7/2017-1244
 const EXPECTED_REFERENCES: ExpectedReference[] = [
   {
     id: 'alignment-level',
-    text: '-18 dBFS = 0 dBu (signal sinusoïdal de 1 kHz)',
+    // Test retouché au lot L1 (D-029, décision d'Hervé) : un niveau analogique n'est pas égal à un
+    // niveau numérique. Le PRD, gelé, écrit « -18 dBFS = 0 dBu » ; le contenu écrit « correspond
+    // à ». C'est la seule ligne dont le texte n'est plus celui du PRD mot pour mot.
+    text: '-18 dBFS correspond à 0 dBu (signal sinusoïdal de 1 kHz)',
     quantities: {
       digital: { value: -18, unit: 'dBFS' },
       analog: { value: 0, unit: 'dBu' },
@@ -559,8 +556,23 @@ const VALID_EQUIPMENT: JsonObject = {
   ports: [VALID_PORT],
   params: [],
   behavior: 'microphone',
+  // Champs ajoutés par le contrat du lot L1 (partie 2.2) : obligatoires, tableaux vides admis.
+  paths: [],
+  generators: [],
+  phantomSupplies: [],
   assumptions: [{ path: 'ports.out.sensitivity', note: "Valeur d'exemple du PRD." }],
 };
+
+// Hypothèses qui couvrent les valeurs chiffrées de VALID_FULL_PORT. Depuis le lot L1, la règle
+// D-012 fait refuser un équipement dont une valeur chiffrée n'est couverte par aucune hypothèse
+// (contrat du lot L1, partie 3) : les tests qui posent ce port dans un équipement les déclarent.
+const FULL_PORT_ASSUMPTIONS: JsonObject[] = [
+  { path: 'ports.line-in.nominalLevel', note: 'Valeur de test.' },
+  { path: 'ports.line-in.maxLevel', note: 'Valeur de test.' },
+  { path: 'ports.line-in.impedanceOhm', note: 'Valeur de test.' },
+  { path: 'ports.line-in.sensitivity', note: 'Valeur de test.' },
+  { path: 'ports.line-in.powerW', note: 'Valeur de test.' },
+];
 
 const VALID_CABLE: JsonObject = {
   id: 'test-cable',
@@ -733,7 +745,7 @@ describe('valeurs de référence (PRD, section 6 et conventions)', () => {
   });
 
   it.each(EXPECTED_REFERENCES.filter((entry) => entry.text !== undefined))(
-    '$id : le texte est celui de la colonne « Valeur » du PRD, mot pour mot',
+    '$id : le texte est celui de la colonne « Valeur » du PRD, mot pour mot (sauf D-029)',
     (expected) => {
       const entry = findById(referenceValues, expected.id);
       expect(sameText(entry.text, expected.text ?? ''), `texte « ${entry.text} »`).toBe(true);
@@ -791,14 +803,14 @@ describe('cohérence des exemples chiffrés du PRD (calculs à la main, toléran
   it('un micro de 2 mV/Pa à 94 dB SPL (1 Pa) donne environ -51,8 dBu', () => {
     const zeroDbu = referenceQuantity('electrical-levels', 'zeroDbu'); // 0,775 V eff.
     const splAtOnePascal = referenceQuantity('reference-pressure', 'splAtOnePascal'); // 94 dB SPL
-    const microphone = findById(equipment, 'mic-dynamic-vocal');
-    const sensitivity = microphone.ports.find((port) => port.id === 'out')?.sensitivity;
+    // Test retouché au lot L1 : la sensibilité est celle de l'exemple du PRD (2 mV/Pa), écrite
+    // ici. Elle n'est plus lue dans le catalogue, dont les valeurs suivent désormais D-030.
+    const sensitivityMvPerPa = 2; // PRD, section 6 : « un micro de 2 mV/Pa »
 
-    expect(sensitivity?.unit).toBe('mV/Pa');
     expect(splAtOnePascal.value).toBe(94);
 
     const pressurePa = 1; // 94 dB SPL = 1 Pa
-    const voltageV = ((sensitivity?.value ?? Number.NaN) / 1000) * pressurePa; // mV vers V
+    const voltageV = (sensitivityMvPerPa / 1000) * pressurePa; // mV vers V
     const levelDbu = 20 * Math.log10(voltageV / zeroDbu.value);
 
     expect(Math.abs(levelDbu - -51.8)).toBeLessThanOrEqual(0.1); // valeur annoncée par le PRD
@@ -950,38 +962,36 @@ describe('catalogue de pannes de la V1 (PRD, section 7)', () => {
   });
 });
 
-describe("équipement et câble d'exemple", () => {
-  it('le seul équipement est le micro dynamique chant du contrat', () => {
-    const microphone = only(equipment, 'equipment');
-    expect(microphone.id).toBe('mic-dynamic-vocal');
+// Bloc retouché au lot L1. Au lot L0, le catalogue se réduisait à un micro et à un câble
+// d'exemple, et ces tests en fixaient le nombre et les valeurs (« le seul équipement », 2 mV/Pa,
+// « aucune autre valeur numérique »). Le contrat du lot L1 (partie 3) étend le catalogue, et la
+// décision D-030 aligne les valeurs des micros génériques sur des modèles courants : le nombre
+// d'entrées et la sensibilité ne sont donc plus fixés ici. Ce qui reste vrai est gardé : le micro
+// et le câble du lot L0 existent toujours, avec la même forme, et la sensibilité du micro reste
+// signalée comme hypothèse. La règle « rien n'est inventé sans être signalé » est désormais
+// vérifiée pour tout le catalogue par les tests D-012 de l1-content.test.ts.
+describe("équipement et câble d'exemple du lot L0", () => {
+  it('le micro dynamique chant du contrat du lot L0 est toujours au catalogue', () => {
+    const microphone = findById(equipment, 'mic-dynamic-vocal');
     expect(microphone.family).toBe('microphone');
     expect(microphone.label).toBe('Micro dynamique chant');
-    expect(microphone.params).toEqual([]);
-    expect(microphone.behavior).toBe('microphone');
+    expect(microphone.behavior.trim().length).toBeGreaterThan(0);
   });
 
-  it('le micro a un seul port : sortie XLR 3 points mâle, signal micro, symétrique, 2 mV/Pa', () => {
-    const port = only(only(equipment, 'equipment').ports, 'ports');
-    expect(port.id).toBe('out');
+  it('sa sortie est un XLR 3 points mâle, signal micro, symétrique, de sensibilité en mV/Pa', () => {
+    const port = findById(findById(equipment, 'mic-dynamic-vocal').ports, 'out');
     expect(port.label.trim().length).toBeGreaterThan(0);
     expect(port.connector).toBe('xlr3');
     expect(port.gender).toBe('male');
     expect(port.direction).toBe('out');
     expect(port.signal).toBe('mic');
     expect(port.balanced).toBe(true);
-    expect(port.sensitivity).toEqual({ value: 2, unit: 'mV/Pa' });
+    expect(port.sensitivity?.unit).toBe('mV/Pa');
+    expect(port.sensitivity?.value ?? 0).toBeGreaterThan(0);
   });
 
-  it("le micro ne porte aucune autre valeur numérique : rien n'est inventé", () => {
-    const port = only(only(equipment, 'equipment').ports, 'ports');
-    expect(port.nominalLevel).toBeUndefined();
-    expect(port.maxLevel).toBeUndefined();
-    expect(port.impedanceOhm).toBeUndefined();
-    expect(port.powerW).toBeUndefined();
-  });
-
-  it('la sensibilité de 2 mV/Pa est signalée comme hypothèse du simulateur', () => {
-    const microphone = only(equipment, 'equipment');
+  it('la sensibilité du micro est signalée comme hypothèse du simulateur', () => {
+    const microphone = findById(equipment, 'mic-dynamic-vocal');
     const assumption = microphone.assumptions.find(
       (candidate) => candidate.path === 'ports.out.sensitivity',
     );
@@ -989,9 +999,8 @@ describe("équipement et câble d'exemple", () => {
     expect(assumption?.note.trim().length).toBeGreaterThan(0);
   });
 
-  it('le seul câble est le câble XLR 3 points femelle vers mâle, symétrique', () => {
-    const cable = only(cables, 'cables');
-    expect(cable.id).toBe('xlr3-mf');
+  it('le câble XLR 3 points femelle vers mâle, symétrique, est toujours au catalogue', () => {
+    const cable = findById(cables, 'xlr3-mf');
     expect(cable.label).toBe('Câble XLR 3 points');
     expect(cable.balanced).toBe(true);
     expect(cable.ends).toHaveLength(2);
@@ -1004,8 +1013,8 @@ describe("équipement et câble d'exemple", () => {
     // doivent avoir les types du domaine définis par le moteur.
     const typedEquipment: readonly EquipmentDef[] = equipment;
     const typedCables: readonly CableDef[] = cables;
-    expect(typedEquipment).toHaveLength(1);
-    expect(typedCables).toHaveLength(1);
+    expect(typedEquipment.length).toBeGreaterThanOrEqual(1);
+    expect(typedCables.length).toBeGreaterThanOrEqual(1);
   });
 
   it('les gabarits de scène et les exercices guidés sont vides au lot L0', () => {
@@ -1352,7 +1361,14 @@ describe("schémas : règles propres à l'équipement", () => {
 
   it("accepte deux ports d'identifiants différents", () => {
     expect(
-      accepts(equipmentSchema, { ...VALID_EQUIPMENT, ports: [VALID_PORT, VALID_FULL_PORT] }),
+      accepts(equipmentSchema, {
+        ...VALID_EQUIPMENT,
+        ports: [VALID_PORT, VALID_FULL_PORT],
+        assumptions: [
+          { path: 'ports.out.sensitivity', note: 'Sensibilité supposée.' },
+          ...FULL_PORT_ASSUMPTIONS,
+        ],
+      }),
     ).toBe(true);
   });
 
@@ -1360,7 +1376,10 @@ describe("schémas : règles propres à l'équipement", () => {
     expect(
       accepts(equipmentSchema, {
         ...VALID_EQUIPMENT,
-        assumptions: [{ path: 'ports.absent.sensitivity', note: 'Port inexistant.' }],
+        assumptions: [
+          { path: 'ports.out.sensitivity', note: 'Sensibilité supposée.' },
+          { path: 'ports.absent.sensitivity', note: 'Port inexistant.' },
+        ],
       }),
     ).toBe(false);
   });
@@ -1370,7 +1389,10 @@ describe("schémas : règles propres à l'équipement", () => {
     expect(
       accepts(equipmentSchema, {
         ...VALID_EQUIPMENT,
-        assumptions: [{ path: 'ports.out.impedanceOhm', note: 'Champ absent.' }],
+        assumptions: [
+          { path: 'ports.out.sensitivity', note: 'Sensibilité supposée.' },
+          { path: 'ports.out.impedanceOhm', note: 'Champ absent.' },
+        ],
       }),
     ).toBe(false);
   });
@@ -1379,7 +1401,10 @@ describe("schémas : règles propres à l'équipement", () => {
     expect(
       accepts(equipmentSchema, {
         ...VALID_EQUIPMENT,
-        assumptions: [{ path: 'champ.inexistant', note: 'Chemin sans objet.' }],
+        assumptions: [
+          { path: 'ports.out.sensitivity', note: 'Sensibilité supposée.' },
+          { path: 'champ.inexistant', note: 'Chemin sans objet.' },
+        ],
       }),
     ).toBe(false);
   });
@@ -1391,7 +1416,7 @@ describe("schémas : règles propres à l'équipement", () => {
         ports: [VALID_PORT, VALID_FULL_PORT],
         assumptions: [
           { path: 'ports.out.sensitivity', note: 'Sensibilité supposée.' },
-          { path: 'ports.line-in.impedanceOhm', note: 'Impédance supposée.' },
+          ...FULL_PORT_ASSUMPTIONS,
         ],
       }),
     ).toBe(true);
@@ -1562,6 +1587,10 @@ describe('fichiers de données (packages/content/data)', () => {
       cables,
       stageTemplates,
       guidedExercises,
+      // Exports ajoutés au lot L1.
+      sourceProfiles,
+      engineSettings,
+      referenceCases,
     ]);
     expect(brandsFoundIn(exported)).toEqual([]);
   });

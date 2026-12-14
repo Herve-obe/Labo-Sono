@@ -51,10 +51,9 @@ const HAND = 1e-3;
 
 function near(actual: number, expected: number, tolerance: number): void {
   expect(typeof actual).toBe('number');
-  expect(
-    Math.abs(actual - expected),
-    `${actual} calculé, ${expected} attendu`,
-  ).toBeLessThanOrEqual(tolerance);
+  expect(Math.abs(actual - expected), `${actual} calculé, ${expected} attendu`).toBeLessThanOrEqual(
+    tolerance,
+  );
 }
 
 describe('listes de constantes du lot L1 (contrat, partie 2.1)', () => {
