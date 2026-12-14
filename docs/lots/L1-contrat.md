@@ -590,3 +590,12 @@ Elles répondent aux réserves du relecteur (première passe, moteur et contenu)
 47. **Origine d'une erreur** : « Erreur du moteur : » est réservé aux réponses `error` du moteur. Une faute de lecture du banc (port introuvable, grandeur ou unité qui n'est pas celle du cahier) s'affiche sous « Lecture impossible : ». Élément du message : `bench-case-<n>-error`, attribut `data-origin` : `engine` ou `bench`.
 48. **Bilan en cas d'échec** : dès le premier cas non retrouvé, sans attendre la fin des calculs, le bilan donne le nombre et les numéros des cas non retrouvés. Élément `bench-failed`, attribut `data-failed` (nombre), texte de la forme « 2 cas non retrouvés : 27, 41. » ; absent quand aucun cas n'a échoué.
 49. **Captures** : une capture est reproductible à l'octet d'un passage à l'autre ; `pnpm e2e` ne laisse aucun fichier modifié dans un arbre propre.
+
+### Lectures confirmées après les tests de la partie 8
+
+50. **Point 30** : l'erreur est levée pour un appareil posé dans l'installation ; un modèle fautif présent au catalogue mais non posé ne gêne pas.
+51. **Point 33** : la feuille d'un niveau est l'objet niveau entier (`ports.<id>.nominalLevel`, valeur et unité). Pour un champ sans unité écrite, l'unité est celle que porte son nom (`impedanceOhm` : Ω ; `db`, `crestDb` : dB ; `maxSplDb` : dB SPL) ; un `ratio` ne se rattache pas. `phantom-power` porte des grandeurs (48 V, tolérance de 4 V) : un champ sans nombre, comme `phantomSupplies.<rang>`, peut s'y rattacher ; un niveau de 48 dBu ne le peut pas.
+52. **Point 34** : un chemin de groupe fait refuser la donnée, même si chaque valeur est déjà couverte par un chemin fin. Les chemins `params.<id>` et `ports.<id>.<champ>` restent admis.
+53. **Point 38** : la règle vise les champs `note`. Le champ `source` d'un réglage, qui dit d'où vient la valeur, peut citer une décision.
+54. **Réglages** : `targetPeakDbfs.min` et `targetPeakDbu.min` ne décident d'aucun état au lot L1 (le seuil « trop faible » est `lowPeakBelowDbfs`) ; ils bornent la fenêtre affichée par les vumètres des lots suivants.
+55. **Entrées invalides** : le moteur lève une `EngineError` pour deux appareils de même identifiant, un niveau de jeu hors liste ou des réglages incomplets. Une source court-circuitée par une source parfaite n'a plus de signal propre (`loadOhm` : 0). `checkConnection` sur un câble sans extrémités rend `unknown-reference`.

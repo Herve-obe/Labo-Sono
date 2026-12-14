@@ -215,7 +215,11 @@ describe('point 28 : natures de signal admises par une entrée (« accepts »)',
     const state = evaluate(
       CATALOG,
       installationOf({
-        devices: [device('src', 'guitar'), device('di', 'di-passive'), device('input', 'di-accepts')],
+        devices: [
+          device('src', 'guitar'),
+          device('di', 'di-passive'),
+          device('input', 'di-accepts'),
+        ],
         cables: [link('c1', JACK_TS, 'src.out', 'di.in'), link('c2', XLR, 'di.out', 'input.in')],
       }),
     );
@@ -497,7 +501,11 @@ describe('point 30 : un étage « transformer » sur un chemin actif est refusé
     const state = evaluate(
       CATALOG,
       installationOf({
-        devices: [device('src', 'line-source'), device('di', 'di-passive'), device('pre', 'preamp')],
+        devices: [
+          device('src', 'line-source'),
+          device('di', 'di-passive'),
+          device('pre', 'preamp'),
+        ],
         cables: [link('c1', JACK_TS, 'src.out', 'di.in'), link('c2', XLR, 'di.out', 'pre.in')],
       }),
     );

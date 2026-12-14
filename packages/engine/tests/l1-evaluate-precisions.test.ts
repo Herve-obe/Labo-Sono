@@ -530,7 +530,11 @@ describe("l'état ne dépend ni de l'ordre ni du sens d'écriture des câbles", 
     ],
     [electricProfile('tone', 4)],
   );
-  const DEVICES = [device('src', 'line-source'), device('y', 'y-join'), device('stage', 'line-stage')];
+  const DEVICES = [
+    device('src', 'line-source'),
+    device('y', 'y-join'),
+    device('stage', 'line-stage'),
+  ];
 
   // La sortie de la source reçoit deux câbles (evaluate ne refait pas le contrôle mécanique,
   // contrat, partie 2.8) : un droit vers « y.a », un croisé vers « y.b ».
@@ -608,7 +612,10 @@ describe("l'état ne dépend ni de l'ordre ni du sens d'écriture des câbles", 
     ['le câble croisé', [STRAIGHT, flipped(CROSSED), TAIL]],
     ['le câble de sortie', [STRAIGHT, CROSSED, flipped(TAIL)]],
     ['les trois câbles', [flipped(STRAIGHT), flipped(CROSSED), flipped(TAIL)]],
-    ['les trois câbles, dans l’ordre inverse', [flipped(TAIL), flipped(CROSSED), flipped(STRAIGHT)]],
+    [
+      'les trois câbles, dans l’ordre inverse',
+      [flipped(TAIL), flipped(CROSSED), flipped(STRAIGHT)],
+    ],
   ])('%s écrit dans l’autre sens : même état', (_name, cables) => {
     const state = evaluate(CATALOG, installationOf({ devices: DEVICES, cables }));
     expect(summary(state)).toEqual(reference);
