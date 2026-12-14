@@ -177,6 +177,10 @@ export interface PortDef {
   powerW?: number;
   // Sur une sortie : besoin de 48 V (« tolerated » par défaut).
   phantom?: PhantomNeed;
+  // Sur une entrée : natures de signal admises sans défaut « level-mismatch » (D-035). Sans ce
+  // champ, le port n'admet que sa propre nature. Les états du port restent jugés d'après sa
+  // propre nature.
+  accepts?: SignalKind[];
 }
 
 // Paramètre réglable d'un équipement (PRD, section 4 : « des ports typés, des paramètres et un
