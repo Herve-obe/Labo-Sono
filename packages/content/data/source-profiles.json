@@ -255,7 +255,7 @@
     "assumptions": [
       {
         "path": "mean",
-        "note": "Hypothèse du simulateur : repère donné par Hervé (décision D-031), un tom à 105, voire 110 dB SPL, lu comme un niveau de crête de 110 dB SPL à 1 m. Cette lecture « crête » attend la confirmation d'Hervé (décision D-031). Le niveau moyen au niveau de jeu fort s'en déduit par le facteur de crête ; les niveaux moyen et faible sont proposés sans source."
+        "note": "Hypothèse du simulateur : repère donné par Hervé (décision D-031), un tom de 105 à 110 dB SPL, lu comme un niveau de crête de 110 dB SPL à 1 m. Cette lecture « crête » attend la confirmation d'Hervé (décision D-031). Le niveau moyen au niveau de jeu fort s'en déduit par le facteur de crête ; les niveaux moyen et faible sont proposés sans source."
       },
       {
         "path": "crestDb",

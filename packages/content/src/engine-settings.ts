@@ -16,11 +16,7 @@ import { parseFrozen } from './parse';
 import { referenceQuantity } from './reference-values';
 
 // Provenances admises pour un réglage : un sous-ensemble de la liste du moteur.
-const SETTING_PROVENANCES = [
-  'prd',
-  'norme',
-  'hypothese',
-] as const satisfies readonly Provenance[];
+const SETTING_PROVENANCES = ['prd', 'norme', 'hypothese'] as const satisfies readonly Provenance[];
 
 // Réglage : sa valeur, d'où elle vient, et une note en français reprise dans le Mémo.
 function setting<T extends z.ZodType>(value: T) {

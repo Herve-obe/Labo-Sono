@@ -1,0 +1,6944 @@
+{
+  "tolerance": {
+    "value": 0.1,
+    "unit": "dB"
+  },
+  "cases": [
+    {
+      "id": 1,
+      "title": "Tension de référence de la ligne professionnelle",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "voltsToDbu",
+          "args": [1.23]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": 4.0121,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Niveau grand public en dBu",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dbvToDbu",
+          "args": [-10]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": -7.786,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Tension de 2 V vers dBu",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "voltsToDbu",
+          "args": [2]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": 8.2346,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Niveau professionnel en dBV",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dbuToDbv",
+          "args": [4]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": 1.786,
+          "unit": "dBV"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Niveau d'alignement en numérique",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dbuToDbfs",
+          "args": [0, 18]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": -18,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Niveau professionnel en numérique",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dbuToDbfs",
+          "args": [4, 18]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": -14,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Niveau grand public en numérique",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dbvToDbu",
+          "args": [-10]
+        },
+        {
+          "fn": "dbuToDbfs",
+          "args": [18]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": -25.786,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Conversion numérique vers analogique",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dbfsToDbu",
+          "args": [-6, 18]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": 12,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Exemple du PRD",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à vide",
+          "value": -51.7654,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Même micro, 20 dB de plus",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 114 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 114,
+            "medium": 114,
+            "high": 114
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à vide",
+          "value": -31.7654,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Micro dynamique, source faible",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 1,5 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 1.5,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 74 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 74,
+            "medium": 74,
+            "high": 74
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à vide",
+          "value": -74.2642,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Micro statique",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 25 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 25,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à vide",
+          "value": -29.8272,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Micro à ruban",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 0,5 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 0.5,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à vide",
+          "value": -63.8066,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Micro dynamique, niveau très fort",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 4 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 4,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 130 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 130,
+            "medium": 130,
+            "high": 130
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à vide",
+          "value": -9.7448,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Niveau moyen et niveau de crête",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 86 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 86,
+            "medium": 86,
+            "high": 86
+          },
+          "crestDb": 14,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau de crête à vide",
+          "value": -45.7654,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Effet de la distance",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 60 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 60,
+            "medium": 60,
+            "high": 60
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 0.1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à vide",
+          "value": -65.7654,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "Micro sur la charge minimale",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dividerLossDb",
+          "args": [200, 1000]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -1.5836,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "Micro sur une entrée micro",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dividerLossDb",
+          "args": [150, 2000]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -0.6282,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "title": "Micro sur une entrée micro de 3 kΩ",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dividerLossDb",
+          "args": [200, 3000]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -0.5606,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "title": "Sortie ligne sur une entrée ligne",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dividerLossDb",
+          "args": [100, 10000]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -0.0864,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "title": "Guitare passive sur une entrée ligne",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dividerLossDb",
+          "args": [10000, 10000]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -6.0206,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "title": "Guitare passive sur une entrée instrument",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dividerLossDb",
+          "args": [10000, 1000000]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -0.0864,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "Guitare passive sur une entrée micro",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dividerLossDb",
+          "args": [10000, 2000]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -15.563,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "Un micro sur deux entrées en parallèle",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 200 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 200
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-y-split",
+          "family": "transport",
+          "label": "Câble en Y de test : 2 sorties",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true
+            },
+            {
+              "id": "out-1",
+              "label": "Sortie 1",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            },
+            {
+              "id": "out-2",
+              "label": "Sortie 2",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-y-split",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out-1",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            },
+            {
+              "from": "in",
+              "to": "out-2",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 0 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 0,
+            "medium": 0,
+            "high": 0
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "y",
+            "def": "test-y-split",
+            "params": {}
+          },
+          {
+            "id": "in-1",
+            "def": "test-load",
+            "params": {}
+          },
+          {
+            "id": "in-2",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "y",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-1",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "y",
+                "port": "out-1"
+              },
+              {
+                "device": "in-1",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-2",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "y",
+                "port": "out-2"
+              },
+              {
+                "device": "in-2",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "in-1",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -1.5836,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "title": "Un micro sur trois entrées en parallèle",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 150 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 150
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-y-split",
+          "family": "transport",
+          "label": "Câble en Y de test : 3 sorties",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true
+            },
+            {
+              "id": "out-1",
+              "label": "Sortie 1",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            },
+            {
+              "id": "out-2",
+              "label": "Sortie 2",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            },
+            {
+              "id": "out-3",
+              "label": "Sortie 3",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-y-split",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out-1",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            },
+            {
+              "from": "in",
+              "to": "out-2",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            },
+            {
+              "from": "in",
+              "to": "out-3",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 1,5 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 1500
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 0 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 0,
+            "medium": 0,
+            "high": 0
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "y",
+            "def": "test-y-split",
+            "params": {}
+          },
+          {
+            "id": "in-1",
+            "def": "test-load",
+            "params": {}
+          },
+          {
+            "id": "in-2",
+            "def": "test-load",
+            "params": {}
+          },
+          {
+            "id": "in-3",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "y",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-1",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "y",
+                "port": "out-1"
+              },
+              {
+                "device": "in-1",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-2",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "y",
+                "port": "out-2"
+              },
+              {
+                "device": "in-2",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-3",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "y",
+                "port": "out-3"
+              },
+              {
+                "device": "in-3",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "in-1",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -2.2789,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "Source et charge égales",
+      "kind": "conversion",
+      "steps": [
+        {
+          "fn": "dividerLossDb",
+          "args": [600, 600]
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte",
+          "value": -6.0206,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "Micro, entrée et gain de 40 dB",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 200,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            },
+            {
+              "id": "out",
+              "label": "Sortie ligne",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 40
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "pre",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau après le gain",
+          "value": -12.5933,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "Gain nécessaire pour atteindre 0 dBu",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 200,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            },
+            {
+              "id": "out",
+              "label": "Sortie ligne",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 40
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "gain-to-target",
+          "port": {
+            "device": "pre",
+            "port": "in"
+          },
+          "value": "peak",
+          "target": 0
+        }
+      ],
+      "expected": [
+        {
+          "label": "Gain",
+          "value": 52.5933,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "title": "Voix forte, gain de 30 dB",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 150,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 3 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 3000
+            },
+            {
+              "id": "out",
+              "label": "Sortie ligne",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 104 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 104,
+            "medium": 104,
+            "high": 104
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 30
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "pre",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau après le gain",
+          "value": -12.1892,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "title": "Micro statique sur une source forte, atténuateur de 20 dB",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 25 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 50,
+              "sensitivity": {
+                "value": 25,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            },
+            {
+              "id": "out",
+              "label": "Sortie ligne",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            },
+            {
+              "id": "pad",
+              "label": "Atténuateur",
+              "kind": "boolean",
+              "default": false
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "pad",
+                  "db": 20,
+                  "when": {
+                    "param": "pad"
+                  }
+                },
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 120 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 120,
+            "medium": 120,
+            "high": 120
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 20,
+              "pad": true
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "pre",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau après le gain",
+          "value": -4.0417,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "title": "Micro à ruban, gain de 60 dB",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 0,5 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 300,
+              "sensitivity": {
+                "value": 0.5,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 1,5 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 1500
+            },
+            {
+              "id": "out",
+              "label": "Sortie ligne",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 60
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "pre",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau après le gain",
+          "value": -5.3903,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "title": "Micro, gain et conversion en numérique",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 200,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            },
+            {
+              "id": "out",
+              "label": "Sortie numérique",
+              "connector": "bnc",
+              "direction": "out",
+              "signal": "digital"
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                },
+                {
+                  "kind": "adc"
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 45
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "pre",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": -25.5933,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "title": "Gain pour une crête à -12 dBFS",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 200,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            },
+            {
+              "id": "out",
+              "label": "Sortie numérique",
+              "connector": "bnc",
+              "direction": "out",
+              "signal": "digital"
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                },
+                {
+                  "kind": "adc"
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 14,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "gain-to-target",
+          "port": {
+            "device": "pre",
+            "port": "in"
+          },
+          "value": "peak",
+          "target": 6
+        }
+      ],
+      "expected": [
+        {
+          "label": "Gain",
+          "value": 44.5933,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "title": "Lecteur grand public sur une entrée ligne",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 1 kΩ",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 1000
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 10 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 10000
+            },
+            {
+              "id": "out",
+              "label": "Sortie ligne",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : -10 dBV à vide",
+          "kind": "electric",
+          "unit": "dBV",
+          "mean": {
+            "low": -10,
+            "medium": -10,
+            "high": -10
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 12
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "pre",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau après le gain",
+          "value": 3.3861,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "title": "DI passive de rapport 12:1",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "jack635-ts",
+              "direction": "out",
+              "signal": "instrument",
+              "balanced": false
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-di-passive",
+          "family": "source",
+          "label": "Boîte de direct passive de test : rapport 12:1",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée instrument",
+              "connector": "jack635-ts",
+              "direction": "in",
+              "signal": "instrument",
+              "balanced": false
+            },
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-di-passive",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "passive",
+              "stages": [
+                {
+                  "kind": "transformer",
+                  "ratio": 12
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "jack",
+          "label": "Câble jack asymétrique de test",
+          "ends": [
+            {
+              "connector": "jack635-ts"
+            },
+            {
+              "connector": "jack635-ts"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 0 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 0,
+            "medium": 0,
+            "high": 0
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "di",
+            "def": "test-di-passive",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "jack",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "di",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "difference",
+          "port": {
+            "device": "di",
+            "port": "out"
+          },
+          "minus": {
+            "device": "di",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Gain en tension",
+          "value": -21.5836,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "title": "DI passive de rapport 10:1",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "jack635-ts",
+              "direction": "out",
+              "signal": "instrument",
+              "balanced": false
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-di-passive",
+          "family": "source",
+          "label": "Boîte de direct passive de test : rapport 10:1",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée instrument",
+              "connector": "jack635-ts",
+              "direction": "in",
+              "signal": "instrument",
+              "balanced": false
+            },
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-di-passive",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "passive",
+              "stages": [
+                {
+                  "kind": "transformer",
+                  "ratio": 10
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "jack",
+          "label": "Câble jack asymétrique de test",
+          "ends": [
+            {
+              "connector": "jack635-ts"
+            },
+            {
+              "connector": "jack635-ts"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 0 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 0,
+            "medium": 0,
+            "high": 0
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "di",
+            "def": "test-di-passive",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "jack",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "di",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "difference",
+          "port": {
+            "device": "di",
+            "port": "out"
+          },
+          "minus": {
+            "device": "di",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Gain en tension",
+          "value": -20,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "title": "Guitare passive, DI passive, entrée micro de 1,5 kΩ",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 10 kΩ",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "jack635-ts",
+              "direction": "out",
+              "signal": "instrument",
+              "balanced": false,
+              "impedanceOhm": 10000
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-di-passive",
+          "family": "source",
+          "label": "Boîte de direct passive de test : rapport 12:1",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée instrument",
+              "connector": "jack635-ts",
+              "direction": "in",
+              "signal": "instrument",
+              "balanced": false
+            },
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-di-passive",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "passive",
+              "stages": [
+                {
+                  "kind": "transformer",
+                  "ratio": 12
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 1,5 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 1500
+            },
+            {
+              "id": "out",
+              "label": "Sortie ligne",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        },
+        {
+          "id": "jack",
+          "label": "Câble jack asymétrique de test",
+          "ends": [
+            {
+              "connector": "jack635-ts"
+            },
+            {
+              "connector": "jack635-ts"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : -20 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": -20,
+            "medium": -20,
+            "high": -20
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "di",
+            "def": "test-di-passive",
+            "params": {}
+          },
+          {
+            "id": "input",
+            "def": "test-preamp",
+            "params": {
+              "gain": 40
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "jack",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "di",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-di",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "di",
+                "port": "out"
+              },
+              {
+                "device": "input",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "input",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau après le gain",
+          "value": -1.9767,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "title": "Guitare passive, DI passive, entrée micro de 1 kΩ",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 10 kΩ",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "jack635-ts",
+              "direction": "out",
+              "signal": "instrument",
+              "balanced": false,
+              "impedanceOhm": 10000
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-di-passive",
+          "family": "source",
+          "label": "Boîte de direct passive de test : rapport 12:1",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée instrument",
+              "connector": "jack635-ts",
+              "direction": "in",
+              "signal": "instrument",
+              "balanced": false
+            },
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-di-passive",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "passive",
+              "stages": [
+                {
+                  "kind": "transformer",
+                  "ratio": 12
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 1 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 1000
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        },
+        {
+          "id": "jack",
+          "label": "Câble jack asymétrique de test",
+          "ends": [
+            {
+              "connector": "jack635-ts"
+            },
+            {
+              "connector": "jack635-ts"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : -20 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": -20,
+            "medium": -20,
+            "high": -20
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "di",
+            "def": "test-di-passive",
+            "params": {}
+          },
+          {
+            "id": "input",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "jack",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "di",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-di",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "di",
+                "port": "out"
+              },
+              {
+                "device": "input",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "input",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à l'entrée micro",
+          "value": -42.1668,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "title": "Guitare passive, DI active",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 10 kΩ",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "jack635-ts",
+              "direction": "out",
+              "signal": "instrument",
+              "balanced": false,
+              "impedanceOhm": 10000
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-di-active",
+          "family": "source",
+          "label": "Boîte de direct active de test",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée instrument",
+              "connector": "jack635-ts",
+              "direction": "in",
+              "signal": "instrument",
+              "balanced": false,
+              "impedanceOhm": 1000000
+            },
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 150
+            }
+          ],
+          "params": [
+            {
+              "id": "pad",
+              "label": "Atténuateur",
+              "kind": "boolean",
+              "default": false
+            }
+          ],
+          "behavior": "test-di-active",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "pad",
+                  "db": 20,
+                  "when": {
+                    "param": "pad"
+                  }
+                },
+                {
+                  "kind": "gain",
+                  "db": 0
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        },
+        {
+          "id": "jack",
+          "label": "Câble jack asymétrique de test",
+          "ends": [
+            {
+              "connector": "jack635-ts"
+            },
+            {
+              "connector": "jack635-ts"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : -20 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": -20,
+            "medium": -20,
+            "high": -20
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "di",
+            "def": "test-di-active",
+            "params": {}
+          },
+          {
+            "id": "input",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "jack",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "di",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-di",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "di",
+                "port": "out"
+              },
+              {
+                "device": "input",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "input",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à l'entrée micro",
+          "value": -20.7146,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "title": "Clavier, DI active avec atténuateur",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 100 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "jack635-ts",
+              "direction": "out",
+              "signal": "instrument",
+              "balanced": false,
+              "impedanceOhm": 100
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-di-active",
+          "family": "source",
+          "label": "Boîte de direct active de test",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée instrument",
+              "connector": "jack635-ts",
+              "direction": "in",
+              "signal": "instrument",
+              "balanced": false,
+              "impedanceOhm": 1000000
+            },
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 150
+            }
+          ],
+          "params": [
+            {
+              "id": "pad",
+              "label": "Atténuateur",
+              "kind": "boolean",
+              "default": false
+            }
+          ],
+          "behavior": "test-di-active",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "pad",
+                  "db": 20,
+                  "when": {
+                    "param": "pad"
+                  }
+                },
+                {
+                  "kind": "gain",
+                  "db": 0
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 1,5 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 1500
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        },
+        {
+          "id": "jack",
+          "label": "Câble jack asymétrique de test",
+          "ends": [
+            {
+              "connector": "jack635-ts"
+            },
+            {
+              "connector": "jack635-ts"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 4 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 4,
+            "medium": 4,
+            "high": 4
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "di",
+            "def": "test-di-active",
+            "params": {
+              "pad": true
+            }
+          },
+          {
+            "id": "input",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "jack",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "di",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-di",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "di",
+                "port": "out"
+              },
+              {
+                "device": "input",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "input",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à l'entrée micro",
+          "value": -16.8287,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "title": "Deux sorties identiques en parallèle",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source-1",
+          "family": "source",
+          "label": "Source électrique de test : 100 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 100
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-source-2",
+          "family": "source",
+          "label": "Source électrique de test : 100 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 100
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-y-join",
+          "family": "transport",
+          "label": "Câble en Y de test : deux entrées réunies",
+          "ports": [
+            {
+              "id": "in-1",
+              "label": "Entrée 1",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true
+            },
+            {
+              "id": "in-2",
+              "label": "Entrée 2",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true
+            },
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-y-join",
+          "paths": [
+            {
+              "from": "in-1",
+              "to": "out",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            },
+            {
+              "from": "in-2",
+              "to": "out",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 10 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 10000
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 0 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 0,
+            "medium": 0,
+            "high": 0
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src-1",
+            "def": "test-source-1",
+            "params": {}
+          },
+          {
+            "id": "src-2",
+            "def": "test-source-2",
+            "params": {}
+          },
+          {
+            "id": "y",
+            "def": "test-y-join",
+            "params": {}
+          },
+          {
+            "id": "in",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-1",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src-1",
+                "port": "out"
+              },
+              {
+                "device": "y",
+                "port": "in-1"
+              }
+            ]
+          },
+          {
+            "id": "c-2",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src-2",
+                "port": "out"
+              },
+              {
+                "device": "y",
+                "port": "in-2"
+              }
+            ]
+          },
+          {
+            "id": "c-in",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "y",
+                "port": "out"
+              },
+              {
+                "device": "in",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "in",
+            "port": "in"
+          },
+          "value": "peak",
+          "origin": "src-1"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte sur chaque signal",
+          "value": -6.0639,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "title": "Deux sorties différentes en parallèle",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source-1",
+          "family": "source",
+          "label": "Source électrique de test : 100 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 100
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-source-2",
+          "family": "source",
+          "label": "Source électrique de test : 1 kΩ",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 1000
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-y-join",
+          "family": "transport",
+          "label": "Câble en Y de test : deux entrées réunies",
+          "ports": [
+            {
+              "id": "in-1",
+              "label": "Entrée 1",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true
+            },
+            {
+              "id": "in-2",
+              "label": "Entrée 2",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true
+            },
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-y-join",
+          "paths": [
+            {
+              "from": "in-1",
+              "to": "out",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            },
+            {
+              "from": "in-2",
+              "to": "out",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 10 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 10000
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 0 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 0,
+            "medium": 0,
+            "high": 0
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src-1",
+            "def": "test-source-1",
+            "params": {}
+          },
+          {
+            "id": "src-2",
+            "def": "test-source-2",
+            "params": {}
+          },
+          {
+            "id": "y",
+            "def": "test-y-join",
+            "params": {}
+          },
+          {
+            "id": "in",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-1",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src-1",
+                "port": "out"
+              },
+              {
+                "device": "y",
+                "port": "in-1"
+              }
+            ]
+          },
+          {
+            "id": "c-2",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src-2",
+                "port": "out"
+              },
+              {
+                "device": "y",
+                "port": "in-2"
+              }
+            ]
+          },
+          {
+            "id": "c-in",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "y",
+                "port": "out"
+              },
+              {
+                "device": "in",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "in",
+            "port": "in"
+          },
+          "value": "peak",
+          "origin": "src-2"
+        },
+        {
+          "kind": "level",
+          "port": {
+            "device": "in",
+            "port": "in"
+          },
+          "value": "peak",
+          "origin": "src-1"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte sur le signal de la sortie de 1 kΩ",
+          "value": -20.9065,
+          "unit": "dB"
+        },
+        {
+          "label": "Perte sur le signal de la sortie de 100 Ω",
+          "value": -0.9065,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "title": "Splitter passif à transformateur 1:1",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 200 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 200
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-splitter",
+          "family": "transport",
+          "label": "Splitter passif de test",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true
+            },
+            {
+              "id": "direct",
+              "label": "Sortie directe",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            },
+            {
+              "id": "iso",
+              "label": "Sortie isolée",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-splitter",
+          "paths": [
+            {
+              "from": "in",
+              "to": "direct",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            },
+            {
+              "from": "in",
+              "to": "iso",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": [
+                {
+                  "kind": "transformer",
+                  "ratio": 1
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 0 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 0,
+            "medium": 0,
+            "high": 0
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "split",
+            "def": "test-splitter",
+            "params": {}
+          },
+          {
+            "id": "in-direct",
+            "def": "test-load",
+            "params": {}
+          },
+          {
+            "id": "in-iso",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "split",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-direct",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "split",
+                "port": "direct"
+              },
+              {
+                "device": "in-direct",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-iso",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "split",
+                "port": "iso"
+              },
+              {
+                "device": "in-iso",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "in-iso",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Perte sur chaque sortie",
+          "value": -1.5836,
+          "unit": "dB"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "title": "Lecteur grand public, DI passive",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 1 kΩ",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "jack635-ts",
+              "direction": "out",
+              "signal": "line",
+              "balanced": false,
+              "impedanceOhm": 1000
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-di-passive",
+          "family": "source",
+          "label": "Boîte de direct passive de test : rapport 12:1",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée instrument",
+              "connector": "jack635-ts",
+              "direction": "in",
+              "signal": "instrument",
+              "balanced": false
+            },
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-di-passive",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "passive",
+              "stages": [
+                {
+                  "kind": "transformer",
+                  "ratio": 12
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 1,5 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 1500
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        },
+        {
+          "id": "jack",
+          "label": "Câble jack asymétrique de test",
+          "ends": [
+            {
+              "connector": "jack635-ts"
+            },
+            {
+              "connector": "jack635-ts"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : -10 dBV à vide",
+          "kind": "electric",
+          "unit": "dBV",
+          "mean": {
+            "low": -10,
+            "medium": -10,
+            "high": -10
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "di",
+            "def": "test-di-passive",
+            "params": {}
+          },
+          {
+            "id": "input",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "jack",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "di",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-di",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "di",
+                "port": "out"
+              },
+              {
+                "device": "input",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "input",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau à l'entrée micro",
+          "value": -29.4098,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "title": "Écrêtage du convertisseur",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 1 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 1
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-adc",
+          "family": "transport",
+          "label": "Convertisseur analogique vers numérique de test",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée ligne",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 10000
+            },
+            {
+              "id": "out",
+              "label": "Sortie numérique",
+              "connector": "bnc",
+              "direction": "out",
+              "signal": "digital"
+            }
+          ],
+          "params": [],
+          "behavior": "test-adc",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "adc"
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : 20 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": 20,
+            "medium": 20,
+            "high": 20
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "adc",
+            "def": "test-adc",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "adc",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "adc",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": 0,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "title": "Crête en numérique après un gain de 50 dB",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 200,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            },
+            {
+              "id": "out",
+              "label": "Sortie numérique",
+              "connector": "bnc",
+              "direction": "out",
+              "signal": "digital"
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                },
+                {
+                  "kind": "adc"
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 14,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 50
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "pre",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau de crête",
+          "value": -6.5933,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "title": "Niveau moyen de la même chaîne",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 2 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 200,
+              "sensitivity": {
+                "value": 2,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            },
+            {
+              "id": "out",
+              "label": "Sortie numérique",
+              "connector": "bnc",
+              "direction": "out",
+              "signal": "digital"
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                },
+                {
+                  "kind": "adc"
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 94 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 94,
+            "medium": 94,
+            "high": 94
+          },
+          "crestDb": 14,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          },
+          {
+            "id": "pre",
+            "def": "test-preamp",
+            "params": {
+              "gain": 50
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-mic",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "mic",
+                "port": "out"
+              },
+              {
+                "device": "pre",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 1
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "pre",
+            "port": "out"
+          },
+          "value": "mean"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau moyen",
+          "value": -20.5933,
+          "unit": "dBFS"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "title": "Sortie analogique d’un appareil numérique",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 1 Ω",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 1
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-adc",
+          "family": "transport",
+          "label": "Convertisseur analogique vers numérique de test",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée ligne",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 10000
+            },
+            {
+              "id": "out",
+              "label": "Sortie numérique",
+              "connector": "bnc",
+              "direction": "out",
+              "signal": "digital"
+            }
+          ],
+          "params": [],
+          "behavior": "test-adc",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "adc"
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-dac",
+          "family": "transport",
+          "label": "Convertisseur numérique vers analogique de test",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée numérique",
+              "connector": "bnc",
+              "direction": "in",
+              "signal": "digital"
+            },
+            {
+              "id": "out",
+              "label": "Sortie ligne",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 100
+            }
+          ],
+          "params": [],
+          "behavior": "test-dac",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "dac"
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-load",
+          "family": "console",
+          "label": "Entrée de test : 10 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "line",
+              "balanced": true,
+              "impedanceOhm": 10000
+            }
+          ],
+          "params": [],
+          "behavior": "test-load",
+          "paths": [],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        },
+        {
+          "id": "coax",
+          "label": "Câble coaxial numérique de test",
+          "ends": [
+            {
+              "connector": "bnc"
+            },
+            {
+              "connector": "bnc"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : -2 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": -2,
+            "medium": -2,
+            "high": -2
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "adc",
+            "def": "test-adc",
+            "params": {}
+          },
+          {
+            "id": "dac",
+            "def": "test-dac",
+            "params": {}
+          },
+          {
+            "id": "in",
+            "def": "test-load",
+            "params": {}
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "adc",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-digital",
+            "def": "coax",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "adc",
+                "port": "out"
+              },
+              {
+                "device": "dac",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-in",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "dac",
+                "port": "out"
+              },
+              {
+                "device": "in",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "in",
+            "port": "in"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": -2.0864,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "title": "Caisse claire en proximité",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-mic",
+          "family": "microphone",
+          "label": "Micro de test : 1,5 mV/Pa",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true,
+              "sensitivity": {
+                "value": 1.5,
+                "unit": "mV/Pa"
+              }
+            }
+          ],
+          "params": [],
+          "behavior": "test-microphone",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "capsule",
+              "port": "out"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [],
+      "sourceProfiles": [
+        {
+          "id": "acoustic",
+          "label": "Source acoustique de test : 120 dB SPL à 1 m",
+          "kind": "acoustic",
+          "unit": "dB SPL",
+          "mean": {
+            "low": 120,
+            "medium": 120,
+            "high": 120
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "mic",
+            "def": "test-mic",
+            "params": {}
+          }
+        ],
+        "cables": [],
+        "acousticSources": [
+          {
+            "id": "source",
+            "profile": "acoustic",
+            "effort": "medium"
+          }
+        ],
+        "placements": [
+          {
+            "source": "source",
+            "microphone": "mic",
+            "distanceM": 0.05
+          }
+        ]
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "mic",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau de crête à vide",
+          "value": -2.2436,
+          "unit": "dBu"
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "title": "Chaîne complète : guitare, DI passive, multipaire, gain, convertisseur",
+      "kind": "installation",
+      "equipment": [
+        {
+          "id": "test-source",
+          "family": "source",
+          "label": "Source électrique de test : 10 kΩ",
+          "ports": [
+            {
+              "id": "out",
+              "label": "Sortie",
+              "connector": "jack635-ts",
+              "direction": "out",
+              "signal": "instrument",
+              "balanced": false,
+              "impedanceOhm": 10000
+            }
+          ],
+          "params": [
+            {
+              "id": "effort",
+              "label": "Niveau de jeu",
+              "kind": "enum",
+              "default": "medium",
+              "options": [
+                {
+                  "value": "low",
+                  "label": "Faible"
+                },
+                {
+                  "value": "medium",
+                  "label": "Moyen"
+                },
+                {
+                  "value": "high",
+                  "label": "Fort"
+                }
+              ]
+            }
+          ],
+          "behavior": "test-source",
+          "paths": [],
+          "generators": [
+            {
+              "kind": "electric",
+              "port": "out",
+              "profile": "electric",
+              "effortParam": "effort"
+            }
+          ],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-di-passive",
+          "family": "source",
+          "label": "Boîte de direct passive de test : rapport 12:1",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée instrument",
+              "connector": "jack635-ts",
+              "direction": "in",
+              "signal": "instrument",
+              "balanced": false
+            },
+            {
+              "id": "out",
+              "label": "Sortie micro",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-di-passive",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "passive",
+              "stages": [
+                {
+                  "kind": "transformer",
+                  "ratio": 12
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-multicore",
+          "family": "transport",
+          "label": "Multipaire de test : une paire",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée 1",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true
+            },
+            {
+              "id": "out",
+              "label": "Sortie 1",
+              "connector": "xlr3",
+              "gender": "male",
+              "direction": "out",
+              "signal": "mic",
+              "balanced": true
+            }
+          ],
+          "params": [],
+          "behavior": "test-multicore",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "passive",
+              "transparent": true,
+              "stages": []
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        },
+        {
+          "id": "test-preamp",
+          "family": "console",
+          "label": "Entrée à gain réglable de test : 2 kΩ",
+          "ports": [
+            {
+              "id": "in",
+              "label": "Entrée",
+              "connector": "xlr3",
+              "gender": "female",
+              "direction": "in",
+              "signal": "mic",
+              "balanced": true,
+              "impedanceOhm": 2000
+            },
+            {
+              "id": "out",
+              "label": "Sortie numérique",
+              "connector": "bnc",
+              "direction": "out",
+              "signal": "digital"
+            }
+          ],
+          "params": [
+            {
+              "id": "gain",
+              "label": "Gain",
+              "kind": "number",
+              "default": 0,
+              "unit": "dB"
+            }
+          ],
+          "behavior": "test-preamp",
+          "paths": [
+            {
+              "from": "in",
+              "to": "out",
+              "coupling": "active",
+              "stages": [
+                {
+                  "kind": "gain",
+                  "db": {
+                    "param": "gain"
+                  }
+                },
+                {
+                  "kind": "adc"
+                }
+              ]
+            }
+          ],
+          "generators": [],
+          "phantomSupplies": [],
+          "assumptions": []
+        }
+      ],
+      "cables": [
+        {
+          "id": "xlr",
+          "label": "Câble XLR de test",
+          "ends": [
+            {
+              "connector": "xlr3",
+              "gender": "female"
+            },
+            {
+              "connector": "xlr3",
+              "gender": "male"
+            }
+          ],
+          "balanced": true
+        },
+        {
+          "id": "jack",
+          "label": "Câble jack asymétrique de test",
+          "ends": [
+            {
+              "connector": "jack635-ts"
+            },
+            {
+              "connector": "jack635-ts"
+            }
+          ],
+          "balanced": false
+        }
+      ],
+      "sourceProfiles": [
+        {
+          "id": "electric",
+          "label": "Source électrique de test : -20 dBu à vide",
+          "kind": "electric",
+          "unit": "dBu",
+          "mean": {
+            "low": -20,
+            "medium": -20,
+            "high": -20
+          },
+          "crestDb": 0,
+          "assumptions": []
+        }
+      ],
+      "installation": {
+        "devices": [
+          {
+            "id": "src",
+            "def": "test-source",
+            "params": {}
+          },
+          {
+            "id": "di",
+            "def": "test-di-passive",
+            "params": {}
+          },
+          {
+            "id": "multi",
+            "def": "test-multicore",
+            "params": {}
+          },
+          {
+            "id": "input",
+            "def": "test-preamp",
+            "params": {
+              "gain": 35
+            }
+          }
+        ],
+        "cables": [
+          {
+            "id": "c-src",
+            "def": "jack",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "src",
+                "port": "out"
+              },
+              {
+                "device": "di",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-di",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "di",
+                "port": "out"
+              },
+              {
+                "device": "multi",
+                "port": "in"
+              }
+            ]
+          },
+          {
+            "id": "c-multi",
+            "def": "xlr",
+            "lengthM": 1,
+            "ends": [
+              {
+                "device": "multi",
+                "port": "out"
+              },
+              {
+                "device": "input",
+                "port": "in"
+              }
+            ]
+          }
+        ],
+        "acousticSources": [],
+        "placements": []
+      },
+      "probes": [
+        {
+          "kind": "level",
+          "port": {
+            "device": "input",
+            "port": "out"
+          },
+          "value": "peak"
+        }
+      ],
+      "expected": [
+        {
+          "label": "Niveau",
+          "value": -24.8801,
+          "unit": "dBFS"
+        }
+      ]
+    }
+  ]
+}

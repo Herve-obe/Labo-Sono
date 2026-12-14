@@ -39,7 +39,7 @@ const CAPSULE_DISTANCE_M = 1;
 
 // Nombre écrit à la française, pour les libellés.
 function fr(value) {
-  return String(value).replace('.', ',').replace('-', '-');
+  return String(value).replace('.', ',');
 }
 
 // Impédance lisible : 200 Ω, 1,5 kΩ, 1 MΩ.
@@ -625,15 +625,15 @@ function directBoxChain({
   const devices = [device('src', source), device('di', di, diParams)];
   const cables = [link('c-src', JACK, 'src.out', 'di.in')];
   if (between === undefined) {
-    cables.push(link('c-di', XLR, 'di.out', 'pre.in'));
+    cables.push(link('c-di', XLR, 'di.out', 'input.in'));
   } else {
     equipment.push(between);
     devices.push(device('multi', between));
     cables.push(link('c-di', XLR, 'di.out', 'multi.in'));
-    cables.push(link('c-multi', XLR, 'multi.out', 'pre.in'));
+    cables.push(link('c-multi', XLR, 'multi.out', 'input.in'));
   }
   equipment.push(input);
-  devices.push(device('pre', input, inputParams));
+  devices.push(device('input', input, inputParams));
   return installationCase({
     equipment,
     sourceProfiles: [electricProfile(sourceLevel, unit)],
@@ -645,7 +645,7 @@ function directBoxChain({
 
 // Groupe F, cas 41 et 42 : deux sorties ligne de 0 dBu à vide réunies par un câble en Y sur une
 // entrée ligne. La perte de chaque signal se lit comme son niveau sur l'entrée.
-// « readFirst » : origines des signaux lus, dans l'ordre des résultats du cahier.
+// « read » : origines des signaux lus, dans l'ordre des résultats du cahier.
 function outputsInParallel({ firstOhm, secondOhm, inputOhm, read }) {
   const first = electricSource({ id: 'test-source-1', signal: 'line', impedanceOhm: firstOhm });
   const second = electricSource({ id: 'test-source-2', signal: 'line', impedanceOhm: secondOhm });
@@ -654,12 +654,7 @@ function outputsInParallel({ firstOhm, secondOhm, inputOhm, read }) {
   return installationCase({
     equipment: [first, second, y, input],
     sourceProfiles: [electricProfile(0)],
-    devices: [
-      device('src-1', first),
-      device('src-2', second),
-      device('y', y),
-      device('in', input),
-    ],
+    devices: [device('src-1', first), device('src-2', second), device('y', y), device('in', input)],
     cables: [
       link('c-1', XLR, 'src-1.out', 'y.in-1'),
       link('c-2', XLR, 'src-2.out', 'y.in-2'),
@@ -795,21 +790,21 @@ const CASES = {
     di: passiveDi(12),
     input: preamp({ impedanceOhm: 1500 }),
     inputParams: { gain: 40 },
-    probe: level('pre.out'),
+    probe: level('input.out'),
   }),
   38: directBoxChain({
     level: -20,
     sourceOhm: 10000,
     di: passiveDi(12),
     input: load({ signal: 'mic', impedanceOhm: 1000 }),
-    probe: level('pre.in'),
+    probe: level('input.in'),
   }),
   39: directBoxChain({
     level: -20,
     sourceOhm: 10000,
     di: activeDi(),
     input: load({ signal: 'mic', impedanceOhm: 2000 }),
-    probe: level('pre.in'),
+    probe: level('input.in'),
   }),
   40: directBoxChain({
     level: 4,
@@ -817,7 +812,7 @@ const CASES = {
     di: activeDi(),
     diParams: { pad: true },
     input: load({ signal: 'mic', impedanceOhm: 1500 }),
-    probe: level('pre.in'),
+    probe: level('input.in'),
   }),
 
   // F. Sorties en parallèle et répartition
@@ -859,7 +854,7 @@ const CASES = {
     sourceOhm: 1000,
     di: passiveDi(12),
     input: load({ signal: 'mic', impedanceOhm: 1500 }),
-    probe: level('pre.in'),
+    probe: level('input.in'),
   }),
 
   // G. Numérique, crêtes et chaînes complètes
@@ -886,12 +881,7 @@ const CASES = {
     return installationCase({
       equipment: [source, adc, dac, input],
       sourceProfiles: [electricProfile(-20 + ALIGNMENT)],
-      devices: [
-        device('src', source),
-        device('adc', adc),
-        device('dac', dac),
-        device('in', input),
-      ],
+      devices: [device('src', source), device('adc', adc), device('dac', dac), device('in', input)],
       cables: [
         link('c-src', XLR, 'src.out', 'adc.in'),
         link('c-digital', COAX, 'adc.out', 'dac.in'),
@@ -909,7 +899,7 @@ const CASES = {
     between: multicore(),
     input: preamp({ impedanceOhm: 2000, digital: true }),
     inputParams: { gain: 35 },
-    probe: level('pre.out'),
+    probe: level('input.out'),
   }),
 };
 
@@ -925,7 +915,9 @@ function build() {
     }
     const { kind, ...rest } = shape;
     if (kind === 'installation' && shape.probes.length !== entry.results.length) {
-      throw new Error(`cas ${entry.id} : ${entry.results.length} résultats attendus dans le cahier`);
+      throw new Error(
+        `cas ${entry.id} : ${entry.results.length} résultats attendus dans le cahier`,
+      );
     }
     if (kind === 'conversion' && entry.results.length !== 1) {
       throw new Error(`cas ${entry.id} : une conversion donne un seul résultat`);
