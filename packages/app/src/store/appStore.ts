@@ -14,8 +14,9 @@ export type EngineStatus =
   | { state: 'error'; message: string };
 
 // Disponibilité hors ligne : en préparation, prête, impossible dans ce navigateur, ou indisponible
-// parce que le service worker n'a pas pu s'installer.
-export type OfflineState = 'pending' | 'ready' | 'unsupported' | 'error';
+// parce que le service worker n'a pas pu s'installer. « local » : version locale en un seul
+// fichier, sans service worker, qui fonctionne sans Internet par nature (contrat du lot L1).
+export type OfflineState = 'pending' | 'ready' | 'unsupported' | 'error' | 'local';
 
 interface AppState {
   activeView: ViewId;

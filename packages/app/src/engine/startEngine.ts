@@ -1,19 +1,25 @@
 // Démarrage du moteur : lance le Worker, lui envoie un « ping » et range sa réponse dans l'état de
-// l'interface (barre d'état).
+// l'interface (barre d'état). Le client créé est celui de toute l'application.
 import { useAppStore } from '../store/appStore';
 import { createEngineClient } from './client';
 import type { EngineClient } from './client';
+
+// Client du moteur, créé une seule fois par startEngine (appelé par main.tsx avant le rendu).
+let engine: EngineClient | null = null;
 
 export function startEngine(): EngineClient {
   // L'état de départ de l'interface est « starting » (voir le magasin).
   const { setEngineStatus } = useAppStore.getState();
   const client = createEngineClient();
+  engine = client;
   client.send({ type: 'ping' }).then(
     (response) => {
       if (response.type === 'pong') {
         setEngineStatus({ state: 'ready', engineVersion: response.engineVersion });
-      } else {
+      } else if (response.type === 'error') {
         setEngineStatus({ state: 'error', message: response.message });
+      } else {
+        setEngineStatus({ state: 'error', message: 'Le moteur a renvoyé une réponse inattendue.' });
       }
     },
     (error: unknown) => {
@@ -22,4 +28,12 @@ export function startEngine(): EngineClient {
     },
   );
   return client;
+}
+
+// Client du moteur démarré par startEngine.
+export function getEngine(): EngineClient {
+  if (engine === null) {
+    throw new Error("Le moteur n'est pas démarré.");
+  }
+  return engine;
 }

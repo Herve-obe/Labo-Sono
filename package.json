@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "pnpm --filter @labo-sono/app dev",
     "build": "pnpm --filter @labo-sono/app build",
+    "build:local": "pnpm --filter @labo-sono/app build:local",
     "preview": "pnpm --filter @labo-sono/app preview",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.tests.json",
     "lint": "eslint . && prettier --check .",

@@ -3,9 +3,17 @@
 // Le site vit sous un sous-dossier : /Labo-Sono/ pour la branche principale,
 // /Labo-Sono/apercu/<branche>/ pour l'aperçu d'un lot. Ce sous-dossier est donné par la variable
 // d'environnement LABO_BASE ; tous les chemins produits en découlent, aucun n'est écrit en dur.
+//
+// Deux constructions (contrat du lot L1, partie 4) :
+// - « vite build » : la PWA, dans dist/ ;
+// - « vite build --mode singlefile » : la version locale en un seul fichier, dans local/dist/
+//   (voir vite.local.ts). « pnpm build » enchaîne les deux, puis copie le fichier dans
+//   dist/telecharger/ : la copie vient après l'écriture du service worker, pour que le fichier
+//   n'entre pas dans son cache.
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { localConfig } from './vite.local.ts';
 
 // Sous-dossier de déploiement, toujours encadré de barres obliques (« / » par défaut).
 function deploymentBase(): string {
@@ -14,7 +22,7 @@ function deploymentBase(): string {
   return path === '' ? '/' : `/${path}/`;
 }
 
-export default defineConfig({
+const pwaConfig = defineConfig({
   base: deploymentBase(),
   plugins: [
     react(),
@@ -65,3 +73,6 @@ export default defineConfig({
   worker: { format: 'es' },
   build: { target: 'es2022' },
 });
+
+// « vite build --mode singlefile » : version locale en un seul fichier (voir vite.local.ts).
+export default defineConfig(({ mode }) => (mode === 'singlefile' ? localConfig() : pwaConfig));

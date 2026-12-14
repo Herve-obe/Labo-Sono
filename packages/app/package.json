@@ -7,7 +7,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "pnpm build:local && pnpm build:pwa && node scripts/copy-local-build.mjs",
+    "build:pwa": "vite build",
+    "build:local": "vite build --mode singlefile",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
     "e2e": "playwright test --trace off",

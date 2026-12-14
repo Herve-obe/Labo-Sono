@@ -31,6 +31,22 @@ button {
   cursor: pointer;
 }
 
+/* Bouton d'action courant. */
+.button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel2);
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.button:hover {
+  border-color: var(--muted);
+}
+
 /* Focus toujours visible au clavier. Contour dans la couleur du texte : la couleur d'accent est
    trop peu contrastée sur les fonds clairs (moins de 3:1). */
 :focus-visible {
