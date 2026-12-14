@@ -91,14 +91,13 @@ export function pngSize(file: Buffer): { width: number; height: number } {
 // Retire le focus et le survol, attend les polices, puis fait retracer la page : l'écran est alors
 // stable pour une capture, et la capture est reproductible à l'octet (partie 8, point 49).
 //
-// Pourquoi retracer. Le banc change de géométrie pendant qu'il se remplit : la ligne « Calcul en
-// cours » du bilan disparaît (le cadre du tableau remonte de 1,16 px) et les colonnes se déplacent
-// quand les valeurs remplacent « Calcul en cours ». Chromium garde le tracé des calques composés
-// (coin arrondi du cadre défilant, en-têtes collants du tableau) à la position, au sous-pixel près,
-// qu'ils avaient à leur premier tracé. L'image finale dépendait donc de l'état intermédiaire tracé
-// en premier, qui varie d'un passage à l'autre : 4 pixels dans le coin du cadre, 290 dans le mot
-// « Calculé » de l'en-tête. Cacher le corps de la page le temps d'une image, puis le montrer,
-// détruit ces calques : ils sont retracés une seule fois, à la géométrie finale.
+// Depuis le point 60 de la partie 8, la mise en page du banc est fixe pendant son remplissage
+// (hauteur du bilan constante, largeurs de colonnes fixes) : la géométrie ne change plus entre le
+// premier tracé et l'état final. settle() reste parce qu'une capture demande toujours un écran sans
+// focus ni survol et des polices chargées, et parce que cacher puis montrer le corps de la page
+// fait retracer une seule fois, à l'état final, les calques composés de Chromium (coin arrondi du
+// cadre défilant, en-têtes collants du tableau) : la capture ne dépend alors d'aucun tracé
+// intermédiaire.
 export async function settle(page: Page): Promise<void> {
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) {

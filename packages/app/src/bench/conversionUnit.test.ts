@@ -41,7 +41,7 @@ function expectRefusal(message: string | null): void {
     /(?<!\p{L})(the|unit|units|expected|returned|invalid|error|empty|steps?)(?!\p{L})/iu,
   );
   // Pas de tiret cadratin dans l'interface (CLAUDE.md).
-  expect(text).not.toContain('—');
+  expect(text).not.toContain('\u2014');
 }
 
 describe('checkConversionUnit : les suites de conversions du cahier', () => {

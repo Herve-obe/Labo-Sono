@@ -82,8 +82,8 @@ describe('checkConnection', () => {
   });
 
   // Le contrat demande qu'une donnée mal formée ne lève jamais d'exception (partie 7, point 12).
-  // CHOIX HORS CONTRAT : le motif rendu pour un câble sans extrémités est « unknown-reference » ;
-  // le contrat ne nomme pas le motif de ce cas.
+  // Contrat, partie 8, point 55 : « checkConnection sur un câble sans extrémités rend
+  // unknown-reference ».
   it('un câble sans ses deux extrémités est refusé, sans exception', () => {
     const broken = { ...PLACED, id: 'c3', ends: [] } as unknown as CableInstance;
     expect(checkConnection(CATALOG, INSTALLATION, broken)).toMatchObject({

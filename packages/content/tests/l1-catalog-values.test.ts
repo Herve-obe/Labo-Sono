@@ -314,9 +314,20 @@ describe('point 41 : valeurs de equipment.json, d’après L1-hypotheses.md', ()
     ]);
   });
 
-  // Les paramètres chiffrés du catalogue : l'atténuateur de la boîte de direct active (fixé
-  // ci-dessus) et le gain des deux entrées génériques. Le document ne donne ni borne ni valeur de
-  // repos pour ce gain : il n'est pas fixé ici. Un nouveau paramètre chiffré doit entrer dans ce
+  // Gain des deux entrées génériques : 0 dB au repos, sans bornes ni pas. Le document ne donne pas
+  // cette valeur ; elle est fixée ici à la demande du chef de projet, après le contrôle final du
+  // relecteur. Sans bornes, le moteur ne refuse aucun gain (contrat, partie 8, point 29), ce que
+  // demandent les sondes de gain des cas de référence 28 et 33 (partie 7, point 19).
+  it.each(['input-mic', 'input-line'])('%s : gain de 0 dB au repos, sans bornes', (id) => {
+    const gain = listOf(equipmentOf(id).params).find((param) => param.id === 'gain');
+    expect(gain).toMatchObject({ kind: 'number', default: 0, unit: 'dB' });
+    expect(gain?.min).toBeUndefined();
+    expect(gain?.max).toBeUndefined();
+    expect(gain?.step).toBeUndefined();
+  });
+
+  // Les paramètres chiffrés du catalogue : l'atténuateur de la boîte de direct active et le gain
+  // des deux entrées génériques, fixés ci-dessus. Un nouveau paramètre chiffré doit entrer dans ce
   // tableau.
   it('aucun autre paramètre chiffré que l’atténuateur et le gain des entrées', () => {
     const numeric = equipmentFile.flatMap((item) =>

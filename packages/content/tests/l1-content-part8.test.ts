@@ -394,6 +394,52 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
     });
   });
 
+  // Contrat, partie 8, point 51 : « pour un champ sans unité écrite, l'unité est celle que porte
+  // son nom [...] ; un ratio ne se rattache pas. » Un rapport de transformateur n'a pas d'unité :
+  // il reste une hypothèse, même quand son nombre est celui d'une grandeur de référence
+  // (4 comme +4 dBu, 48 comme 48 V, 1 comme 1 V eff.).
+  describe('rapport d’un transformateur', () => {
+    const transformer = (ratio: number, sourcing: JsonObject): JsonObject =>
+      rig({
+        paths: [
+          { from: 'in', to: 'out', coupling: 'passive', stages: [{ kind: 'transformer', ratio }] },
+        ],
+        ...sourcing,
+      });
+    const RATIO_PATH = 'paths.0.stages.0.ratio';
+
+    it.each([
+      [4, 'line-levels'],
+      [10, 'line-levels'],
+      [48, 'phantom-power'],
+      [1, 'electrical-levels'],
+    ])('un rapport de %d rattaché à « %s » est refusé', (ratio, referenceValue) => {
+      expect(referenceValues.map((value) => value.id)).toContain(referenceValue);
+      // Témoin : la même donnée, avec une hypothèse sur ce chemin, est acceptée.
+      expect(
+        accepts(equipmentSchema, transformer(ratio, { assumptions: assume(RATIO_PATH) })),
+      ).toBe(true);
+      expect(
+        accepts(
+          equipmentSchema,
+          transformer(ratio, { references: [reference(RATIO_PATH, referenceValue)] }),
+        ),
+      ).toBe(false);
+    });
+
+    it('le rattachement est refusé même quand une hypothèse couvre déjà le rapport', () => {
+      expect(
+        accepts(
+          equipmentSchema,
+          transformer(4, {
+            assumptions: assume(RATIO_PATH),
+            references: [reference(RATIO_PATH, 'line-levels')],
+          }),
+        ),
+      ).toBe(false);
+    });
+  });
+
   // Contournements relevés par le relecteur sur les données réelles (réserve bloquante, D-036).
   describe('contournements relevés à la relecture, sur le catalogue réel', () => {
     it('témoins : les données réelles utilisées ci-dessous sont acceptées telles quelles', () => {
@@ -540,9 +586,13 @@ describe('point 34 : une hypothèse descend au moins jusqu’au port, à l’ét
     }
   });
 
+  // Un rapport de transformateur ne se rattache pas (point 51) : « ratio » n'est pas une feuille
+  // admise ici.
   it('dans le catalogue, tout rattachement désigne une valeur feuille ou une alimentation fantôme', () => {
     const leaf =
-      /^(?:ports\.[a-z0-9-]+\.(?:nominalLevel|maxLevel|impedanceOhm|sensitivity|powerW)|paths\.\d+\.stages\.\d+\.(?:db|ratio)|generators\.\d+\.maxSplDb|phantomSupplies\.\d+)$/;
+      /^(?:ports\.[a-z0-9-]+\.(?:nominalLevel|maxLevel|impedanceOhm|sensitivity|powerW)|paths\.\d+\.stages\.\d+\.db|generators\.\d+\.maxSplDb|phantomSupplies\.\d+)$/;
+    expect(leaf.test('paths.0.stages.0.db')).toBe(true);
+    expect(leaf.test('paths.0.stages.0.ratio')).toBe(false);
     for (const item of equipment) {
       const raw = clone(item) as unknown as JsonObject;
       for (const entry of listOf(raw.references)) {

@@ -13,8 +13,8 @@ describe('pont diviseur : cas limites', () => {
     expect(dividerLossDb(200, Number.POSITIVE_INFINITY)).toBe(0);
   });
 
-  // CHOIX HORS CONTRAT : 0 / (0 + 0) n'a pas de valeur. Le moteur rend 0 dB (une source parfaite
-  // impose sa tension) ; le contrat demande seulement qu'aucun NaN n'entre dans l'état.
+  // 0 / (0 + 0) n'a pas de valeur. Contrat, partie 8, point 55 : « dividerLossDb(0, 0) vaut 0 »
+  // (une source parfaite impose sa tension) ; la fonction ne protège pas ses entrées.
   it('une source et une charge nulles ne donnent pas NaN', () => {
     expect(dividerLossDb(0, 0)).toBe(0);
   });
@@ -26,8 +26,8 @@ describe('pont diviseur : cas limites', () => {
 });
 
 describe('charges en parallèle : cas limites', () => {
-  // CHOIX HORS CONTRAT : sans aucune impédance, la somme des 1 / Zi vaut 0, et la formule donne
-  // une charge infinie (circuit ouvert). Le contrat ne cite pas ce cas.
+  // Sans aucune impédance, la somme des 1 / Zi vaut 0 : circuit ouvert. Contrat, partie 8,
+  // point 55 : « parallelOhm() sans argument vaut l'infini ».
   it('sans impédance, la charge est infinie', () => {
     expect(parallelOhm()).toBe(Number.POSITIVE_INFINITY);
   });

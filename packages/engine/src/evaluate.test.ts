@@ -3,9 +3,8 @@
 // lot L1, partie 8, point 42).
 //
 // La plupart vérifient une simplification écrite dans le contrat (partie 1.4) et dans
-// docs/DECISIONS.md (D-033) ; le commentaire de chaque test la cite. Trois tests figent un choix
-// que ni le contrat ni D-033 n'écrivent : ils portent la mention « CHOIX HORS CONTRAT » et ont
-// été signalés au chef de projet.
+// docs/DECISIONS.md (D-033) ; le commentaire de chaque test la cite. Les autres vérifient
+// un choix consigné au point 55 de la partie 8 (entrées invalides) ; leur commentaire y renvoie.
 //
 // Les appareils sont des DONNÉES DE TEST, choisies pour le calcul à la main ; ils ne décrivent
 // aucun appareil réel. Les valeurs attendues sont posées à la main, jamais calculées par le code
@@ -369,9 +368,9 @@ describe('impédances absentes ou nulles', () => {
   // tension (+4 dBu), et la source de 100 Ω débite dans 0 Ω (partie 7, point 4 : loadOhm compte
   // l'impédance des autres sorties du réseau).
   //
-  // CHOIX HORS CONTRAT : le signal de la source court-circuitée, dont le niveau serait infiniment
-  // bas, est retiré de la liste des signaux. Le contrat demande seulement un état sérialisable
-  // (ni valeur infinie ni NaN) ; il ne dit pas ce que devient un tel signal, et D-033 non plus.
+  // Contrat, partie 8, point 55 : « une source court-circuitée par une source parfaite n'a plus de
+  // signal propre (loadOhm : 0) ». Son niveau serait infiniment bas ; l'état reste sérialisable
+  // (ni valeur infinie ni NaN).
   it('une source court-circuitée par une source parfaite ne laisse aucun signal', () => {
     const state = evaluate(
       catalogOf([source('player', 100), source('ideal'), hub('join', ['a', 'b'], ['out'])]),
@@ -439,9 +438,8 @@ function expectEngineError(run: () => unknown): void {
 // appareil, un port, un câble, un profil ou un paramètre inconnu ». Partie 8, point 29 : une
 // longueur de câble non finie est refusée.
 //
-// CHOIX HORS CONTRAT pour trois de ces cas : le contrat ne dit pas que le moteur refuse deux
-// appareils de même identifiant, un niveau de jeu absent des choix du paramètre, ni des réglages
-// du moteur incomplets. Le moteur les refuse par une erreur en français ; ces tests le figent.
+// Contrat, partie 8, point 55 : « le moteur lève une EngineError pour deux appareils de même
+// identifiant, un niveau de jeu hors liste ou des réglages incomplets ».
 describe('valeurs inutilisables : erreur en français', () => {
   const catalog = catalogOf([source('player', 100), stage('unity')]);
 
