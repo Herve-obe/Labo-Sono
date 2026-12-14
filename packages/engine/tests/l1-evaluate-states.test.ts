@@ -333,6 +333,179 @@ describe('état « clipping »', () => {
   });
 });
 
+describe('écrêtage : précisions de la partie 7, point 9', () => {
+  // Profils avec un facteur de crête de 12 dB.
+  //   « hot-crest »  : moyen +10, +20, +30 dBu selon l'effort ; crête +22, +32, +42 dBu
+  //   « tone-crest » : moyen -6, +4, +14 dBu ; crête +6, +16, +26 dBu
+  // Profil « warm » : +14, +24, +34 dBu, sans facteur de crête.
+  const CREST_CATALOG: Catalog = catalogOf(
+    [
+      electricSource({ id: 'hot-crest-source', profile: 'hot-crest' }),
+      electricSource({ id: 'tone-crest-source', profile: 'tone-crest' }),
+      electricSource({ id: 'warm-source', profile: 'warm' }),
+      electricSource({ id: 'line-source', profile: 'tone' }),
+      activeStage({ id: 'pro-stage', inMaxLevelDbu: 22 }),
+      // Entrée de 1 kΩ qui écrête à +22 dBu : valeurs de test.
+      activeStage({ id: 'pro-stage-1k', impedanceOhm: 1000, inMaxLevelDbu: 22 }),
+      // Entrée de 400 Ω, sans limite : valeur de test, pour charger nettement une sortie de 100 Ω.
+      activeStage({ id: 'low-z-stage', impedanceOhm: 400 }),
+      preamp({ id: 'limited-preamp', inSignal: 'line', inImpedanceOhm: 10000, outMaxLevelDbu: 22 }),
+      adConverter('adc'),
+      microphone({ id: 'limited-mic', sensitivityMvPa: 10, maxSplDb: 130 }),
+    ],
+    [
+      electricProfile('hot-crest', 20, 12),
+      electricProfile('tone-crest', 4, 12),
+      electricProfile('warm', 24),
+      TONE,
+      acousticProfile('loud-crest', 125, 10),
+    ],
+  );
+
+  // Le maxLevel d'une entrée se compare au niveau présent sur le réseau, pas au niveau à vide de
+  // la source.
+  //   source +24 dBu à vide, 1 kΩ, sur une entrée de 1 kΩ : 24 - 6,0206 = +17,9794 dBu
+  //   le niveau à vide (+24 dBu) dépasse la limite de +22 dBu, le niveau du réseau non : pas
+  //   d'écrêtage
+  it("entrée : la limite s'applique au niveau du réseau, pas au niveau à vide de la source", () => {
+    const state = evaluate(CREST_CATALOG, chain('warm-source', 'pro-stage-1k'));
+    const input = portOf(state, 'dut.in');
+    expectLevel(input.peak, 17.9794, 'niveau du réseau');
+    expect(input.status).not.toBe('clipping');
+    expect(signalOf(input, 'src').clipped).toBe(false);
+    expectLevel(portOf(state, 'dut.out').peak, 17.9794, 'sortie, gain unité');
+  });
+
+  // Même chaîne à l'effort fort : +34 dBu à vide, soit 34 - 6,0206 = +27,9794 dBu sur le réseau.
+  // L'entrée écrête à +22 dBu.
+  it('entrée : au-dessus de la limite sur le réseau, la crête est bornée à +22 dBu', () => {
+    const state = evaluate(CREST_CATALOG, chain('warm-source', 'pro-stage-1k', { effort: 'high' }));
+    const input = portOf(state, 'dut.in');
+    expect(input.status).toBe('clipping');
+    expectLevel(input.peak, 22, 'crête bornée');
+    expect(signalOf(input, 'src').clipped).toBe(true);
+  });
+
+  // Crête et niveau moyen sont bornés à la même limite.
+  //   effort moyen : moyen 20 - 0,8279 = +19,1721 dBu, crête 32 - 0,8279 = +31,1721 dBu
+  //   la crête est bornée à +22 dBu ; le niveau moyen, sous la limite, ne change pas
+  it('entrée : la crête est bornée, le niveau moyen resté sous la limite ne change pas', () => {
+    const state = evaluate(CREST_CATALOG, chain('hot-crest-source', 'pro-stage'));
+    const input = portOf(state, 'dut.in');
+    expect(input.status).toBe('clipping');
+    expectLevel(input.peak, 22, 'crête bornée');
+    expectLevel(input.mean, 19.1721, 'niveau moyen sous la limite');
+    expectLevel(signalOf(input, 'src').mean, 19.1721, 'niveau moyen du signal');
+  });
+
+  //   effort fort : moyen 30 - 0,8279 = +29,1721 dBu, crête +41,1721 dBu
+  //   les deux dépassent la limite : les deux valent +22 dBu
+  it('entrée : un niveau moyen au-dessus de la limite y est borné lui aussi', () => {
+    const state = evaluate(
+      CREST_CATALOG,
+      chain('hot-crest-source', 'pro-stage', { effort: 'high' }),
+    );
+    const input = portOf(state, 'dut.in');
+    expectLevel(input.peak, 22, 'crête bornée');
+    expectLevel(input.mean, 22, 'niveau moyen borné');
+    // En aval (gain unité, sortie sans limite) : le signal repart des valeurs bornées.
+    const out = portOf(state, 'dut.out');
+    expectLevel(out.peak, 22, 'crête en aval');
+    expectLevel(out.mean, 22, 'niveau moyen en aval');
+    expect(signalOf(out, 'src').clipped).toBe(true);
+  });
+
+  // Le maxLevel d'une sortie borne son niveau à vide ; le pont diviseur s'applique ensuite.
+  //   source +4 dBu, 1 kΩ, sur 10 kΩ : +3,1721 dBu ; gain de 30 dB : +33,1721 dBu à vide
+  //   la sortie écrête : niveau à vide borné à +22 dBu
+  //   sortie de 100 Ω sur une entrée de 400 Ω : 20 log(400 / 500) = 20 × log10(0,8) = -1,9382 dB
+  //   niveau sur le réseau : 22 - 1,9382 = +20,0618 dBu
+  //   (si la limite était appliquée au niveau chargé, on lirait +22 dBu : 33,1721 - 1,9382 = 31,23,
+  //   borné à 22)
+  it('sortie : la limite borne le niveau à vide, le pont diviseur vient après', () => {
+    const state = evaluate(
+      CREST_CATALOG,
+      installationOf({
+        devices: [
+          device('src', 'line-source'),
+          device('dut', 'limited-preamp', { gain: 30 }),
+          device('next', 'low-z-stage'),
+        ],
+        cables: [link('c1', XLR, 'src.out', 'dut.in'), link('c2', XLR, 'dut.out', 'next.in')],
+      }),
+    );
+    const out = portOf(state, 'dut.out');
+    expect(out.status).toBe('clipping');
+    expectLevel(out.peak, 20.0618, 'sortie écrêtée, chargée');
+    expect(signalOf(out, 'src').clipped).toBe(true);
+    // En aval : le signal garde sa marque, l'entrée (sans limite) ne sature pas elle-même.
+    const next = portOf(state, 'next.in');
+    expectLevel(next.peak, 20.0618, 'entrée en aval');
+    expect(signalOf(next, 'src').clipped).toBe(true);
+    expect(next.status).toBe('ok');
+  });
+
+  // Sortie : crête et niveau moyen bornés à la même limite (sortie à vide).
+  //   profil « tone-crest » : moyen 4 - 0,8279 = +3,1721 dBu, crête +15,1721 dBu à l'entrée
+  //   gain de 10 dB : moyen +13,1721 dBu, crête +25,1721 dBu ; crête bornée à +22, moyen inchangé
+  //   gain de 20 dB : moyen +23,1721 dBu, crête +35,1721 dBu ; les deux bornés à +22 dBu
+  it('sortie : crête bornée, niveau moyen borné seulement s’il dépasse la limite', () => {
+    const at10 = portOf(
+      evaluate(CREST_CATALOG, chain('tone-crest-source', 'limited-preamp', {}, { gain: 10 })),
+      'dut.out',
+    );
+    expect(at10.status).toBe('clipping');
+    expectLevel(at10.peak, 22, 'crête bornée, gain de 10 dB');
+    expectLevel(at10.mean, 13.1721, 'niveau moyen sous la limite');
+    const at20 = portOf(
+      evaluate(CREST_CATALOG, chain('tone-crest-source', 'limited-preamp', {}, { gain: 20 })),
+      'dut.out',
+    );
+    expectLevel(at20.peak, 22, 'crête bornée, gain de 20 dB');
+    expectLevel(at20.mean, 22, 'niveau moyen borné');
+  });
+
+  // Numérique : même règle à 0 dBFS.
+  //   « tone-crest » à l'effort fort : moyen 14 - 0,8279 = +13,1721 dBu, crête +25,1721 dBu
+  //   en dBFS : moyen -4,8279, crête +7,1721 ; crête bornée à 0 dBFS, moyen inchangé
+  //   « hot-crest » à l'effort moyen : moyen +19,1721 dBu, soit +1,1721 dBFS ; borné à 0 dBFS
+  it('numérique : crête bornée à 0 dBFS, niveau moyen borné seulement s’il dépasse 0 dBFS', () => {
+    const below = portOf(
+      evaluate(CREST_CATALOG, chain('tone-crest-source', 'adc', { effort: 'high' })),
+      'dut.out',
+    );
+    expect(below.status).toBe('clipping');
+    expectLevel(below.peak, 0, 'crête bornée à 0 dBFS');
+    expectLevel(below.mean, -4.8279, 'niveau moyen sous 0 dBFS');
+    const above = portOf(evaluate(CREST_CATALOG, chain('hot-crest-source', 'adc')), 'dut.out');
+    expectLevel(above.peak, 0, 'crête bornée à 0 dBFS');
+    expectLevel(above.mean, 0, 'niveau moyen borné à 0 dBFS');
+  });
+
+  // Capsule : même règle à maxSplDb (130 dB SPL, micro de 10 mV/Pa).
+  //   limite : p = 10^((130 - 94) / 20) = 63,0957 Pa ; 0,630957 V ; -1,7860 dBu
+  //   effort moyen : moyen 125 dB SPL, crête 135 dB SPL
+  //     moyen : p = 10^(31 / 20) = 35,4813 Pa ; e = 0,354813 V
+  //             20 log(0,354813 / 0,775) = 20 × log10(0,457824) = 20 × -0,339302 = -6,7860 dBu
+  //     crête bornée à 130 dB SPL : -1,7860 dBu
+  //   effort fort : moyen 135 dB SPL, crête 145 dB SPL ; les deux bornés : -1,7860 dBu
+  it('capsule : crête bornée à maxSplDb, niveau moyen borné seulement s’il le dépasse', () => {
+    const rig = (effort: 'medium' | 'high'): Installation =>
+      installationOf({
+        devices: [device('mic-1', 'limited-mic')],
+        acousticSources: [acousticSource('drum', 'loud-crest', effort)],
+        placements: [placement('drum', 'mic-1', 1)],
+      });
+    const medium = portOf(evaluate(CREST_CATALOG, rig('medium')), 'mic-1.out');
+    expect(medium.status).toBe('clipping');
+    expectLevel(medium.peak, -1.786, 'crête bornée');
+    expectLevel(medium.mean, -6.786, 'niveau moyen sous la limite');
+    const high = portOf(evaluate(CREST_CATALOG, rig('high')), 'mic-1.out');
+    expectLevel(high.peak, -1.786, 'crête bornée');
+    expectLevel(high.mean, -1.786, 'niveau moyen borné');
+  });
+});
+
 describe('état « cut »', () => {
   // Étage « mute » actif dans le préampli : le signal existe à l'entrée, il est coupé avant la
   // sortie et tout ce qui la suit.
@@ -350,6 +523,21 @@ describe('état « cut »', () => {
     expect(statusOf(state, 'dut.out')).toBe('cut');
     expect(statusOf(state, 'next.in')).toBe('cut');
     expect(statusOf(state, 'next.out')).toBe('cut');
+  });
+
+  // Partie 7, point 3 : un port « cut » ne porte aucun signal ni aucun niveau.
+  it('un port « cut » ne porte ni signal ni niveau : signals vide, peak et mean nuls', () => {
+    const state = evaluate(CATALOG, muted);
+    for (const text of ['dut.out', 'next.in', 'next.out']) {
+      const port = portOf(state, text);
+      expect(port.status, text).toBe('cut');
+      expect(port.signals, text).toEqual([]);
+      expect(port.peak, text).toBeNull();
+      expect(port.mean, text).toBeNull();
+      expect(port.warnings, text).toEqual([]);
+    }
+    // L'unité du port reste celle de sa nature.
+    expect(portOf(state, 'dut.out').unit).toBe('dBu');
   });
 
   it('en amont de la coupure, le signal est toujours là', () => {

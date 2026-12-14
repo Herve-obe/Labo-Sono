@@ -189,6 +189,61 @@ function withPath(path: JsonObject): JsonObject {
   return stageRig({ paths: [path] });
 }
 
+// Règle D-012 (contrat, partie 7, points 14 à 16), écrite ici d'après le contrat pour interroger
+// les données du paquet sans dépendre de son code.
+//
+// Valeurs soumises d'un équipement, désignées par leur chemin :
+//   ports.<id>.nominalLevel, maxLevel, impedanceOhm, sensitivity, powerW ;
+//   paths.<rang>.stages.<rang>.db et .ratio quand ce sont des nombres ;
+//   generators.<rang>.maxSplDb.
+const SUBJECT_PORT_FIELDS = ['nominalLevel', 'maxLevel', 'impedanceOhm', 'sensitivity', 'powerW'];
+
+function listOf(value: unknown): JsonObject[] {
+  return Array.isArray(value) ? (value as unknown[]).filter(isRecord) : [];
+}
+
+function subjectPathsOfEquipment(item: JsonObject): string[] {
+  const found: string[] = [];
+  for (const port of listOf(item.ports)) {
+    for (const field of SUBJECT_PORT_FIELDS) {
+      if (port[field] !== undefined) {
+        found.push(`ports.${String(port.id)}.${field}`);
+      }
+    }
+  }
+  listOf(item.paths).forEach((path, pathIndex) => {
+    listOf(path.stages).forEach((stage, stageIndex) => {
+      for (const field of ['db', 'ratio']) {
+        if (typeof stage[field] === 'number') {
+          found.push(`paths.${pathIndex}.stages.${stageIndex}.${field}`);
+        }
+      }
+    });
+  });
+  listOf(item.generators).forEach((generator, index) => {
+    if (generator.maxSplDb !== undefined) {
+      found.push(`generators.${index}.maxSplDb`);
+    }
+  });
+  return found;
+}
+
+// Valeurs soumises d'un profil de source.
+const SUBJECT_PROFILE_PATHS = ['mean.low', 'mean.medium', 'mean.high', 'crestDb'];
+
+// « Un chemin couvre tout ce qui se trouve sous lui. »
+function covers(path: string, target: string): boolean {
+  return target === path || target.startsWith(`${path}.`);
+}
+
+function pathsOf(item: JsonObject, key: 'assumptions' | 'references'): string[] {
+  return listOf(item[key]).map((entry) => String(entry.path));
+}
+
+function isCovered(target: string, paths: string[]): boolean {
+  return paths.some((path) => covers(path, target));
+}
+
 const BASE_PATH: JsonObject = { from: 'in', to: 'out', coupling: 'active', stages: [] };
 
 // ---------------------------------------------------------------------------------------------
@@ -368,6 +423,110 @@ describe('réglages du moteur (engine-settings.json)', () => {
   it('engineSettingsSchema refuse un fichier vide ou une liste vide', () => {
     expect(accepts(engineSettingsSchema, {})).toBe(false);
     expect(accepts(engineSettingsSchema, [])).toBe(false);
+  });
+
+  // Partie 7, point 17 : « un objet dont chaque clé est un réglage, de la forme
+  // { value, provenance, source, note }. L'export engineSettings est l'objet EngineSettings à
+  // plat. »
+  describe('forme du fichier (partie 7, point 17)', () => {
+    const SETTING_KEYS = Object.keys(EXPECTED).sort();
+
+    function rawSettings(): Record<string, JsonObject> {
+      const raw = readJson('engine-settings.json');
+      if (!isRecord(raw)) {
+        throw new Error('engine-settings.json doit contenir un objet');
+      }
+      const entries: Record<string, JsonObject> = {};
+      for (const [key, entry] of Object.entries(raw)) {
+        if (!isRecord(entry)) {
+          throw new Error(`engine-settings.json : le réglage « ${key} » doit être un objet`);
+        }
+        entries[key] = entry;
+      }
+      return entries;
+    }
+
+    it('le fichier est un objet dont les clés sont exactement les sept réglages', () => {
+      expect(Object.keys(rawSettings()).sort()).toEqual(SETTING_KEYS);
+    });
+
+    it('chaque réglage porte exactement « value », « provenance », « source » et « note »', () => {
+      for (const [key, entry] of Object.entries(rawSettings())) {
+        expect(Object.keys(entry).sort(), key).toEqual(['note', 'provenance', 'source', 'value']);
+        for (const field of ['provenance', 'source', 'note']) {
+          expect(typeof entry[field], `${key}.${field}`).toBe('string');
+          expect(String(entry[field]).trim().length, `${key}.${field}`).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it('la valeur de chaque réglage est celle du contrat, et celle que porte engineSettings', () => {
+      const raw = rawSettings();
+      const flat = Object.fromEntries(
+        Object.entries(raw).map(([key, entry]) => [key, entry.value]),
+      );
+      expect(flat).toEqual(EXPECTED);
+      expect(flat).toEqual(clone(engineSettings));
+    });
+
+    //   alignmentDbuAt0Dbfs : norme (EBU R 68)
+    //   targetPeakDbfs      : prd
+    //   targetPeakDbu       : norme (ITU-R BS.645, décision D-028)
+    //   les quatre autres   : hypothese (décision D-028)
+    it.each([
+      ['alignmentDbuAt0Dbfs', 'norme'],
+      ['targetPeakDbfs', 'prd'],
+      ['targetPeakDbu', 'norme'],
+      ['lowPeakBelowDbfs', 'hypothese'],
+      ['unbalancedMaxLengthM', 'hypothese'],
+      ['minLoadToSourceRatio', 'hypothese'],
+      ['minDistanceM', 'hypothese'],
+    ])('le réglage « %s » est de provenance « %s »', (key, provenance) => {
+      expect(rawSettings()[key]?.provenance).toBe(provenance);
+    });
+
+    it('les deux réglages tirés d’une norme la citent dans « source »', () => {
+      const raw = rawSettings();
+      expect(String(raw.alignmentDbuAt0Dbfs?.source)).toMatch(/R\s?68/);
+      expect(String(raw.targetPeakDbu?.source)).toMatch(/BS\.?\s?645/);
+    });
+
+    it('engineSettingsSchema refuse un réglage manquant ou un réglage inconnu', () => {
+      const raw = rawSettings();
+      const { minDistanceM, ...missing } = raw;
+      expect(minDistanceM).toBeDefined();
+      expect(accepts(engineSettingsSchema, missing)).toBe(false);
+      expect(
+        accepts(engineSettingsSchema, {
+          ...raw,
+          maxCableLengthM: { value: 100, provenance: 'hypothese', source: 'Test', note: 'Test.' },
+        }),
+      ).toBe(false);
+    });
+
+    it.each(['value', 'provenance', 'source', 'note'])(
+      'engineSettingsSchema refuse un réglage sans « %s »',
+      (field) => {
+        const raw = rawSettings();
+        const entry = { ...raw.minDistanceM };
+        delete entry[field];
+        expect(accepts(engineSettingsSchema, { ...raw, minDistanceM: entry })).toBe(false);
+      },
+    );
+
+    it('engineSettingsSchema refuse une valeur du mauvais genre ou une clé en trop', () => {
+      const raw = rawSettings();
+      const changed = (key: string, change: JsonObject): JsonObject => ({
+        ...raw,
+        [key]: { ...raw[key], ...change },
+      });
+      expect(accepts(engineSettingsSchema, changed('minDistanceM', { value: '0,05' }))).toBe(false);
+      expect(accepts(engineSettingsSchema, changed('targetPeakDbfs', { value: -6 }))).toBe(false);
+      expect(
+        accepts(engineSettingsSchema, changed('targetPeakDbfs', { value: { min: -18 } })),
+      ).toBe(false);
+      expect(accepts(engineSettingsSchema, changed('minDistanceM', { unit: 'm' }))).toBe(false);
+    });
   });
 });
 
@@ -897,46 +1056,67 @@ describe('règle D-012 : aucune valeur chiffrée sans hypothèse ni valeur de r�
     ).toBe(true);
   });
 
-  it('chaque équipement du paquet qui déclare des hypothèses est refusé une fois ses hypothèses retirées', () => {
-    const withAssumptions = equipment.filter((item) => item.assumptions.length > 0);
-    expect(withAssumptions.length).toBeGreaterThan(0);
-    for (const item of withAssumptions) {
-      expect(accepts(equipmentSchema, { ...clone(item), assumptions: [] }), item.id).toBe(false);
-    }
-  });
-
-  it("dans le paquet, retirer l'hypothèse qui désigne une valeur chiffrée d'un port fait refuser l'équipement", () => {
-    const portValue = /^ports\.[a-z0-9-]+\.(?:impedanceOhm|nominalLevel|maxLevel|sensitivity)$/;
+  // Depuis la partie 7 (points 15 et 16), une hypothèse peut désigner une valeur non soumise (les
+  // bornes d'un paramètre, par exemple) et une valeur soumise peut être couverte par « references ».
+  // Le refus n'est donc attendu que si une valeur soumise perd sa seule couverture.
+  it("chaque équipement du paquet dont une valeur soumise n'est couverte que par ses hypothèses est refusé une fois ses hypothèses retirées", () => {
     let tried = 0;
     for (const item of equipment) {
-      item.assumptions.forEach((assumption, index) => {
-        if (!portValue.test(assumption.path)) {
+      const raw = clone(item) as unknown as JsonObject;
+      const references = pathsOf(raw, 'references');
+      const orphans = subjectPathsOfEquipment(raw).filter((path) => !isCovered(path, references));
+      if (orphans.length === 0) {
+        continue;
+      }
+      tried += 1;
+      expect(accepts(equipmentSchema, { ...raw, assumptions: [] }), item.id).toBe(false);
+    }
+    expect(tried).toBeGreaterThan(0);
+  });
+
+  it("dans le paquet, retirer l'hypothèse qui couvre seule une valeur chiffrée d'un port fait refuser l'équipement", () => {
+    const portValue =
+      /^ports\.[a-z0-9-]+\.(?:impedanceOhm|nominalLevel|maxLevel|sensitivity|powerW)$/;
+    let tried = 0;
+    for (const item of equipment) {
+      const raw = clone(item) as unknown as JsonObject;
+      const assumptions = listOf(raw.assumptions);
+      assumptions.forEach((assumption, index) => {
+        const path = String(assumption.path);
+        if (!portValue.test(path)) {
+          return;
+        }
+        const others = [
+          ...assumptions.filter((_, other) => other !== index).map((entry) => String(entry.path)),
+          ...pathsOf(raw, 'references'),
+        ];
+        if (isCovered(path, others)) {
           return;
         }
         tried += 1;
-        const copy = clone(item);
-        copy.assumptions.splice(index, 1);
-        expect(accepts(equipmentSchema, copy), `${item.id} sans « ${assumption.path} »`).toBe(
-          false,
-        );
+        const copy = { ...raw, assumptions: assumptions.filter((_, other) => other !== index) };
+        expect(accepts(equipmentSchema, copy), `${item.id} sans « ${path} »`).toBe(false);
       });
     }
     expect(tried).toBeGreaterThan(0);
   });
 
-  it('un profil de source sans hypothèse est refusé', () => {
+  it("un profil de source dont une valeur n'est couverte que par ses hypothèses est refusé sans elles", () => {
     expect(sourceProfiles.length).toBeGreaterThan(0);
+    let tried = 0;
     for (const profile of sourceProfiles) {
-      expect(accepts(sourceProfileSchema, clone(profile)), profile.id).toBe(true);
-      if (profile.assumptions.length > 0) {
-        expect(
-          accepts(sourceProfileSchema, { ...clone(profile), assumptions: [] }),
-          profile.id,
-        ).toBe(false);
+      const raw = clone(profile) as unknown as JsonObject;
+      expect(accepts(sourceProfileSchema, raw), profile.id).toBe(true);
+      const references = pathsOf(raw, 'references');
+      if (SUBJECT_PROFILE_PATHS.every((path) => isCovered(path, references))) {
+        continue;
       }
+      tried += 1;
+      expect(accepts(sourceProfileSchema, { ...raw, assumptions: [] }), profile.id).toBe(false);
     }
     // Les niveaux des sources n'ont pas de source officielle (L1-hypotheses.md, parties 1 et 2) :
     // les profils déclarent donc des hypothèses.
+    expect(tried).toBeGreaterThan(0);
     expect(sourceProfiles.some((profile) => profile.assumptions.length > 0)).toBe(true);
   });
 
@@ -948,6 +1128,444 @@ describe('règle D-012 : aucune valeur chiffrée sans hypothèse ni valeur de r�
     const copy = clone(profile);
     copy.assumptions.push({ path: 'champ.inexistant', note: 'Chemin sans objet.' });
     expect(accepts(sourceProfileSchema, copy)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Règle D-012 : chemins, valeurs soumises et références (contrat, partie 7, points 14 à 16)
+// ---------------------------------------------------------------------------------------------
+
+describe('règle D-012 : chemins et valeurs soumises (partie 7, points 14 et 15)', () => {
+  const NOTE = 'Valeur de test.';
+  const assume = (...paths: string[]): JsonObject[] => paths.map((path) => ({ path, note: NOTE }));
+
+  // Étage de test à gain fixe : la seule valeur soumise est le « db » de l'étage.
+  const fixedGain = (assumptions: JsonObject[], stages: JsonObject[]): JsonObject =>
+    stageRig({ paths: [{ ...BASE_PATH, stages }], assumptions });
+
+  describe('valeur dans un étage : paths.<rang>.stages.<rang>', () => {
+    const ONE_GAIN = [{ kind: 'gain', db: 20 }];
+    const TWO_GAINS = [
+      { kind: 'gain', db: 6 },
+      { kind: 'gain', db: 20 },
+    ];
+
+    it('un gain fixe sans hypothèse est refusé', () => {
+      expect(accepts(equipmentSchema, fixedGain([], ONE_GAIN))).toBe(false);
+    });
+
+    it('le même gain est accepté avec une hypothèse sur « paths.0.stages.0.db »', () => {
+      expect(accepts(equipmentSchema, fixedGain(assume('paths.0.stages.0.db'), ONE_GAIN))).toBe(
+        true,
+      );
+    });
+
+    it('chaque étage chiffré doit être couvert : le rang compte', () => {
+      expect(accepts(equipmentSchema, fixedGain(assume('paths.0.stages.0.db'), TWO_GAINS))).toBe(
+        false,
+      );
+      expect(accepts(equipmentSchema, fixedGain(assume('paths.0.stages.1.db'), TWO_GAINS))).toBe(
+        false,
+      );
+      expect(
+        accepts(
+          equipmentSchema,
+          fixedGain(assume('paths.0.stages.0.db', 'paths.0.stages.1.db'), TWO_GAINS),
+        ),
+      ).toBe(true);
+    });
+
+    it("l'atténuation d'un « pad » est une valeur soumise", () => {
+      const params = [{ id: 'pad', label: 'Atténuateur', kind: 'boolean', default: false }];
+      const stages = [{ kind: 'pad', db: 20, when: { param: 'pad' } }];
+      const rig = (assumptions: JsonObject[]): JsonObject =>
+        stageRig({
+          params,
+          paths: [{ ...BASE_PATH, stages }],
+          phantomSupplies: [],
+          assumptions,
+        });
+      expect(accepts(equipmentSchema, rig([]))).toBe(false);
+      expect(accepts(equipmentSchema, rig(assume('paths.0.stages.0.db')))).toBe(true);
+    });
+
+    it("le rapport d'un transformateur est une valeur soumise", () => {
+      const rig = (assumptions: JsonObject[]): JsonObject =>
+        stageRig({
+          params: [],
+          paths: [
+            {
+              from: 'in',
+              to: 'out',
+              coupling: 'passive',
+              stages: [{ kind: 'transformer', ratio: 12 }],
+            },
+          ],
+          phantomSupplies: [],
+          assumptions,
+        });
+      expect(accepts(equipmentSchema, rig([]))).toBe(false);
+      expect(accepts(equipmentSchema, rig(assume('paths.0.stages.0.ratio')))).toBe(true);
+    });
+
+    // Point 15 : « db » n'est soumis que si c'est un nombre ; les bornes, le pas et la valeur par
+    // défaut d'un paramètre ne sont pas soumis.
+    it("un gain lu dans un paramètre n'est pas soumis, ni les bornes de ce paramètre", () => {
+      const rig = stageRig({
+        params: [
+          {
+            id: 'gain',
+            label: 'Gain',
+            kind: 'number',
+            default: 0,
+            min: 0,
+            max: 60,
+            step: 1,
+            unit: 'dB',
+          },
+        ],
+        paths: [{ ...BASE_PATH, stages: [{ kind: 'gain', db: { param: 'gain' } }] }],
+        phantomSupplies: [],
+        assumptions: [],
+      });
+      expect(accepts(equipmentSchema, rig)).toBe(true);
+    });
+
+    it('une hypothèse sur un autre chemin interne ne couvre pas la valeur', () => {
+      // Deux sorties, un chemin à gain fixe vers chacune.
+      const base = stageRig();
+      const [input, output] = base.ports as [JsonObject, JsonObject];
+      const rig = (assumptions: JsonObject[]): JsonObject => ({
+        ...base,
+        ports: [input, output, { ...output, id: 'out-2', label: 'Seconde sortie' }],
+        paths: [
+          { ...BASE_PATH, stages: [{ kind: 'gain', db: 20 }] },
+          { ...BASE_PATH, to: 'out-2', stages: [{ kind: 'gain', db: 6 }] },
+        ],
+        assumptions,
+      });
+      expect(accepts(equipmentSchema, rig(assume('paths.1.stages.0.db')))).toBe(false);
+      expect(accepts(equipmentSchema, rig(assume('paths.0.stages.0.db')))).toBe(false);
+      expect(
+        accepts(equipmentSchema, rig(assume('paths.0.stages.0.db', 'paths.1.stages.0.db'))),
+      ).toBe(true);
+    });
+  });
+
+  describe('valeur dans un générateur : generators.<rang>.maxSplDb', () => {
+    const withMaxSpl = (assumptions: JsonObject[]): JsonObject => ({
+      ...TEST_MIC,
+      generators: [{ kind: 'capsule', port: 'out', maxSplDb: 130 }],
+      assumptions,
+    });
+
+    it('un niveau acoustique maximal sans hypothèse est refusé', () => {
+      expect(accepts(equipmentSchema, withMaxSpl(assume('ports.out.sensitivity')))).toBe(false);
+    });
+
+    it('il est accepté avec une hypothèse sur « generators.0.maxSplDb »', () => {
+      expect(
+        accepts(
+          equipmentSchema,
+          withMaxSpl(assume('ports.out.sensitivity', 'generators.0.maxSplDb')),
+        ),
+      ).toBe(true);
+    });
+
+    it("l'hypothèse sur le niveau acoustique maximal ne couvre pas la sensibilité", () => {
+      expect(accepts(equipmentSchema, withMaxSpl(assume('generators.0.maxSplDb')))).toBe(false);
+    });
+  });
+
+  describe('valeur dans un profil : mean.low, mean.medium, mean.high, crestDb', () => {
+    // Profil écrit à la main d'après le contrat (partie 2.2). Valeurs de test.
+    const profile = (assumptions: JsonObject[]): JsonObject => ({
+      id: 'test-voice',
+      label: 'Voix de test',
+      kind: 'acoustic',
+      unit: 'dB SPL',
+      mean: { low: 60, medium: 70, high: 80 },
+      crestDb: 12,
+      assumptions,
+    });
+
+    it('un profil dont les quatre valeurs sont couvertes une à une est accepté', () => {
+      expect(
+        accepts(
+          sourceProfileSchema,
+          profile(assume('mean.low', 'mean.medium', 'mean.high', 'crestDb')),
+        ),
+      ).toBe(true);
+    });
+
+    it('un profil sans hypothèse est refusé', () => {
+      expect(accepts(sourceProfileSchema, profile([]))).toBe(false);
+    });
+
+    it('« mean » couvre les trois plages ; le facteur de crête reste à couvrir', () => {
+      expect(accepts(sourceProfileSchema, profile(assume('mean', 'crestDb')))).toBe(true);
+      expect(accepts(sourceProfileSchema, profile(assume('mean')))).toBe(false);
+      expect(accepts(sourceProfileSchema, profile(assume('crestDb')))).toBe(false);
+    });
+
+    it('une plage oubliée fait refuser le profil', () => {
+      expect(
+        accepts(sourceProfileSchema, profile(assume('mean.low', 'mean.medium', 'crestDb'))),
+      ).toBe(false);
+    });
+
+    it('un facteur de crête nul reste une valeur soumise', () => {
+      const flat = { ...profile(assume('mean')), crestDb: 0 };
+      expect(accepts(sourceProfileSchema, flat)).toBe(false);
+      expect(
+        accepts(sourceProfileSchema, { ...flat, assumptions: assume('mean', 'crestDb') }),
+      ).toBe(true);
+    });
+  });
+
+  describe('un chemin couvre tout ce qui se trouve sous lui', () => {
+    // Micro de test avec deux valeurs sur le port, un niveau acoustique maximal, et un
+    // transformateur de sortie dans un second appareil.
+    const twoValues = (assumptions: JsonObject[]): JsonObject => ({
+      ...TEST_MIC,
+      ports: [micPort({ impedanceOhm: 200 })],
+      generators: [{ kind: 'capsule', port: 'out', maxSplDb: 130 }],
+      assumptions,
+    });
+
+    it('« ports.out » couvre la sensibilité et l’impédance du port', () => {
+      expect(accepts(equipmentSchema, twoValues(assume('ports.out', 'generators.0')))).toBe(true);
+    });
+
+    it('« generators.0 » et « generators » couvrent le niveau acoustique maximal', () => {
+      expect(accepts(equipmentSchema, twoValues(assume('ports.out', 'generators')))).toBe(true);
+      expect(accepts(equipmentSchema, twoValues(assume('ports.out')))).toBe(false);
+    });
+
+    it('« paths.0.stages » et « paths.0 » couvrent tous les étages du chemin', () => {
+      const stages = [
+        { kind: 'gain', db: 6 },
+        { kind: 'gain', db: 20 },
+      ];
+      expect(accepts(equipmentSchema, fixedGain(assume('paths.0.stages'), stages))).toBe(true);
+      expect(accepts(equipmentSchema, fixedGain(assume('paths.0'), stages))).toBe(true);
+      expect(accepts(equipmentSchema, fixedGain(assume('paths.0.stages.0'), stages))).toBe(false);
+    });
+
+    it("un chemin ne couvre pas ce qui se trouve à côté de lui : « ports.out » n'atteint pas un autre port", () => {
+      const second = {
+        id: 'out-2',
+        label: 'Seconde sortie',
+        connector: 'xlr3',
+        gender: 'male',
+        direction: 'out',
+        signal: 'mic',
+        balanced: true,
+        impedanceOhm: 200,
+      };
+      const item = { ...TEST_MIC, ports: [micPort(), second] };
+      // « ports.out » ne doit pas être pris pour un préfixe de « ports.out-2 ».
+      expect(accepts(equipmentSchema, { ...item, assumptions: assume('ports.out') })).toBe(false);
+      expect(
+        accepts(equipmentSchema, { ...item, assumptions: assume('ports.out', 'ports.out-2') }),
+      ).toBe(true);
+    });
+  });
+
+  describe('données du paquet', () => {
+    it("chaque valeur soumise d'un équipement est couverte par une hypothèse ou par une référence", () => {
+      expect(equipment.length).toBeGreaterThan(0);
+      for (const item of equipment) {
+        const raw = clone(item) as unknown as JsonObject;
+        const cover = [...pathsOf(raw, 'assumptions'), ...pathsOf(raw, 'references')];
+        for (const path of subjectPathsOfEquipment(raw)) {
+          expect(isCovered(path, cover), `${item.id} : « ${path} »`).toBe(true);
+        }
+      }
+    });
+
+    it("chaque valeur d'un profil de source est couverte par une hypothèse ou par une référence", () => {
+      expect(sourceProfiles.length).toBeGreaterThan(0);
+      for (const profile of sourceProfiles) {
+        const raw = clone(profile) as unknown as JsonObject;
+        const cover = [...pathsOf(raw, 'assumptions'), ...pathsOf(raw, 'references')];
+        for (const path of SUBJECT_PROFILE_PATHS) {
+          expect(isCovered(path, cover), `${profile.id} : « ${path} »`).toBe(true);
+        }
+      }
+    });
+
+    // Le catalogue du lot contient des chemins à étages chiffrés (transformateur d'une boîte de
+    // direct passive, partie 7, point 20) : leurs valeurs sont désignées par rang.
+    it('au moins une hypothèse ou une référence du paquet désigne une valeur par son rang', () => {
+      const byRank = /^(?:paths|generators)(?:\.\d+)?(?:\.|$)/;
+      const all = equipment.flatMap((item) => {
+        const raw = clone(item) as unknown as JsonObject;
+        return [...pathsOf(raw, 'assumptions'), ...pathsOf(raw, 'references')];
+      });
+      expect(all.some((path) => byRank.test(path))).toBe(true);
+    });
+  });
+});
+
+describe('règle D-012 : valeur rattachée à une valeur de référence (partie 7, point 16)', () => {
+  // Identifiants pris dans reference-values.json : niveaux ligne du PRD, pression de référence.
+  const LINE_LEVELS = 'line-levels';
+  const UNKNOWN = 'valeur-de-reference-inconnue';
+
+  // Étage de test dont la sortie déclare le niveau nominal ligne du PRD : +4 dBu.
+  function lineStage(extra: JsonObject): JsonObject {
+    const base = stageRig();
+    const [input, output] = base.ports as [JsonObject, JsonObject];
+    return {
+      ...base,
+      ports: [input, { ...output, nominalLevel: { value: 4, unit: 'dBu' } }],
+      ...extra,
+    };
+  }
+  const reference = (path: string, referenceValue: string): JsonObject => ({
+    path,
+    referenceValue,
+  });
+
+  it('les identifiants utilisés par ces tests existent dans les valeurs de référence', () => {
+    const ids = referenceValues.map((value) => value.id);
+    expect(ids).toContain(LINE_LEVELS);
+    expect(ids).not.toContain(UNKNOWN);
+  });
+
+  it('sans hypothèse ni référence, le niveau nominal est refusé', () => {
+    expect(accepts(equipmentSchema, lineStage({}))).toBe(false);
+    expect(accepts(equipmentSchema, lineStage({ references: [] }))).toBe(false);
+  });
+
+  it('une référence vers une valeur de référence existante couvre la valeur, sans hypothèse', () => {
+    expect(
+      accepts(
+        equipmentSchema,
+        lineStage({
+          assumptions: [],
+          references: [reference('ports.out.nominalLevel', LINE_LEVELS)],
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  // Retenu par le testeur : l'identifiant inconnu est refusé par le schéma lui-même (le paquet
+  // connaît ses valeurs de référence), donc aussi au chargement du catalogue.
+  it('une référence vers un identifiant inconnu est refusée', () => {
+    expect(
+      accepts(
+        equipmentSchema,
+        lineStage({ assumptions: [], references: [reference('ports.out.nominalLevel', UNKNOWN)] }),
+      ),
+    ).toBe(false);
+  });
+
+  it('un identifiant inconnu est refusé même quand une hypothèse couvre déjà la valeur', () => {
+    expect(
+      accepts(
+        equipmentSchema,
+        lineStage({
+          assumptions: [{ path: 'ports.out.nominalLevel', note: 'Valeur de test.' }],
+          references: [reference('ports.out.nominalLevel', UNKNOWN)],
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('une référence sur un autre champ ne couvre pas la valeur', () => {
+    expect(
+      accepts(
+        equipmentSchema,
+        lineStage({ assumptions: [], references: [reference('ports.in', LINE_LEVELS)] }),
+      ),
+    ).toBe(false);
+  });
+
+  it('une référence couvre, elle aussi, tout ce qui se trouve sous son chemin', () => {
+    expect(
+      accepts(
+        equipmentSchema,
+        lineStage({ assumptions: [], references: [reference('ports.out', LINE_LEVELS)] }),
+      ),
+    ).toBe(true);
+  });
+
+  it('hypothèses et références se complètent : chacune couvre une valeur', () => {
+    const base = lineStage({});
+    const [input, output] = base.ports as [JsonObject, JsonObject];
+    const item = { ...base, ports: [input, { ...output, impedanceOhm: 100 }] };
+    const references = [reference('ports.out.nominalLevel', LINE_LEVELS)];
+    expect(accepts(equipmentSchema, { ...item, assumptions: [], references })).toBe(false);
+    expect(
+      accepts(equipmentSchema, {
+        ...item,
+        assumptions: [{ path: 'ports.out.impedanceOhm', note: 'Valeur de test.' }],
+        references,
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['sans identifiant', { path: 'ports.out.nominalLevel' }],
+    ['sans chemin', { referenceValue: 'line-levels' }],
+    ['avec un identifiant vide', { path: 'ports.out.nominalLevel', referenceValue: '' }],
+    [
+      'avec une clé inconnue',
+      { path: 'ports.out.nominalLevel', referenceValue: 'line-levels', page: 12 },
+    ],
+  ])('une référence %s est refusée', (_description, entry) => {
+    expect(accepts(equipmentSchema, lineStage({ assumptions: [], references: [entry] }))).toBe(
+      false,
+    );
+  });
+
+  it('le champ « references » est facultatif : absent ou vide, un équipement couvert reste accepté', () => {
+    expect(accepts(equipmentSchema, TEST_MIC)).toBe(true);
+    expect(accepts(equipmentSchema, { ...TEST_MIC, references: [] })).toBe(true);
+  });
+
+  describe('dans un profil de source', () => {
+    // Source électrique de test au niveau ligne du PRD ; le facteur de crête reste une hypothèse.
+    const profile = (extra: JsonObject): JsonObject => ({
+      id: 'test-player',
+      label: 'Lecteur de test',
+      kind: 'electric',
+      unit: 'dBu',
+      mean: { low: -6, medium: 4, high: 14 },
+      crestDb: 12,
+      assumptions: [{ path: 'crestDb', note: 'Valeur de test.' }],
+      ...extra,
+    });
+
+    it('sans référence, les niveaux moyens non couverts font refuser le profil', () => {
+      expect(accepts(sourceProfileSchema, profile({}))).toBe(false);
+    });
+
+    it('une référence existante sur « mean » couvre les trois plages', () => {
+      expect(
+        accepts(sourceProfileSchema, profile({ references: [reference('mean', LINE_LEVELS)] })),
+      ).toBe(true);
+    });
+
+    it('une référence vers un identifiant inconnu est refusée', () => {
+      expect(
+        accepts(sourceProfileSchema, profile({ references: [reference('mean', UNKNOWN)] })),
+      ).toBe(false);
+    });
+  });
+
+  it('dans le paquet, toute référence cite une valeur de référence qui existe', () => {
+    const ids = new Set(referenceValues.map((value) => value.id));
+    for (const item of [...equipment, ...sourceProfiles]) {
+      const raw = clone(item) as unknown as JsonObject;
+      for (const entry of listOf(raw.references)) {
+        expect(ids.has(String(entry.referenceValue)), `${item.id} : ${String(entry.path)}`).toBe(
+          true,
+        );
+      }
+    }
   });
 });
 

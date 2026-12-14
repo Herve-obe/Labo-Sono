@@ -458,6 +458,85 @@ describe('boucle passive : pas de blocage (contrat, partie 5)', () => {
   });
 });
 
+describe('boucle active : pas de blocage (partie 7, point 10)', () => {
+  // « Une boucle passive ou active ne doit jamais empêcher evaluate de finir. Un signal ne repasse
+  // pas deux fois par le même port ; le résultat reste déterministe. » Le contrat ne fixe pas les
+  // niveaux d'une boucle active : ces tests contrôlent la fin du calcul, la forme de l'état et sa
+  // stabilité, pas des valeurs.
+  function expectSoundState(state: InstallationState, expectedPorts: string[]): void {
+    expect(portNames(state)).toEqual(expectedPorts);
+    for (const port of state.ports) {
+      const name = `${port.device}.${port.port}`;
+      for (const signal of port.signals) {
+        expect(Number.isFinite(signal.peak), `${name} : crête finie`).toBe(true);
+        expect(Number.isFinite(signal.mean), `${name} : niveau moyen fini`).toBe(true);
+        // Un signal ne repasse pas deux fois par le même port : son chemin ne cite aucun port
+        // deux fois.
+        const steps = signal.path.map((step) => `${step.device}.${step.port}`);
+        expect(new Set(steps).size, `${name} : chemin sans redite`).toBe(steps.length);
+      }
+    }
+    expect(JSON.parse(JSON.stringify(state))).toEqual(state);
+  }
+
+  // Un étage actif dont la sortie revient sur sa propre entrée, sans aucune source.
+  it('un étage actif rebouclé sur lui-même, sans source : aucun signal, pas de blocage', () => {
+    const installation = installationOf({
+      devices: [device('stage', 'line-stage')],
+      cables: [link('c1', XLR, 'stage.out', 'stage.in')],
+    });
+    const state = evaluate(LINE_CATALOG, installation);
+    expectSoundState(state, ['stage.in', 'stage.out']);
+    for (const text of ['stage.in', 'stage.out']) {
+      expect(portOf(state, text).status, text).toBe('absent');
+      expect(portOf(state, text).signals, text).toEqual([]);
+      expect(portOf(state, text).peak, text).toBeNull();
+    }
+  });
+
+  // Larsen électrique : la source et la sortie de l'étage se rejoignent dans un couplage passif
+  // qui alimente l'entrée de ce même étage.
+  const feedback = installationOf({
+    devices: [device('src', 'player'), device('jn', 'join'), device('stage', 'line-stage')],
+    cables: [
+      link('c1', XLR, 'src.out', 'jn.a'),
+      link('c2', XLR, 'stage.out', 'jn.b'),
+      link('c3', XLR, 'jn.out', 'stage.in'),
+    ],
+  });
+  const FEEDBACK_PORTS = ['src.out', 'jn.a', 'jn.b', 'jn.out', 'stage.in', 'stage.out'];
+
+  it('une sortie réinjectée dans sa propre entrée, avec une source : le calcul se termine', () => {
+    const state = evaluate(LINE_CATALOG, feedback);
+    expectSoundState(state, FEEDBACK_PORTS);
+    // Le signal de la source arrive bien à l'entrée de l'étage.
+    expect(portOf(state, 'stage.in').signals.map((signal) => signal.origin)).toContain('src');
+  });
+
+  it('boucle active : le résultat est le même à chaque appel', () => {
+    expect(JSON.stringify(evaluate(LINE_CATALOG, feedback))).toBe(
+      JSON.stringify(evaluate(LINE_CATALOG, feedback)),
+    );
+  });
+
+  // Deux étages actifs en anneau, sans source.
+  it('deux étages actifs en anneau, sans source : aucun signal, pas de blocage', () => {
+    const installation = installationOf({
+      devices: [device('stage-a', 'line-stage'), device('stage-b', 'line-stage')],
+      cables: [
+        link('c1', XLR, 'stage-a.out', 'stage-b.in'),
+        link('c2', XLR, 'stage-b.out', 'stage-a.in'),
+      ],
+    });
+    const state = evaluate(LINE_CATALOG, installation);
+    expectSoundState(state, ['stage-a.in', 'stage-a.out', 'stage-b.in', 'stage-b.out']);
+    for (const port of state.ports) {
+      expect(port.status, `${port.device}.${port.port}`).toBe('absent');
+    }
+    expect(state.faults).toEqual([]);
+  });
+});
+
 describe('une installation mécaniquement impossible est calculée telle quelle (contrat, 2.8)', () => {
   it('un câble jack « branché » sur des embases XLR : refusé au branchement, calculé par evaluate', () => {
     const cable = link('c1', JACK_TS, 'src.out', 'stage.in');

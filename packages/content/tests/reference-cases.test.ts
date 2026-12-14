@@ -296,6 +296,14 @@ describe('reference-cases.json : forme', () => {
   });
 });
 
+// Partie 7, point 19 : « les cas 24 et 25 sont des installations (les étapes de conversion ne
+// savent pas les exprimer) ». Les cas 28, 33 et 45 ont leurs propres tests plus bas.
+describe('genre imposé de certains cas (partie 7, point 19)', () => {
+  it.each([24, 25, 28, 33, 45])('cas %i : calculé par installation', (id) => {
+    expect(contentCase(id).kind).toBe('installation');
+  });
+});
+
 describe('les résultats attendus du contenu sont ceux du cahier, valeur par valeur', () => {
   it.each(CASE_IDS)('cas %i : intitulé et résultats attendus recopiés du cahier', (id) => {
     const testCase = contentCase(id);

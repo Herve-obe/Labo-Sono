@@ -358,6 +358,65 @@ describe('genres', () => {
   });
 });
 
+describe('genre absent d’un seul côté (partie 7, point 8)', () => {
+  // « Un genre absent d'un côté ne contraint rien. » Platine à trois embases XLR : une sans genre,
+  // une mâle, une femelle ; un câble dont les fiches ont un genre, un autre dont elles n'en ont pas.
+  const catalog = catalogOf(
+    [
+      panel('mixed', [
+        { id: 'bare-1', connector: 'xlr3' },
+        { id: 'bare-2', connector: 'xlr3' },
+        { id: 'male', connector: 'xlr3', gender: 'male' },
+        { id: 'female', connector: 'xlr3', gender: 'female' },
+      ]),
+    ],
+    [
+      cableDef(
+        'gendered',
+        { connector: 'xlr3', gender: 'female' },
+        { connector: 'xlr3', gender: 'male' },
+      ),
+      cableDef('bare', { connector: 'xlr3' }, { connector: 'xlr3' }),
+    ],
+  );
+  const installation = installationOf({ devices: [device('p', 'mixed')] });
+
+  it('des fiches avec genre entrent dans des embases sans genre, dans les deux sens', () => {
+    expectAccepted(
+      checkConnection(
+        catalog,
+        installation,
+        cableBetween('c1', 'gendered', 'p.bare-1', 'p.bare-2'),
+      ),
+    );
+    expectAccepted(
+      checkConnection(
+        catalog,
+        installation,
+        cableBetween('c1', 'gendered', 'p.bare-2', 'p.bare-1'),
+      ),
+    );
+  });
+
+  it('des fiches sans genre entrent dans une embase mâle comme dans une embase femelle', () => {
+    expectAccepted(
+      checkConnection(catalog, installation, cableBetween('c1', 'bare', 'p.male', 'p.female')),
+    );
+    expectAccepted(
+      checkConnection(catalog, installation, cableBetween('c1', 'bare', 'p.female', 'p.male')),
+    );
+  });
+
+  // Le genre connu des deux côtés continue de contraindre l'autre extrémité : fiche mâle (extrémité
+  // 1) dans une embase mâle, alors que l'extrémité 0 arrive sur une embase sans genre.
+  it("une embase sans genre à une extrémité ne lève pas le refus de l'autre extrémité", () => {
+    expectRefused(
+      checkConnection(catalog, installation, cableBetween('c1', 'gendered', 'p.bare-1', 'p.male')),
+      'gender-mismatch',
+    );
+  });
+});
+
 describe('extrémités du câble', () => {
   it("ends[i] reçoit l'extrémité i de la description : XLR femelle sur le micro, jack sur la console", () => {
     expectAccepted(
@@ -404,6 +463,27 @@ describe('port occupé', () => {
       ),
       'port-occupied',
     );
+  });
+
+  // Partie 7, point 8 : les deux extrémités d'un câble dans le même port donnent « port-occupied ».
+  // Câble jack sans genre et embase de même connecteur : aucun autre motif de refus n'est possible.
+  it('les deux extrémités du même câble dans un seul port : refus « port-occupied »', () => {
+    const catalog = catalogOf(
+      [
+        panel('patch', [
+          { id: 'a', connector: 'jack635-trs' },
+          { id: 'b', connector: 'jack635-trs' },
+        ]),
+      ],
+      [cableDef('trs', { connector: 'jack635-trs' }, { connector: 'jack635-trs' })],
+    );
+    const installation = installationOf({ devices: [device('p', 'patch')] });
+    expectRefused(
+      checkConnection(catalog, installation, cableBetween('c1', 'trs', 'p.a', 'p.a')),
+      'port-occupied',
+    );
+    // Le même câble entre deux ports distincts est accepté : le refus tient bien au port unique.
+    expectAccepted(checkConnection(catalog, installation, cableBetween('c1', 'trs', 'p.a', 'p.b')));
   });
 
   it("les autres ports restent libres : autre port du même appareil, même port d'un autre appareil", () => {

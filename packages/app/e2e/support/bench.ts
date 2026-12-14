@@ -1,7 +1,9 @@
 // Outils communs aux parcours du lot L1 : banc d'essai du moteur et captures.
 //
-// Le banc d'essai (D-025) est décrit par le contrat du lot L1, partie 4 : identifiants de test
-// « bench-open », « bench », « bench-summary », « bench-case-<n> » et ses trois cellules.
+// Le banc d'essai (D-025) est décrit par le contrat du lot L1, partie 4 et partie 7 (points 21 et
+// 22) : identifiants de test « bench-open », « bench-close », « bench », « bench-summary »,
+// « bench-case-<n> » et ses quatre cellules (« -expected », « -computed », « -delta »,
+// « -verdict »).
 // Les valeurs attendues sont lues dans le cahier validé par Hervé
 // (docs/lots/L1-cas-de-reference.json), jamais dans le code de l'application.
 import { mkdirSync, readFileSync } from 'node:fs';

@@ -7,6 +7,10 @@
 // couleur. » Affichage : « nombres à la française (virgule décimale, deux décimales), signe
 // explicite pour les niveaux ».
 //
+// Précisions de la partie 7 du contrat (14/12/2026) : cellule « bench-case-<n>-verdict », bouton
+// « Fermer le banc d'essai » (« bench-close ») qui revient à la vue Plateau, banc non modal
+// (point 21) ; règles de signe (point 22).
+//
 // Les valeurs attendues viennent du cahier validé (docs/lots/L1-cas-de-reference.json).
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -28,6 +32,7 @@ import type { DisplayedValue, NotebookResult } from './support/bench';
 
 // Le contrat écrit le libellé avec une apostrophe droite ; l'apostrophe typographique est admise.
 const BUTTON_NAME = /^Banc d['’]essai du moteur \(provisoire\)$/;
+const CLOSE_NAME = /^Fermer le banc d['’]essai$/;
 
 // Arrondi d'affichage : deux décimales, soit au plus 0,005 d'écart avec la valeur exacte. Une
 // marge de 0,001 couvre les erreurs d'arrondi du calcul flottant.
@@ -43,8 +48,7 @@ async function focusedTestId(page: Page): Promise<string | null> {
 }
 
 // Avance au clavier jusqu'à l'élément voulu, sans jamais utiliser la souris.
-async function tabTo(page: Page, testId: string): Promise<void> {
-  const maxPresses = 40;
+async function tabTo(page: Page, testId: string, maxPresses = 40): Promise<void> {
   for (let count = 0; count < maxPresses; count += 1) {
     await page.keyboard.press('Tab');
     if ((await focusedTestId(page)) === testId) {
@@ -62,17 +66,30 @@ async function cellText(row: Locator, page: Page, id: number, cell: string): Pro
   return plain(await locator.innerText());
 }
 
+// Règles de signe (partie 7, point 22) :
+//   « + » devant un niveau positif en dBu, dBV ou dBFS ;
+//   pas de « + » devant un écart ou un gain en dB ;
+//   « - » devant tout négatif ;
+//   zéro écrit « 0,00 », sans signe.
+// « shown.value » est la valeur affichée, déjà arrondie à deux décimales : elle vaut exactement 0
+// quand le texte est « 0,00 ».
+function expectSignRule(shown: DisplayedValue, what: string): void {
+  if (shown.value === 0) {
+    expect(shown.sign, `${what} : zéro écrit sans signe`).toBe('');
+  } else if (shown.value < 0) {
+    expect(shown.sign, `${what} : signe moins`).toBe('-');
+  } else if (shown.unit === 'dB') {
+    expect(shown.sign, `${what} : pas de signe plus devant un écart ou un gain`).toBe('');
+  } else {
+    expect(shown.sign, `${what} : signe plus explicite pour un niveau`).toBe('+');
+  }
+}
+
 // Contrôle de l'écriture d'une valeur : deux décimales, bonne unité, signe conforme.
 function expectWellWritten(shown: DisplayedValue, unit: string, what: string): void {
   expect(shown.decimals, `${what} : deux décimales`).toBe(2);
   expect(shown.unit, `${what} : unité`).toBe(unit);
-  if (shown.value < 0) {
-    expect(shown.sign, `${what} : signe moins`).toBe('-');
-  }
-  // Signe explicite pour les niveaux (dBu, dBV, dBFS). Un écart ou un gain en dB peut s'en passer.
-  if (unit !== 'dB' && shown.value > 0) {
-    expect(shown.sign, `${what} : signe plus explicite pour un niveau`).toBe('+');
-  }
+  expectSignRule(shown, what);
 }
 
 function expectShown(shown: DisplayedValue[], results: NotebookResult[], what: string): void {
@@ -275,6 +292,8 @@ test.describe('contenu de chaque ligne', () => {
         expect(delta.decimals, `${what} : deux décimales`).toBe(2);
         expect(delta.unit, `${what} : unité`).toBe('dB');
         expect(Math.abs(delta.value), what).toBeLessThanOrEqual(TOLERANCE_DB + 0.001);
+        // Un écart est en dB : jamais de « + » ; un écart nul s'écrit « 0,00 dB ».
+        expectSignRule(delta, what);
       }
       // Quand la cellule donne un écart par résultat, il vaut la différence des deux valeurs
       // affichées, à l'arrondi près (trois arrondis à 0,005 : 0,015).
@@ -292,7 +311,8 @@ test.describe('contenu de chaque ligne', () => {
     }
   });
 
-  test('verdict : écrit en toutes lettres dans la ligne, pas porté par la seule couleur', async ({
+  // Partie 7, point 21 : cellule « bench-case-<n>-verdict », verdict écrit en toutes lettres.
+  test('verdict : écrit en toutes lettres dans sa cellule, pas porté par la seule couleur', async ({
     page,
   }) => {
     await openApp(page);
@@ -301,21 +321,53 @@ test.describe('contenu de chaque ligne', () => {
     const verdicts: string[] = [];
     for (const testCase of NOTEBOOK_CASES) {
       const row = page.getByTestId(`bench-case-${testCase.id}`);
-      // Texte de la ligne, une fois retirés l'intitulé et les trois cellules chiffrées : il reste
-      // le numéro et le verdict.
-      let rest = plain(await row.innerText()).replace(plain(testCase.title), ' ');
-      for (const cell of ['expected', 'computed', 'delta']) {
-        rest = rest.replace(await cellText(row, page, testCase.id, cell), ' ');
-      }
-      const words = rest.match(/\p{L}{2,}/gu) ?? [];
+      await expect(page.getByTestId(`bench-case-${testCase.id}-verdict`)).toBeVisible();
+      const text = await cellText(row, page, testCase.id, 'verdict');
+      const words = text.match(/\p{L}{2,}/gu) ?? [];
       expect(
         words.length,
-        `cas ${testCase.id} : verdict en toutes lettres (« ${rest} »)`,
+        `cas ${testCase.id} : verdict en toutes lettres (« ${text} »)`,
       ).toBeGreaterThan(0);
-      verdicts.push(words.join(' '));
+      // Interface en français : le verdict n'est pas la valeur technique de « data-status ».
+      expect(text, `cas ${testCase.id} : verdict en français`).not.toMatch(
+        /^(pass|passed|fail|failed|pending)$/i,
+      );
+      verdicts.push(text);
     }
     // Les 50 cas sont retrouvés : le même verdict partout.
     expect(new Set(verdicts).size).toBe(1);
+  });
+
+  // Partie 7, point 22, sur des cas choisis dans le cahier :
+  //   cas 1  : +4,0121 dBu  s'écrit « +4,01 dBu » (niveau positif, signe plus) ;
+  //   cas 28 : 52,5933 dB   s'écrit « 52,59 dB » (gain en dB, pas de signe plus) ;
+  //   cas 45 : 0 dBFS       s'écrit « 0,00 dBFS » (zéro, sans signe).
+  test('signes : « +4,01 dBu », « 52,59 dB » et « 0,00 dBFS » pour les cas 1, 28 et 45', async ({
+    page,
+  }) => {
+    const notebookValue = (id: number): number | undefined =>
+      NOTEBOOK_CASES.find((entry) => entry.id === id)?.results[0]?.value;
+    // Les trois cas portent bien ces valeurs dans le cahier.
+    expect(notebookValue(1)).toBeCloseTo(4.0121, 4);
+    expect(notebookValue(28)).toBeCloseTo(52.5933, 4);
+    expect(notebookValue(45)).toBe(0);
+
+    await openApp(page);
+    await openBench(page);
+    await expectAllCasesPass(page);
+    const expectedCell = async (id: number): Promise<string> =>
+      cellText(page.getByTestId(`bench-case-${id}`), page, id, 'expected');
+    expect(await expectedCell(1)).toMatch(/(^|[^0-9,+-])\+4,01 ?dBu/);
+    expect(await expectedCell(28)).toMatch(/(^|[^0-9,+-])52,59 ?dB(?![A-Za-z])/);
+    expect(await expectedCell(45)).toMatch(/(^|[^0-9,+-])0,00 ?dBFS/);
+  });
+
+  test('signes : aucun zéro signé (« -0,00 », « +0,00 ») dans le banc', async ({ page }) => {
+    await openApp(page);
+    await openBench(page);
+    await expectAllCasesPass(page);
+    const text = plain(await page.getByTestId('bench').innerText());
+    expect(text).not.toMatch(/[+-]0,00(?!\d)/);
   });
 
   test('aucun texte du banc n’assimile un niveau numérique à un niveau analogique (D-029)', async ({
@@ -327,6 +379,88 @@ test.describe('contenu de chaque ligne', () => {
     const text = plain(await page.getByTestId('bench').innerText());
     expect(text).not.toMatch(/dBFS ?=/);
     expect(text).not.toMatch(/= ?[+-]?\d+(?:,\d+)? ?dBFS/);
+  });
+});
+
+// Partie 7, point 21 : « bouton "Fermer le banc d'essai" (bench-close) qui revient à la vue
+// Plateau ; le banc remplace le contenu de la vue, il n'est pas modal ».
+test.describe('fermeture du banc', () => {
+  test('le banc ouvert propose le bouton « Fermer le banc d’essai »', async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
+    // Avant l'ouverture, le bouton de fermeture n'est pas affiché.
+    await expect(page.getByTestId('bench-close')).toBeHidden();
+    await openBench(page);
+    const close = page.getByTestId('bench-close');
+    await expect(close).toBeVisible();
+    await expect(close).toBeEnabled();
+    await expect(page.getByRole('button', { name: CLOSE_NAME })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: CLOSE_NAME })).toHaveAttribute(
+      'data-testid',
+      'bench-close',
+    );
+  });
+
+  test('un clic sur « Fermer le banc d’essai » revient à la vue Plateau', async ({ page }) => {
+    await openApp(page);
+    await openBench(page);
+    await expectAllCasesPass(page);
+    await page.getByTestId('bench-close').click();
+    await expect(page.getByTestId('bench')).toBeHidden();
+    await expect(page.locator('[data-testid^="bench-case-"]')).toHaveCount(0);
+    await expect(page.getByTestId('view-plateau')).toBeVisible();
+    await expect(page.getByTestId('bench-open')).toBeVisible();
+    await expect(page.getByTestId('nav-plateau')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
+  });
+
+  test('au clavier : Tab jusqu’au bouton de fermeture, puis Entrée', async ({ page }) => {
+    await openApp(page);
+    await openBench(page);
+    await expectAllCasesPass(page);
+    // Le tableau peut offrir des arrêts de tabulation : la marge est large.
+    await tabTo(page, 'bench-close', 200);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('bench')).toBeHidden();
+    await expect(page.getByTestId('view-plateau')).toBeVisible();
+    await expect(page.getByTestId('bench-open')).toBeVisible();
+  });
+
+  test('le banc se rouvre après une fermeture et retrouve ses 50 cas', async ({ page }) => {
+    await openApp(page);
+    await openBench(page);
+    await expectAllCasesPass(page);
+    await page.getByTestId('bench-close').click();
+    await expect(page.getByTestId('bench')).toBeHidden();
+    await openBench(page);
+    await expectAllCasesPass(page);
+  });
+
+  test('le banc n’est pas modal : ce n’est pas une boîte de dialogue', async ({ page }) => {
+    await openApp(page);
+    await openBench(page);
+    const bench = page.getByTestId('bench');
+    await expect(bench).not.toHaveAttribute('aria-modal', 'true');
+    await expect(bench).not.toHaveRole('dialog');
+    await expect(bench).not.toHaveRole('alertdialog');
+    expect(await bench.evaluate((element) => element.tagName)).not.toBe('DIALOG');
+    await expect(page.locator('dialog[open], [aria-modal="true"]')).toHaveCount(0);
+  });
+
+  test('le banc n’est pas modal : la navigation reste utilisable, banc ouvert', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openBench(page);
+    await expectAllCasesPass(page);
+    // Les cinq boutons de navigation restent affichés et actifs.
+    await expect(page.locator('[data-testid^="nav-"]')).toHaveCount(5);
+    await page.getByTestId('nav-console').click();
+    await expect(page.getByTestId('view-console')).toBeVisible();
+    await expect(page.getByTestId('bench')).toBeHidden();
+    // Retour à la vue Plateau : la navigation répond dans les deux sens.
+    await page.getByTestId('nav-plateau').click();
+    await expect(page.getByTestId('view-plateau')).toBeVisible();
   });
 });
 

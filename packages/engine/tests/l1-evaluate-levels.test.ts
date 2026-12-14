@@ -16,6 +16,7 @@ import {
   BNC,
   JACK_TS,
   RJ45,
+  SPEAKER_CABLE,
   XLR,
   acousticProfile,
   acousticSource,
@@ -29,12 +30,14 @@ import {
   expectLevel,
   installationOf,
   link,
+  loadOnly,
   microphone,
   networkBox,
   passiveDi,
   passiveHub,
   placement,
   portOf,
+  powerAmp,
   preamp,
   ref,
   signalOf,
@@ -271,18 +274,23 @@ describe('étages de gain', () => {
   });
 
   // Atténuateur de 20 dB (données de test), commandé par le paramètre « pad ».
-  // Le contrat ne dit pas si « db » s'écrit 20 ou -20 (voir le rapport du testeur) : ce test
-  // contrôle seulement que l'atténuateur déplace le niveau de 20 dB quand il est enclenché, et de
-  // rien quand il ne l'est pas. Le sens est fixé par les cas 30 et 40 du cahier.
-  it("l'atténuateur n'agit que si son paramètre est vrai, et déplace alors le niveau de 20 dB", () => {
+  // Partie 7, point 1 : « db » est la valeur de l'atténuation, positive (« db: 20 » retire 20 dB).
+  //   atténuateur relâché  : -52,5933 + 40 = -12,5933 dBu
+  //   atténuateur enclenché : -52,5933 - 20 + 40 = -32,5933 dBu
+  it("l'atténuateur n'agit que si son paramètre est vrai : « db: 20 » retire alors 20 dB", () => {
     const off = portOf(evaluate(MIC_CATALOG, micChain({ gain: 40, pad: false })), 'pre-1.out');
     const on = portOf(evaluate(MIC_CATALOG, micChain({ gain: 40, pad: true })), 'pre-1.out');
     expectLevel(off.peak, -12.5933, 'atténuateur relâché');
-    expectLevel(
-      Math.abs((on.peak ?? Number.NaN) - (off.peak ?? Number.NaN)),
-      20,
-      'écart dû au pad',
-    );
+    expectLevel(on.peak, -32.5933, 'atténuateur enclenché');
+    expectLevel(on.mean, -32.5933, 'niveau moyen, atténuateur enclenché');
+  });
+
+  // Sans gain : le niveau atténué est sous celui de l'entrée, jamais au-dessus.
+  //   entrée : -52,5933 dBu ; sortie : -52,5933 - 20 = -72,5933 dBu
+  it("l'atténuateur enclenché place la sortie 20 dB sous l'entrée", () => {
+    const state = evaluate(MIC_CATALOG, micChain({ pad: true }));
+    expectLevel(portOf(state, 'pre-1.in').peak, -52.5933, 'entrée');
+    expectLevel(portOf(state, 'pre-1.out').peak, -72.5933, 'sortie atténuée');
   });
 });
 
@@ -572,6 +580,317 @@ describe('transformateur idéal (cahier, cas 35 à 38 et 43)', () => {
     expectLevel(portOf(state, 'foh.in').peak, -53.349, 'console de façade (sortie directe)');
     expectLevel(portOf(state, 'mon.in').peak, -53.349, 'console de retours (sortie isolée)');
     expect(portOf(state, 'mic-1.out').loadOhm).toBeCloseTo(1000, 3);
+  });
+});
+
+describe('transformateur : source du côté secondaire (partie 7, points 4 et 11)', () => {
+  // Contrat, partie 1.2 : un transformateur idéal n:1 divise la tension par n ; vue du primaire,
+  // une impédance du secondaire est multipliée par n². Dans l'autre sens, une impédance du
+  // primaire vue du secondaire est divisée par n² (partie 7, point 11). Un réseau réunit les ports
+  // reliés par des câbles et des chemins passifs, dans les deux sens.
+  const REVERSE_CATALOG: Catalog = catalogOf(
+    [
+      electricSource({ id: 'line-100', profile: 'tone', impedanceOhm: 100 }),
+      electricSource({
+        id: 'guitar',
+        profile: 'guitar',
+        signal: 'instrument',
+        impedanceOhm: 10000,
+        balanced: false,
+      }),
+      passiveDi('di-10', 10),
+      passiveDi('di-2', 2),
+      activeStage({ id: 'line-stage' }),
+      preamp({ id: 'preamp' }),
+      passiveHub('y-join', ['a', 'b'], ['out']),
+    ],
+    [TONE, electricProfile('guitar', -20)],
+  );
+
+  // Boîte de direct prise à l'envers : la source ligne (+4 dBu à vide, 100 Ω) entre par le
+  // secondaire (« out »), la charge de 10 kΩ est sur le primaire (« in »).
+  function reversed(di: string): Installation {
+    return installationOf({
+      devices: [device('src', 'line-100'), device('di', di), device('load', 'line-stage')],
+      cables: [link('c1', XLR, 'src.out', 'di.out'), link('c2', JACK_TS, 'di.in', 'load.in')],
+    });
+  }
+
+  // Rapport 10:1, calcul côté secondaire (là où se trouve la source) :
+  //   charge de 10 kΩ du primaire, vue du secondaire : 10000 / 10² = 100 Ω
+  //   pont diviseur : 20 log(100 / (100 + 100)) = 20 × log10(0,5) = -6,0206 dB
+  //   secondaire : 4 - 6,0206 = -2,0206 dBu
+  //   primaire : la tension est multipliée par 10, soit +20 dB : -2,0206 + 20 = +17,9794 dBu
+  // Vérification côté primaire :
+  //   la source y vaut 4 + 20 = +24 dBu à vide, derrière 100 × 10² = 10 kΩ
+  //   sur 10 kΩ : 24 - 6,0206 = +17,9794 dBu, même résultat
+  it('DI 10:1 prise à l’envers : -2,02 dBu au secondaire, +17,98 dBu au primaire', () => {
+    const state = evaluate(REVERSE_CATALOG, reversed('di-10'));
+    expectLevel(portOf(state, 'src.out').peak, -2.0206, 'sortie de la source, chargée');
+    expectLevel(portOf(state, 'di.out').peak, -2.0206, 'secondaire');
+    expectLevel(portOf(state, 'di.in').peak, 17.9794, 'primaire');
+    expectLevel(portOf(state, 'load.in').peak, 17.9794, 'entrée de 10 kΩ');
+    expectLevel(portOf(state, 'load.out').peak, 17.9794, 'sortie à vide, gain unité');
+    expect(signalOf(portOf(state, 'load.in'), 'src').polarityInverted).toBe(false);
+  });
+
+  // La charge vue par la source est la charge du primaire ramenée au secondaire : 100 Ω.
+  it('loadOhm de la source : 10 kΩ ramenés au secondaire, soit 100 Ω', () => {
+    const state = evaluate(REVERSE_CATALOG, reversed('di-10'));
+    expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(100, 4);
+  });
+
+  // Rapport 2:1 :
+  //   charge vue du secondaire : 10000 / 2² = 2500 Ω
+  //   pont diviseur : 20 log(2500 / 2600) = 20 × log10(0,961538) = 20 × -0,017033 = -0,3407 dB
+  //   secondaire : 4 - 0,3407 = +3,6593 dBu
+  //   primaire : +20 log(2) = +6,0206 dB, soit 3,6593 + 6,0206 = +9,6799 dBu
+  it('DI 2:1 prise à l’envers : +3,66 dBu au secondaire, +9,68 dBu au primaire', () => {
+    const state = evaluate(REVERSE_CATALOG, reversed('di-2'));
+    expectLevel(portOf(state, 'di.out').peak, 3.6593, 'secondaire');
+    expectLevel(portOf(state, 'load.in').peak, 9.6799, 'entrée de 10 kΩ');
+    expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(2500, 3);
+  });
+
+  // Deux sources de part et d'autre d'un transformateur 10:1 (défaut « outputs-in-parallel ») :
+  //   guitare (-20 dBu à vide, 10 kΩ) sur le primaire ;
+  //   source ligne (+4 dBu à vide, 100 Ω) et entrée micro de 2 kΩ sur le secondaire.
+  // Calcul côté secondaire :
+  //   guitare vue du secondaire : -20 - 20 = -40 dBu à vide, derrière 10000 / 10² = 100 Ω
+  //   admittances : 1/100 + 1/100 + 1/2000 = 0,0205 S
+  //   part de chaque source : (1/100) / 0,0205 = 0,487805 ; 20 × log10(0,487805) = -6,2351 dB
+  //   signal de la guitare sur l'entrée : -40 - 6,2351 = -46,2351 dBu
+  //   signal de la source ligne sur l'entrée : 4 - 6,2351 = -2,2351 dBu
+  // Côté primaire, chaque signal est 20 dB plus haut : -26,2351 dBu et +17,7649 dBu.
+  // Charge vue par chaque source (partie 7, point 4) :
+  //   source ligne : 100 Ω (guitare ramenée au secondaire) // 2000 Ω = 1 / 0,0105 = 95,2381 Ω
+  //   guitare : 10 kΩ (source ligne ramenée au primaire) // 200 kΩ (entrée ramenée au primaire)
+  //             = 1 / (0,0001 + 0,000005) = 9523,81 Ω
+  function acrossTransformer(): Installation {
+    return installationOf({
+      devices: [
+        device('gtr', 'guitar'),
+        device('di', 'di-10'),
+        device('src-b', 'line-100'),
+        device('y', 'y-join'),
+        device('pre', 'preamp'),
+      ],
+      cables: [
+        link('c1', JACK_TS, 'gtr.out', 'di.in'),
+        link('c2', XLR, 'di.out', 'y.a'),
+        link('c3', XLR, 'src-b.out', 'y.b'),
+        link('c4', XLR, 'y.out', 'pre.in'),
+      ],
+    });
+  }
+
+  it("deux sources de part et d'autre du transformateur : niveau de chaque signal", () => {
+    const state = evaluate(REVERSE_CATALOG, acrossTransformer());
+    const input = portOf(state, 'pre.in');
+    expect(input.signals.map((signal) => signal.origin)).toEqual(['gtr', 'src-b']);
+    expectLevel(signalOf(input, 'gtr').peak, -46.2351, 'guitare, côté secondaire');
+    expectLevel(signalOf(input, 'src-b').peak, -2.2351, 'source ligne, côté secondaire');
+    expectLevel(input.peak, -2.2351, 'signal le plus fort');
+    const primary = portOf(state, 'gtr.out');
+    expectLevel(signalOf(primary, 'gtr').peak, -26.2351, 'guitare, côté primaire');
+    expectLevel(signalOf(primary, 'src-b').peak, 17.7649, 'source ligne, côté primaire');
+  });
+
+  it("deux sources de part et d'autre du transformateur : charge vue par chacune", () => {
+    const state = evaluate(REVERSE_CATALOG, acrossTransformer());
+    expect(portOf(state, 'src-b.out').loadOhm).toBeCloseTo(95.2381, 3);
+    expect(portOf(state, 'gtr.out').loadOhm).toBeCloseTo(9523.81, 1);
+  });
+
+  it("deux sources de part et d'autre du transformateur : le défaut couvre tout le réseau", () => {
+    const state = evaluate(REVERSE_CATALOG, acrossTransformer());
+    for (const text of [
+      'gtr.out',
+      'di.in',
+      'di.out',
+      'y.a',
+      'y.b',
+      'y.out',
+      'src-b.out',
+      'pre.in',
+    ]) {
+      expect(portOf(state, text).faults, text).toContain('outputs-in-parallel');
+    }
+    expect(portOf(state, 'pre.out').faults).not.toContain('outputs-in-parallel');
+  });
+});
+
+describe('entrée sans chemin interne : une charge comme une autre (partie 7, point 2)', () => {
+  // Appareil de mesure : une entrée ligne de 10 kΩ, aucun chemin interne.
+  //   source +4 dBu à vide, 1 kΩ : 4 - 0,8279 = +3,1721 dBu sur le réseau
+  const METER_CATALOG: Catalog = catalogOf(
+    [
+      electricSource({ id: 'line-source', profile: 'tone' }),
+      loadOnly({ id: 'meter', impedanceOhm: 10000, balanced: true }),
+      activeStage({ id: 'line-stage' }),
+      passiveHub('y-split', ['in'], ['out-1', 'out-2']),
+    ],
+    [TONE],
+  );
+
+  it('elle charge la source : +3,17 dBu sur la sortie comme sur l’entrée', () => {
+    const state = evaluate(
+      METER_CATALOG,
+      installationOf({
+        devices: [device('src', 'line-source'), device('meter-1', 'meter')],
+        cables: [link('c1', XLR, 'src.out', 'meter-1.in')],
+      }),
+    );
+    expectLevel(portOf(state, 'src.out').peak, 3.1721, 'sortie chargée');
+    expectLevel(portOf(state, 'meter-1.in').peak, 3.1721, 'entrée sans chemin interne');
+    expect(portOf(state, 'meter-1.in').status).toBe('ok');
+    expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(10000, 3);
+  });
+
+  // En parallèle avec une entrée active de 10 kΩ : 10 kΩ // 10 kΩ = 5 kΩ.
+  //   perte : 20 log(5000 / 6000) = 20 × log10(0,833333) = -1,5836 dB ; niveau : 4 - 1,5836 = +2,4164 dBu
+  it('elle se met en parallèle avec les autres charges : 5 kΩ, +2,42 dBu', () => {
+    const state = evaluate(
+      METER_CATALOG,
+      installationOf({
+        devices: [
+          device('src', 'line-source'),
+          device('y', 'y-split'),
+          device('meter-1', 'meter'),
+          device('stage-1', 'line-stage'),
+        ],
+        cables: [
+          link('c1', XLR, 'src.out', 'y.in'),
+          link('c2', XLR, 'y.out-1', 'meter-1.in'),
+          link('c3', XLR, 'y.out-2', 'stage-1.in'),
+        ],
+      }),
+    );
+    expectLevel(portOf(state, 'meter-1.in').peak, 2.4164, 'entrée sans chemin interne');
+    expectLevel(portOf(state, 'stage-1.in').peak, 2.4164, 'entrée active');
+    expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(5000, 3);
+  });
+});
+
+describe('loadOhm : renseigné sur une sortie active ou un générateur chargé, nul ailleurs (partie 7, point 4)', () => {
+  const LOAD_CATALOG: Catalog = catalogOf(
+    [
+      electricSource({ id: 'line-source', profile: 'tone' }),
+      electricSource({
+        id: 'guitar',
+        profile: 'tone',
+        signal: 'instrument',
+        impedanceOhm: 10000,
+        balanced: false,
+      }),
+      activeStage({ id: 'line-stage' }),
+      preamp({ id: 'preamp-1k5', inImpedanceOhm: 1500 }),
+      passiveDi('di-12', 12),
+      passiveHub('coupler', ['in'], ['out']),
+      adConverter('adc'),
+      daConverter('dac'),
+      powerAmp('amp'),
+      loadOnly({ id: 'speaker-box', signal: 'speaker', impedanceOhm: 8 }),
+    ],
+    [TONE],
+  );
+
+  // Chaîne : source, étage A, étage B. Les sorties débitent chacune dans 10 kΩ.
+  it('une entrée ne porte pas de loadOhm, même quand elle reçoit un signal', () => {
+    const state = evaluate(
+      LOAD_CATALOG,
+      installationOf({
+        devices: [
+          device('src', 'line-source'),
+          device('stage-a', 'line-stage'),
+          device('stage-b', 'line-stage'),
+        ],
+        cables: [
+          link('c1', XLR, 'src.out', 'stage-a.in'),
+          link('c2', XLR, 'stage-a.out', 'stage-b.in'),
+        ],
+      }),
+    );
+    expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(10000, 3);
+    expect(portOf(state, 'stage-a.out').loadOhm).toBeCloseTo(10000, 3);
+    expect(portOf(state, 'stage-a.in').loadOhm).toBeNull();
+    expect(portOf(state, 'stage-b.in').loadOhm).toBeNull();
+    // Sortie active où rien n'est branché.
+    expect(portOf(state, 'stage-b.out').loadOhm).toBeNull();
+  });
+
+  // Les ports d'un appareil passif ne sont ni des sorties actives ni des générateurs : la charge
+  // de 12² × 1500 = 216 kΩ se lit sur la guitare, pas sur la boîte de direct.
+  it("les ports d'un appareil passif ne portent pas de loadOhm", () => {
+    const state = evaluate(
+      LOAD_CATALOG,
+      installationOf({
+        devices: [device('gtr', 'guitar'), device('di', 'di-12'), device('pre', 'preamp-1k5')],
+        cables: [link('c1', JACK_TS, 'gtr.out', 'di.in'), link('c2', XLR, 'di.out', 'pre.in')],
+      }),
+    );
+    expect(portOf(state, 'gtr.out').loadOhm).toBeCloseTo(216000, 1);
+    expect(portOf(state, 'di.in').loadOhm).toBeNull();
+    expect(portOf(state, 'di.out').loadOhm).toBeNull();
+    expect(portOf(state, 'pre.in').loadOhm).toBeNull();
+  });
+
+  // Un câble vers un appareil passif derrière lequel rien n'est branché : aucune impédance ne
+  // charge la source. Elle garde son niveau à vide, +4 dBu.
+  it('une source câblée mais qui ne débite dans aucune impédance : loadOhm nul', () => {
+    const state = evaluate(
+      LOAD_CATALOG,
+      installationOf({
+        devices: [device('src', 'line-source'), device('y', 'coupler')],
+        cables: [link('c1', XLR, 'src.out', 'y.in')],
+      }),
+    );
+    expect(portOf(state, 'src.out').loadOhm).toBeNull();
+    expectLevel(portOf(state, 'src.out').peak, 4, 'niveau à vide');
+    expectLevel(portOf(state, 'y.out').peak, 4, 'bout du couplage, à vide');
+    expect(portOf(state, 'y.in').loadOhm).toBeNull();
+    expect(portOf(state, 'y.out').loadOhm).toBeNull();
+  });
+
+  // Pas de calcul d'impédance en numérique (contrat, partie 1.3) : les ports numériques n'ont pas
+  // d'impédance, la sortie numérique ne débite donc dans aucune.
+  it('une liaison numérique ne porte pas de loadOhm', () => {
+    const state = evaluate(
+      LOAD_CATALOG,
+      installationOf({
+        devices: [device('src', 'line-source'), device('ad', 'adc'), device('da', 'dac')],
+        cables: [link('c1', XLR, 'src.out', 'ad.in'), link('c2', BNC, 'ad.out', 'da.in')],
+      }),
+    );
+    expect(portOf(state, 'ad.out').loadOhm).toBeNull();
+    expect(portOf(state, 'da.in').loadOhm).toBeNull();
+    expect(portOf(state, 'da.out').loadOhm).toBeNull();
+  });
+
+  // Amplificateur (gain fixe de 26 dB, sortie de 0,1 Ω) sur une enceinte passive de 8 Ω, qui est
+  // une entrée sans chemin interne.
+  //   entrée de l'ampli : 4 - 0,8279 = +3,1721 dBu ; à vide en sortie : 3,1721 + 26 = +29,1721 dBu
+  //   pont diviseur : 20 log(8 / 8,1) = 20 × log10(0,987654) = 20 × -0,005395 = -0,1079 dB
+  //   sur l'enceinte : 29,1721 - 0,1079 = +29,0642 dBu
+  it('une sortie d’amplificateur sur une enceinte de 8 Ω : loadOhm vaut 8 Ω', () => {
+    const state = evaluate(
+      LOAD_CATALOG,
+      installationOf({
+        devices: [
+          device('src', 'line-source'),
+          device('amp-1', 'amp'),
+          device('box-1', 'speaker-box'),
+        ],
+        cables: [
+          link('c1', XLR, 'src.out', 'amp-1.in'),
+          link('c2', SPEAKER_CABLE, 'amp-1.out', 'box-1.in'),
+        ],
+      }),
+    );
+    expect(portOf(state, 'amp-1.out').loadOhm).toBeCloseTo(8, 6);
+    expect(portOf(state, 'box-1.in').loadOhm).toBeNull();
+    expectLevel(portOf(state, 'amp-1.out').peak, 29.0642, "sortie de l'amplificateur, chargée");
+    expectLevel(portOf(state, 'box-1.in').peak, 29.0642, "entrée de l'enceinte");
   });
 });
 

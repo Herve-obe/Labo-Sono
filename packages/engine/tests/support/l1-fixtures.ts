@@ -505,6 +505,96 @@ export function networkBox(id: string): EquipmentDef {
   };
 }
 
+interface LoadOptions {
+  id: string;
+  signal?: SignalKind;
+  impedanceOhm: number;
+  // Absent : le port n'a pas de champ « balanced » (tenu pour asymétrique, partie 7, point 7).
+  balanced?: boolean;
+}
+
+// Charge seule : une entrée « in » sans aucun chemin interne (appareil de mesure, enceinte
+// passive). Partie 7, point 2 : c'est une charge comme une autre.
+export function loadOnly(options: LoadOptions): EquipmentDef {
+  const input: PortDef = {
+    id: 'in',
+    label: 'Entrée',
+    connector: 'xlr3',
+    gender: 'female',
+    direction: 'in',
+    signal: options.signal ?? 'line',
+    impedanceOhm: options.impedanceOhm,
+  };
+  if (options.balanced !== undefined) {
+    input.balanced = options.balanced;
+  }
+  return {
+    id: options.id,
+    family: 'processing',
+    label: `Charge de test ${options.id}`,
+    ports: [input],
+    params: [],
+    behavior: 'test-load',
+    paths: [],
+    generators: [],
+    phantomSupplies: [],
+    assumptions: [],
+  };
+}
+
+// Amplificateur de puissance : entrée ligne « in » (10 kΩ, symétrique), gain fixe de 26 dB,
+// sortie « out » de nature « speaker » (0,1 Ω), sans champ « balanced ». Valeurs de test.
+export function powerAmp(id: string): EquipmentDef {
+  return {
+    id,
+    family: 'processing',
+    label: `Amplificateur de test ${id}`,
+    ports: [
+      {
+        id: 'in',
+        label: 'Entrée ligne',
+        connector: 'xlr3',
+        gender: 'female',
+        direction: 'in',
+        signal: 'line',
+        balanced: true,
+        impedanceOhm: 10000,
+      },
+      {
+        id: 'out',
+        label: 'Sortie enceinte',
+        connector: 'speakon-nl4',
+        direction: 'out',
+        signal: 'speaker',
+        impedanceOhm: 0.1,
+      },
+    ],
+    params: [],
+    behavior: 'test-power-amp',
+    paths: [{ from: 'in', to: 'out', coupling: 'active', stages: [{ kind: 'gain', db: 26 }] }],
+    generators: [],
+    phantomSupplies: [],
+    assumptions: [],
+  };
+}
+
+// Copie d'un équipement, sous un autre identifiant, dont le port « portId » perd son champ
+// « balanced » (partie 7, point 7 : un port sans ce champ est tenu pour asymétrique).
+export function withoutBalanced(def: EquipmentDef, portId: string, id: string): EquipmentDef {
+  return {
+    ...def,
+    id,
+    ports: def.ports.map((port): PortDef => {
+      if (port.id !== portId) {
+        return port;
+      }
+      const copy: PortDef = { ...port };
+      delete copy.balanced;
+      return copy;
+    }),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Câbles
 // ---------------------------------------------------------------------------------------------
@@ -554,6 +644,14 @@ export const RJ45: CableDef = {
   balanced: false,
 };
 
+// Câble d'enceinte : deux conducteurs, asymétrique par nature.
+export const SPEAKER_CABLE: CableDef = {
+  id: 'speaker-cable',
+  label: "Câble d'enceinte de test",
+  ends: [{ connector: 'speakon-nl4' }, { connector: 'speakon-nl4' }],
+  balanced: false,
+};
+
 export const TEST_CABLES: CableDef[] = [
   XLR,
   XLR_CROSSED,
@@ -562,6 +660,7 @@ export const TEST_CABLES: CableDef[] = [
   XLR_TO_TRS,
   BNC,
   RJ45,
+  SPEAKER_CABLE,
 ];
 
 // ---------------------------------------------------------------------------------------------

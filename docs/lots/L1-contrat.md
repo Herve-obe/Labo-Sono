@@ -514,7 +514,7 @@ Réponses du chef de projet aux points relevés par le testeur. Elles font parti
 8. **Branchement** : un genre absent d'un côté ne contraint rien ; les deux extrémités d'un câble dans le même port donnent `port-occupied`. L'unicité des identifiants de câble est garantie par l'interface.
 9. **Écrêtage** : le `maxLevel` d'une sortie borne son niveau à vide ; celui d'une entrée borne le niveau présent sur le réseau. Crête et niveau moyen sont bornés à la même limite ; le signal garde `clipped: true` en aval.
 10. **Boucles** : une boucle passive ou active ne doit jamais empêcher `evaluate` de finir. Un signal ne repasse pas deux fois par le même port ; le résultat reste déterministe.
-11. **Critère d'impédance** : les charges situées derrière un transformateur comptent, ramenées par le carré du rapport ; de même l'impédance d'une source vue depuis l'autre côté d'un transformateur est divisée par le carré du rapport.
+11. **Transformateur n:1, sens des impédances** : le primaire est le côté du « n ». Vue du primaire, une impédance du secondaire est multipliée par n² ; vue du secondaire, une impédance du primaire est divisée par n². La règle vaut pour les charges comme pour l'impédance des sources, et le critère d'impédance compte les charges situées derrière un transformateur.
 12. **`handleRequest`** : réponse `error` quand un champ de premier niveau manque ou n'a pas la bonne nature. Plus profond : jamais d'exception, réponse sérialisable, message en français, sans mot anglais.
 13. **Installation vide** : `{ ports: [], faults: [] }`. Les entrées ne sont jamais modifiées ; l'état rendu ne partage aucun objet avec elles.
 
@@ -534,3 +534,9 @@ Réponses du chef de projet aux points relevés par le testeur. Elles font parti
 22. **Nombres** : signe « + » devant un niveau positif en dBu, dBV ou dBFS ; pas de « + » devant un écart ou un gain en dB ; signe « - » simple devant tout négatif ; zéro écrit « 0,00 ».
 23. **Version locale** : les adresses `data:` sont admises avec `file:` et `blob:`. Le lien `download-local` est visible dans les cinq vues de la PWA.
 24. **Construction** : script `build:local` à la racine et dans le paquet `app` ; la commande du serveur des parcours construit la version locale, puis la PWA, puis copie le fichier dans `packages/app/dist/telecharger/labo-sono.html`, puis sert. La copie se fait après la construction de la PWA, pour que le fichier n'entre pas dans le cache du service worker.
+
+### Lectures confirmées après les compléments de tests
+
+25. **Écrêtage d'une entrée** : seul le port d'entrée est borné ; la sortie qui l'alimente et le reste du réseau gardent leur niveau. **Écrêtage d'une sortie** : le port reste en `clipping` même si la charge fait retomber sa crête sous son `maxLevel`.
+26. **`references`** : un identifiant inconnu de `reference-values.json` est refusé par le schéma. Une valeur soumise est couverte par une hypothèse ou par une référence, pas par les deux.
+27. **Ports d'enceinte** : niveau exprimé en dBu, comme les autres ports analogiques. **Signe moins** : tiret simple.

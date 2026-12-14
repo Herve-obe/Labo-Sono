@@ -16,6 +16,7 @@ import {
   EQUALS_BETWEEN_DOMAINS,
   JACK_TS,
   RJ45,
+  SPEAKER_CABLE,
   XLR,
   XLR_CROSSED,
   XLR_UNBALANCED,
@@ -31,6 +32,7 @@ import {
   expectLevel,
   installationOf,
   link,
+  loadOnly,
   messyRig,
   microphone,
   networkBox,
@@ -38,9 +40,11 @@ import {
   passiveHub,
   placement,
   portOf,
+  powerAmp,
   preamp,
   signalOf,
   splitter,
+  withoutBalanced,
 } from './support/l1-fixtures';
 
 const CATALOG: Catalog = catalogOf(
@@ -86,6 +90,17 @@ const CATALOG: Catalog = catalogOf(
     adConverter('adc'),
     daConverter('dac'),
     networkBox('network-box'),
+    passiveDi('di-10', 10),
+    // Ports sans champ « balanced » (partie 7, point 7).
+    withoutBalanced(
+      electricSource({ id: 'unused', profile: 'tone', impedanceOhm: 100 }),
+      'out',
+      'line-100-no-flag',
+    ),
+    withoutBalanced(activeStage({ id: 'unused' }), 'in', 'line-stage-no-flag'),
+    // Chaîne d'enceinte : amplificateur (sortie « speaker » de 0,1 Ω) et enceinte passive de 8 Ω.
+    powerAmp('amp'),
+    loadOnly({ id: 'speaker-box', signal: 'speaker', impedanceOhm: 8 }),
   ],
   [electricProfile('tone', 4), electricProfile('zero', 0), acousticProfile('voice', 94)],
 );
@@ -303,6 +318,28 @@ describe('défaut « impedance » (réponse F : charge inférieure à 5 fois la 
     expect(faultsOf(through('di-2'), 'pre.in')).toEqual(['impedance']);
   });
 
+  // Source du côté secondaire (partie 7, point 11 ; contrat, partie 1.2). Boîte de direct prise à
+  // l'envers : source ligne de 100 Ω sur « out », entrée de 10 kΩ sur « in ».
+  //   seuil : 5 × 100 Ω = 500 Ω de charge vue par la source
+  //   DI 10:1 : 10000 / 10² = 100 Ω ; 100 Ω < 500 Ω : défaut
+  //   DI 2:1  : 10000 / 2² = 2500 Ω ; pas de défaut
+  // Même jugement vu du primaire : la source y vaut 100 × n² (10 kΩ, puis 400 Ω) pour une charge
+  // de 10 kΩ, soit un rapport de 1, puis de 25.
+  it('la source placée au secondaire est jugée avec la charge ramenée de son côté', () => {
+    const reversed = (di: string): InstallationState =>
+      evaluate(
+        CATALOG,
+        installationOf({
+          devices: [device('src', 'line-100'), device('di', di), device('load', 'line-stage')],
+          cables: [link('c1', XLR, 'src.out', 'di.out'), link('c2', JACK_TS, 'di.in', 'load.in')],
+        }),
+      );
+    expect(faultsOf(reversed('di-10'), 'src.out')).toEqual(['impedance']);
+    expect(faultsOf(reversed('di-10'), 'load.in')).toEqual(['impedance']);
+    expect(faultsOf(reversed('di-2'), 'src.out')).toEqual([]);
+    expect(faultsOf(reversed('di-2'), 'load.in')).toEqual([]);
+  });
+
   it("négatif : une sortie où rien n'est branché", () => {
     const state = evaluate(CATALOG, installationOf({ devices: [device('src', 'line-10k')] }));
     expect(faultsOf(state, 'src.out')).toEqual([]);
@@ -361,6 +398,47 @@ describe('défaut « unbalanced-long » (réponse E : au-delà de 6 m)', () => {
     const state = evaluate(CATALOG, pair('line-100', 'line-stage', XLR, 80));
     expect(faultsOf(state, 'src.out')).toEqual([]);
     expect(faultsOf(state, 'dut.in')).toEqual([]);
+  });
+
+  // Partie 7, point 7 : un port analogique sans champ « balanced » est tenu pour asymétrique.
+  it('positif : câble symétrique de 10 m sur une sortie sans champ « balanced »', () => {
+    const state = evaluate(CATALOG, pair('line-100-no-flag', 'line-stage', XLR, 10));
+    expect(faultsOf(state, 'src.out')).toEqual(['unbalanced-long']);
+    expect(faultsOf(state, 'dut.in')).toEqual(['unbalanced-long']);
+  });
+
+  it('positif : câble symétrique de 10 m sur une entrée sans champ « balanced »', () => {
+    const state = evaluate(CATALOG, pair('line-100', 'line-stage-no-flag', XLR, 10));
+    expect(faultsOf(state, 'src.out')).toEqual(['unbalanced-long']);
+    expect(faultsOf(state, 'dut.in')).toEqual(['unbalanced-long']);
+  });
+
+  it('négatif : les mêmes ports sans champ « balanced », à 5 m', () => {
+    const output = evaluate(CATALOG, pair('line-100-no-flag', 'line-stage', XLR, 5));
+    const input = evaluate(CATALOG, pair('line-100', 'line-stage-no-flag', XLR, 5));
+    expect(output.faults).toEqual([]);
+    expect(input.faults).toEqual([]);
+  });
+
+  // Partie 7, point 7 : le défaut ne concerne que les réseaux de nature « mic », « line » ou
+  // « instrument ». Une liaison d'enceinte est asymétrique par nature (câble à deux conducteurs,
+  // ports sans champ « balanced ») : 30 m de câble n'y sont pas un défaut.
+  //   la liaison ligne en amont (3 m, symétrique) est saine ; la charge de 8 Ω vaut 80 fois les
+  //   0,1 Ω de la sortie : pas de défaut d'impédance non plus
+  it("négatif : liaison d'enceinte de 30 m, asymétrique par nature", () => {
+    const state = evaluate(
+      CATALOG,
+      installationOf({
+        devices: [device('src', 'line-1k'), device('amp-1', 'amp'), device('box-1', 'speaker-box')],
+        cables: [
+          link('c1', XLR, 'src.out', 'amp-1.in'),
+          link('c2', SPEAKER_CABLE, 'amp-1.out', 'box-1.in', 30),
+        ],
+      }),
+    );
+    expect(faultsOf(state, 'amp-1.out')).toEqual([]);
+    expect(faultsOf(state, 'box-1.in')).toEqual([]);
+    expect(state.faults).toEqual([]);
   });
 
   // Le défaut ne concerne que les réseaux analogiques : un câble coaxial numérique de 20 m et un
