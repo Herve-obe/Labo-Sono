@@ -232,6 +232,33 @@ Réponses d'Hervé au plan du lot L1.
 - **Décision d'Hervé** : les niveaux proposés étaient trop bas. Repères donnés : caisse claire jouée fort 115, voire 120 dB SPL ; tom 105 à 110 dB SPL ; cymbale (de type china) 105 dB SPL ; grosse caisse 140 dB SPL à la sortie de la peau de résonance.
 - **Lecture retenue par le chef de projet, à confirmer par Hervé** : ces repères sont des niveaux de crête, à 1 m pour la caisse claire, le tom et la cymbale, et au contact de la peau (0,05 m) pour la grosse caisse, soit 114 dB à 1 m par la loi en 1/r. Le niveau moyen s'en déduit par un facteur de crête de 20 dB, hypothèse sans source. Motif : cette lecture recoupe la valeur publiée de 120 dB crête à 1 m pour une caisse claire et donne des niveaux plausibles en sortie de micro ; l'autre lecture (repères pris comme niveaux moyens) donne jusqu'à +19 dBu en sortie de micro. Question posée à Hervé le 14/12/2026, avec deux autres confirmations (sensibilité du dynamique chant, versions des micros cravate) : `docs/lots/L1-hypotheses.md`, partie 7.
 
+### D-032 : banc d'essai et version locale, choix de réalisation
+
+- **Conversions du banc d'essai** : 16 des 50 cas sont de simples conversions d'unités. Le banc les fait calculer dans le Web Worker par un message provisoire `bench-conversion`, propre à l'application ; le protocole du moteur (`ping`, `evaluate`, `check-connection`) n'est pas modifié. Ce message disparaît avec le banc d'essai au lot L2 (D-025).
+- **Construction** : `pnpm build` produit le site complet en trois temps : version locale (`vite build --mode singlefile`), PWA, puis copie du fichier dans `telecharger/labo-sono.html`. L'intégration continue n'a pas changé : elle publie toujours `packages/app/dist`. `pnpm build:pwa` et `pnpm build:local` construisent l'une ou l'autre seule.
+- **Fichier local hors précache** : le service worker ne met pas `telecharger/labo-sono.html` en cache. Le téléchargement demande donc une connexion ; une fois le fichier sur le disque, il n'en demande plus.
+- **Choix d'interface non prévus par le contrat** : colonne « Grandeur » dans le tableau du banc ; verdicts écrits en toutes lettres (« Retrouvé », « Non retrouvé », « En attente ») en plus de la pastille, pour ne pas porter l'information par la seule couleur ; code du banc chargé à la demande ; lien « Télécharger la version locale » visible même quand la fenêtre est trop petite ; lien absent dans la version locale elle-même.
+- **Catalogue transmis à chaque requête** : le moteur est sans mémoire (`evaluate(catalog, installation)`). Suffisant pour le lot L1 ; à revoir au lot L2 si le coût se voit à l'usage.
+
+### D-033 : simplifications ajoutées par le moteur
+
+Le contrat du lot ne disait rien de ces cas. Le moteur les traite ainsi ; chacun porte la marque `HYPOTHÈSE DU SIMULATEUR` dans le code et sera repris dans le Mémo (lot L8) :
+
+| Cas                                                                                    | Traitement                                                                                                        |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Câble entre un port analogique et un port numérique, ou vers un port sans niveau audio | Aucun signal ne passe ; la conversion se fait dans un appareil (étages `adc` et `dac`), jamais dans un câble      |
+| Sortie sans impédance déclarée                                                         | Source de tension parfaite (0 Ω)                                                                                  |
+| Entrée sans impédance déclarée                                                         | Ne charge pas la source                                                                                           |
+| Gain ou atténuateur sur un chemin passif                                               | Rapport de tension idéal, à la manière d'un transformateur : les impédances sont ramenées par le carré du rapport |
+| Micro placé devant plusieurs sources                                                   | Il capte la plus forte à sa capsule (pas de somme acoustique en V1)                                               |
+| Plusieurs signaux sur un même point                                                    | Pas d'addition avant le lot L3 (bus de mixage) : le niveau retenu est celui du signal le plus fort                |
+| Liaison entre un port symétrique et un port asymétrique                                | Niveau inchangé ; le défaut « liaison asymétrique longue » s'applique au-delà de 6 m (D-028, E)                   |
+
+### D-034 : fenêtre cible analogique tirée de l'ITU-R BS.645
+
+- **Constat** : la section 6 du PRD cite EBU R 68, EBU R 128 et ITU-R BS.1770, pas l'ITU-R BS.645. La fenêtre cible analogique de 0 à +9 dBu (D-028, question A) vient de ce dernier texte.
+- **Statut** : décision explicite d'Hervé du 14/12/2026, dans le cadre fixé par D-022 (valeurs des documents officiels EBU et ITU). La fenêtre numérique du PRD (-18 à -6 dBFS) est inchangée. À signaler comme complément au PRD dans le compte rendu du lot.
+
 ## Points ouverts pour les lots suivants
 
 | #    | Point                                                                                                                                                                                                                                                                                                                          | Lot concerné         |
