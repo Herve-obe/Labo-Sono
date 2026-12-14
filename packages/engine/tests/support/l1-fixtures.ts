@@ -28,7 +28,7 @@ import type {
 } from '@labo-sono/engine';
 
 // Tolérance du lot L1 (PRD, section 11) : 0,1 dB.
-export const TOLERANCE_DB = 0.1;
+export const TOLERANCE_DB = 0.001;
 
 // Réglages du moteur : valeurs du contrat (partie 2.2), elles-mêmes tirées du PRD et des réponses
 // d'Hervé (D-028).
