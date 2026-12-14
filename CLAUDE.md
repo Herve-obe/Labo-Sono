@@ -59,19 +59,20 @@ Sens des dépendances : `app` dépend de `engine` et de `content` ; `content` n'
 
 Toutes se lancent à la racine du dépôt.
 
-| Commande         | Effet                                                       |
-| ---------------- | ----------------------------------------------------------- |
-| `pnpm install`   | Installe les dépendances                                    |
-| `pnpm dev`       | Lance l'application en développement                        |
-| `pnpm build`     | Construit l'application (`packages/app/dist`)               |
-| `pnpm preview`   | Sert la version construite sur le port 4173                 |
-| `pnpm typecheck` | Vérifie les types des trois paquets                         |
-| `pnpm lint`      | Contrôle le style (ESLint) et la mise en forme (Prettier)   |
-| `pnpm format`    | Remet en forme les fichiers                                 |
-| `pnpm test`      | Tests unitaires Vitest (moteur, contenu)                    |
-| `pnpm e2e`       | Parcours Playwright et captures à 1280 × 720 et 1920 × 1080 |
-| `pnpm cases:l1`  | Régénère le cahier des 50 cas du lot L1 (`docs/lots/`)      |
-| `pnpm check`     | Enchaîne types, style, tests unitaires et parcours          |
+| Commande             | Effet                                                       |
+| -------------------- | ----------------------------------------------------------- |
+| `pnpm install`       | Installe les dépendances                                    |
+| `pnpm dev`           | Lance l'application en développement                        |
+| `pnpm build`         | Construit l'application (`packages/app/dist`)               |
+| `pnpm preview`       | Sert la version construite sur le port 4173                 |
+| `pnpm typecheck`     | Vérifie les types des trois paquets                         |
+| `pnpm lint`          | Contrôle le style (ESLint) et la mise en forme (Prettier)   |
+| `pnpm format`        | Remet en forme les fichiers                                 |
+| `pnpm test`          | Tests unitaires Vitest (moteur, contenu)                    |
+| `pnpm e2e`           | Parcours Playwright et captures à 1280 × 720 et 1920 × 1080 |
+| `pnpm cases:l1`      | Régénère le cahier des 50 cas du lot L1 (`docs/lots/`)      |
+| `pnpm cases:content` | Régénère les 50 cas calculables du paquet de contenu        |
+| `pnpm check`         | Enchaîne types, style, tests unitaires et parcours          |
 
 ## Définition de « terminé »
 
