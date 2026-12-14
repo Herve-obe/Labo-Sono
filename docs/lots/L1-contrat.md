@@ -54,6 +54,8 @@ Le moteur est **sans mémoire** : chaque appel reçoit le catalogue et l'install
 - Un signal ne repasse pas deux fois par le même port de son trajet (point 10 de la partie 7).
 - Une boucle de transformateurs dont les rapports ne se referment pas donne un résultat stable et fini, mais sans valeur physique : deux ports reliés par un fil peuvent y afficher des niveaux différents.
 - Un chemin actif qui relie un port analogique à un port numérique sans étage `adc` ou `dac` convertit quand même par l'alignement ; le schéma du contenu refuse cette description (point 31 de la partie 8).
+- Un générateur posé sur un port numérique est converti par l'alignement.
+- Un étage `adc` sur un signal déjà numérique, ou `dac` sur un signal déjà analogique, est sans effet ; le schéma du contenu refuse cette description (point 35 de la partie 8).
 
 La liste complète, avec les décisions, est dans `docs/DECISIONS.md` (D-033).
 

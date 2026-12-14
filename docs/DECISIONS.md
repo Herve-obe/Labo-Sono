@@ -258,6 +258,8 @@ Le contrat du lot ne disait rien de ces cas. Le moteur les traite ainsi ; chacun
 | Boucle de transformateurs dont les rapports ne se referment pas                        | Résultat stable et fini, mais sans valeur physique ; aucun défaut du PRD ne s'y prête, aucun n'est ajouté         |
 | Chemin actif entre deux domaines sans étage de conversion                              | Conversion par l'alignement quand même ; le schéma du contenu refuse cette description                            |
 | Câble portant le même identifiant qu'un câble déjà posé                                | `checkConnection` ne le compte pas comme occupant : c'est le même câble que l'on déplace                          |
+| Générateur posé sur un port numérique                                                  | Niveau converti par l'alignement                                                                                  |
+| Étage `adc` sur un signal déjà numérique, ou `dac` sur un signal déjà analogique       | Sans effet ; le schéma du contenu refuse cette description                                                        |
 
 Après la première relecture (14/12/2026), deux cas ne sont plus traités en silence : un transformateur sur un chemin actif et un paramètre hors bornes lèvent une erreur (D-037).
 
