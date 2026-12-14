@@ -10,7 +10,9 @@
 //
 // Aucun texte officiel ne fixe ces niveaux : ce sont des hypothèses du simulateur, déclarées dans
 // « assumptions » (règle D-012, voir sourcing.ts). Chemins : « mean.low », « mean.medium »,
-// « mean.high », « crestDb » ; « mean » couvre les trois plages.
+// « mean.high », « crestDb » ; une hypothèse sur « mean » couvre les trois plages. Un rattachement
+// à une valeur de référence, lui, désigne une seule plage (« mean.medium ») et lui donne une
+// grandeur égale, valeur et unité : -10 dBV pour le niveau ligne grand public, par exemple.
 //
 // Le schéma décrit exactement SourceProfile, type du moteur, ce que la compilation vérifie (voir
 // EngineConformity).
@@ -22,7 +24,7 @@ import { kebabIdSchema, textSchema } from './common';
 import type { Expect, SameType } from './common';
 import { parseCollection } from './parse';
 import { assumptionSchema, checkSourcing, valueReferenceSchema } from './sourcing';
-import type { SourcedValue } from './sourcing';
+import type { SourcedValue, SourcingRules } from './sourcing';
 
 // Niveau moyen par niveau de jeu. Les trois clés sont celles de EFFORTS, liste du moteur.
 const meanSchema = z.strictObject({
@@ -68,23 +70,35 @@ function checkStructure(profile: SourceProfileData, ctx: z.RefinementCtx): void 
 }
 
 // Valeurs soumises à la règle D-012 (contrat du lot L1, partie 7, point 15) : les trois niveaux
-// moyens et le facteur de crête.
-const SOURCED_VALUES: SourcedValue[] = [
-  ...EFFORTS.map((effort) => ({ path: `mean.${effort}`, at: ['mean', effort] })),
-  { path: 'crestDb', at: ['crestDb'] },
-];
+// moyens, dans l'unité du profil, et le facteur de crête, en dB (partie 8, point 51).
+function sourcedValues(profile: SourceProfileData): SourcedValue[] {
+  return [
+    ...EFFORTS.map((effort) => ({
+      path: `mean.${effort}`,
+      at: ['mean', effort],
+      quantity: { value: profile.mean[effort], unit: profile.unit },
+    })),
+    { path: 'crestDb', at: ['crestDb'], quantity: { value: profile.crestDb, unit: 'dB' } },
+  ];
+}
+
+// Dans un profil, une hypothèse peut désigner « mean » pour les trois plages (partie 8,
+// point 34) : aucune portée minimale n'est imposée.
+function sourcingRules(profile: SourceProfileData, required: boolean): SourcingRules {
+  return { what: 'du profil', values: sourcedValues(profile), required };
+}
 
 // Profil du catalogue : cohérence interne et règle D-012.
 export const sourceProfileSchema = sourceProfileShape.superRefine((profile, ctx) => {
   checkStructure(profile, ctx);
-  checkSourcing(profile, SOURCED_VALUES, 'du profil', ctx);
+  checkSourcing(profile, sourcingRules(profile, true), ctx);
 }) satisfies z.ZodType<SourceProfile>;
 
 // Profil d'un cas de référence (data/reference-cases.json) : donnée de test tirée du cahier des
 // 50 cas, dispensée de la règle D-012 (contrat du lot L1, partie 3).
 export const testSourceProfileSchema = sourceProfileShape.superRefine((profile, ctx) => {
   checkStructure(profile, ctx);
-  checkSourcing(profile, [], 'du profil', ctx);
+  checkSourcing(profile, sourcingRules(profile, false), ctx);
 }) satisfies z.ZodType<SourceProfile>;
 
 // Preuve de conformité au type du moteur, dans les deux sens (voir equipment.ts).

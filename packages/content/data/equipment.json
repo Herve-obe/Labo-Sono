@@ -33,11 +33,11 @@
     "assumptions": [
       {
         "path": "ports.out.sensitivity",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030), publiée à -54,5 dBV/Pa, soit 1,85 mV/Pa. Une notice du même modèle donne -56,0 dBV/Pa (1,6 mV/Pa) : valeur à confirmer par Hervé."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, publiée à -54,5 dBV/Pa, soit 1,85 mV/Pa. Une notice du même modèle donne -56,0 dBV/Pa, soit 1,6 mV/Pa : le simulateur retient la première valeur."
       },
       {
         "path": "ports.out.impedanceOhm",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030) : impédance réelle de 300 Ω, pour une impédance nominale de 150 Ω."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : impédance réelle de 300 Ω, pour une impédance nominale de 150 Ω."
       }
     ]
   },
@@ -84,7 +84,7 @@
       },
       {
         "path": "generators.0.maxSplDb",
-        "note": "Hypothèse du simulateur : valeur donnée par Hervé (décision D-030). Les documents des fabricants publient de 140 à 174 dB SPL selon les modèles."
+        "note": "Hypothèse du simulateur : 160 dB SPL retenus pour les micros dynamiques destinés aux instruments. Les documents des fabricants publient de 140 à 174 dB SPL selon les modèles."
       }
     ]
   },
@@ -259,15 +259,15 @@
     "assumptions": [
       {
         "path": "ports.out.sensitivity",
-        "note": "Hypothèse du simulateur : moyenne de deux modèles courants du commerce (décision D-030), en version filaire alimentée en 48 V : 20 et 17,8 mV/Pa. Le choix des versions à moyenner attend la confirmation d'Hervé."
+        "note": "Hypothèse du simulateur : moyenne de deux modèles courants du commerce, en version filaire alimentée en 48 V : 20 et 17,8 mV/Pa."
       },
       {
         "path": "ports.out.impedanceOhm",
-        "note": "Hypothèse du simulateur : moyenne de deux modèles courants du commerce (décision D-030) : 100 et 180 Ω."
+        "note": "Hypothèse du simulateur : moyenne de deux modèles courants du commerce : 100 et 180 Ω."
       },
       {
         "path": "generators.0.maxSplDb",
-        "note": "Hypothèse du simulateur : valeur retenue d'après deux modèles courants du commerce (décision D-030) : 126 et 127 dB SPL à 1 % de distorsion."
+        "note": "Hypothèse du simulateur : valeur retenue d'après deux modèles courants du commerce : 126 et 127 dB SPL à 1 % de distorsion."
       }
     ]
   },
@@ -306,15 +306,15 @@
     "assumptions": [
       {
         "path": "ports.out.sensitivity",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030), omnidirectionnel : 6 mV/Pa."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, omnidirectionnel : 6 mV/Pa."
       },
       {
         "path": "ports.out.impedanceOhm",
-        "note": "Hypothèse du simulateur : 100 Ω derrière l'adaptateur XLR, valeur publiée pour un modèle voisin de celui qui a été retenu (décision D-030)."
+        "note": "Hypothèse du simulateur : 100 Ω derrière l'adaptateur XLR, valeur publiée pour un modèle voisin de celui qui a été retenu."
       },
       {
         "path": "generators.0.maxSplDb",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030) : 134 dB SPL à 1 % de distorsion."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 134 dB SPL à 1 % de distorsion."
       }
     ]
   },
@@ -353,15 +353,15 @@
     "assumptions": [
       {
         "path": "ports.out.sensitivity",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030), publiée à -48,5 dBV/Pa, soit 3,8 mV/Pa. Ce modèle est conçu pour la grosse caisse : sa sensibilité est bien plus basse que celle des micros de surface de table de conférence (18 à 21 mV/Pa)."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, publiée à -48,5 dBV/Pa, soit 3,8 mV/Pa. Ce modèle est conçu pour la grosse caisse : sa sensibilité est bien plus basse que celle des micros de surface de table de conférence (18 à 21 mV/Pa)."
       },
       {
         "path": "ports.out.impedanceOhm",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030) : 150 Ω."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 150 Ω."
       },
       {
         "path": "generators.0.maxSplDb",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030) : 155 dB SPL à 1 % de distorsion, sur une charge de 2,5 kΩ."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 155 dB SPL à 1 % de distorsion, sur une charge de 2,5 kΩ."
       }
     ]
   },
@@ -400,15 +400,15 @@
     "assumptions": [
       {
         "path": "ports.out.sensitivity",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030), à capsule cardioïde, publiée à -35 dBV/Pa, soit 18 mV/Pa."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, à capsule cardioïde, publiée à -35 dBV/Pa, soit 18 mV/Pa."
       },
       {
         "path": "ports.out.impedanceOhm",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030) : 180 Ω."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 180 Ω."
       },
       {
         "path": "generators.0.maxSplDb",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030) : 124 dB SPL à 1 % de distorsion, sur une charge de 1 kΩ."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 124 dB SPL à 1 % de distorsion, sur une charge de 1 kΩ."
       }
     ]
   },
@@ -471,7 +471,8 @@
         "direction": "in",
         "signal": "instrument",
         "balanced": false,
-        "impedanceOhm": 1000000
+        "impedanceOhm": 1000000,
+        "accepts": ["instrument", "line"]
       },
       {
         "id": "out",
@@ -526,11 +527,11 @@
     "assumptions": [
       {
         "path": "ports.in.impedanceOhm",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030) : 1 MΩ. Simplification : sur ce modèle, l'atténuateur fait tomber l'impédance d'entrée à 47 kΩ ; le simulateur garde 1 MΩ dans les trois positions."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 1 MΩ. Simplification : sur ce modèle, l'atténuateur fait tomber l'impédance d'entrée à 47 kΩ ; le simulateur garde 1 MΩ dans les trois positions."
       },
       {
         "path": "ports.out.maxLevel",
-        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce (décision D-030), qui admet en entrée +9, +29 ou +49 dBu selon la position de l'atténuateur (0, -20 ou -40 dB). Le gain étant unité, la limite est portée par la sortie : +9 dBu dans les trois positions."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, qui admet en entrée +9, +29 ou +49 dBu selon la position de l'atténuateur (0, -20 ou -40 dB). Le gain étant unité, la limite est portée par la sortie : +9 dBu dans les trois positions."
       },
       {
         "path": "ports.out.impedanceOhm",
@@ -538,15 +539,15 @@
       },
       {
         "path": "ports.out.phantom",
-        "note": "Hypothèse du simulateur : le modèle retenu (décision D-030) accepte une alimentation fantôme de 20 à 48 V ou une pile de 9 V. Au lot L1, seule l'alimentation fantôme est simulée : sans 48 V, la boîte ne sort aucun signal."
+        "note": "Hypothèse du simulateur : le modèle retenu accepte une alimentation fantôme de 20 à 48 V ou une pile de 9 V. Au lot L1, seule l'alimentation fantôme est simulée : sans 48 V, la boîte ne sort aucun signal."
       },
       {
         "path": "params.attenuation",
-        "note": "Hypothèse du simulateur : atténuateur à trois positions, 0, -20 ou -40 dB, valeur alignée sur un modèle courant du commerce (décision D-030)."
+        "note": "Hypothèse du simulateur : atténuateur à trois positions, 0, -20 ou -40 dB, valeur alignée sur un modèle courant du commerce."
       },
       {
         "path": "paths.0.stages.1.db",
-        "note": "Hypothèse du simulateur : gain unité (0 dB), valeur alignée sur un modèle courant du commerce (décision D-030)."
+        "note": "Hypothèse du simulateur : gain unité (0 dB), valeur alignée sur un modèle courant du commerce."
       }
     ]
   },
@@ -722,10 +723,10 @@
     "ports": [
       {
         "id": "out",
-        "label": "Sortie instrument",
+        "label": "Sortie ligne",
         "connector": "jack635-ts",
         "direction": "out",
-        "signal": "instrument",
+        "signal": "line",
         "balanced": false,
         "impedanceOhm": 100
       }
@@ -941,7 +942,7 @@
     "assumptions": [
       {
         "path": "paths.1.stages.0.ratio",
-        "note": "Hypothèse du simulateur : une sortie directe et une sortie isolée par un transformateur idéal de rapport 1:1, modèle validé par Hervé (décision D-028). Le PRD (section 4) cite le « transformateur de split » sans en fixer le rapport."
+        "note": "Hypothèse du simulateur : une sortie directe et une sortie isolée par un transformateur idéal de rapport 1:1. Le PRD (section 4) cite le « transformateur de split » sans en fixer le rapport."
       }
     ]
   },
@@ -1026,7 +1027,7 @@
       },
       {
         "path": "ports.out.maxLevel",
-        "note": "Hypothèse du simulateur : +22 dBu, valeur fixée par Hervé (décision D-028, réponse D) pour les entrées et les sorties ligne professionnelles génériques."
+        "note": "Hypothèse du simulateur : +22 dBu retenus pour les entrées et les sorties ligne professionnelles génériques, sans source publiée."
       },
       {
         "path": "ports.out.impedanceOhm",
@@ -1112,7 +1113,7 @@
     "assumptions": [
       {
         "path": "ports.in.maxLevel",
-        "note": "Hypothèse du simulateur : +22 dBu, valeur fixée par Hervé (décision D-028, réponse D) pour les entrées et les sorties ligne professionnelles génériques."
+        "note": "Hypothèse du simulateur : +22 dBu retenus pour les entrées et les sorties ligne professionnelles génériques, sans source publiée."
       },
       {
         "path": "ports.in.impedanceOhm",
@@ -1120,7 +1121,7 @@
       },
       {
         "path": "ports.out.maxLevel",
-        "note": "Hypothèse du simulateur : +22 dBu, valeur fixée par Hervé (décision D-028, réponse D) pour les entrées et les sorties ligne professionnelles génériques."
+        "note": "Hypothèse du simulateur : +22 dBu retenus pour les entrées et les sorties ligne professionnelles génériques, sans source publiée."
       },
       {
         "path": "ports.out.impedanceOhm",
