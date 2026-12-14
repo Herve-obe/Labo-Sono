@@ -2,10 +2,10 @@
 //
 // Le protocole du moteur (contrat du lot L1, partie 2.9) ne propose aucune requête pour ses
 // fonctions de conversion. Or 16 des 50 cas du cahier sont des suites de conversions, et le banc
-// doit les faire calculer par le moteur, dans le Worker. En attendant une décision du chef de
-// projet sur une requête du moteur, le point d'entrée du Worker (src/worker) traite lui-même ce
-// message : il appelle les fonctions de conversion exportées par le moteur, sans rien calculer
-// d'autre. Le moteur n'est pas modifié.
+// doit les faire calculer par le moteur, dans le Worker. Décision D-032 : le point d'entrée du
+// Worker (src/worker) traite lui-même ce message provisoire, propre à l'application. Il appelle
+// les fonctions de conversion exportées par le moteur, sans rien calculer d'autre. Le protocole du
+// moteur n'est pas modifié ; le message disparaît avec le banc au lot L2.
 import type { ConversionStep } from '@labo-sono/content';
 
 // Suite de conversions à calculer. « id » apparie la réponse à sa requête, comme pour le moteur.

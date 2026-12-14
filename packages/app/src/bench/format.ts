@@ -7,7 +7,7 @@ import type { ExpectedResult } from '@labo-sono/content';
 
 export type BenchUnit = ExpectedResult['unit'];
 
-const NO_BREAK_SPACE = ' ';
+const NO_BREAK_SPACE = '\u00a0';
 
 export function formatValue(value: number, unit: BenchUnit): string {
   const magnitude = Math.abs(value).toFixed(2);

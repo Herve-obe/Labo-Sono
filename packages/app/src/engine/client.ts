@@ -13,6 +13,7 @@ import type {
   InstallationState,
 } from '@labo-sono/engine';
 import type { BenchConversionRequest, BenchConversionResponse } from './benchProtocol';
+import { EngineResponseError } from './engineResponseError';
 import { spawnEngineWorker } from './spawnWorker';
 
 // Messages échangés avec le Worker : le protocole du moteur, et le message provisoire du banc
@@ -48,11 +49,12 @@ interface PendingRequest {
   reject: (error: Error) => void;
 }
 
-// Erreur d'une réponse qui n'est pas celle attendue : le message du moteur s'il en donne un.
+// Erreur d'une réponse qui n'est pas celle attendue. Une réponse « error » du moteur garde son
+// message et se reconnaît à sa classe ; toute autre réponse est une faute de transport.
 function refusal(response: WorkerResponse): Error {
-  return new Error(
-    response.type === 'error' ? response.message : 'Le moteur a renvoyé une réponse inattendue.',
-  );
+  return response.type === 'error'
+    ? new EngineResponseError(response.message)
+    : new Error('Le moteur a renvoyé une réponse inattendue.');
 }
 
 export function createEngineClient(): EngineClient {
