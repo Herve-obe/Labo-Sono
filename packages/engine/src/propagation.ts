@@ -8,6 +8,7 @@
 // trajet s'allonge à chaque tour et ne peut pas dépasser le nombre de ports de l'installation.
 import type { EngineSettings } from './domain';
 import { dbfsToDbu, dbuToDbfs } from './conversions';
+import { EngineError } from './errors';
 import type { GeneratedSignal } from './generators';
 import type { Domain, Model, ModelPath, ModelPort } from './model';
 import { clipLimitOf } from './model';
@@ -107,13 +108,13 @@ function throughActivePath(
       case 'gain':
         levels = { ...levels, peak: levels.peak + stage.db, mean: levels.mean + stage.db };
         break;
-      case 'ratio': {
-        // Un transformateur n'a sa place que sur un chemin passif ; sur un chemin actif, il est
-        // compté comme un simple rapport de tension.
-        const db = -20 * Math.log10(stage.divideBy);
-        levels = { ...levels, peak: levels.peak + db, mean: levels.mean + db };
-        break;
-      }
+      case 'ratio':
+        // Un transformateur n'a sa place que sur un chemin passif. La lecture de l'installation
+        // refuse déjà cette description (model.ts ; contrat, partie 8, point 30) : ce garde-fou
+        // interdit de la réinterpréter en silence si cette lecture venait à changer.
+        throw new EngineError(
+          "Un transformateur est décrit sur un chemin actif : il n'a sa place que sur un chemin passif.",
+        );
       case 'invert':
         inverted = !inverted;
         break;
@@ -135,7 +136,9 @@ function throughActivePath(
         break;
     }
   }
-  // Un chemin qui change de domaine sans étage de conversion est converti à sa sortie.
+  // HYPOTHÈSE DU SIMULATEUR : un chemin actif qui relie un port analogique à un port numérique
+  // sans étage de conversion (« adc » ou « dac ») convertit quand même, à sa sortie, par
+  // l'alignement. Le schéma du contenu refuse cette description (contrat, partie 8, point 31).
   if (domain !== to.domain && to.domain !== 'none') {
     levels = convertLevels(levels, domain, to.domain, settings);
   }
@@ -202,8 +205,10 @@ export function propagate(
   const signals: PortSignals[] = model.ports.map(() => ({ live: new Map(), cut: new Set() }));
 
   // Ce qu'un signal arrivé sur un port traverse : les chemins actifs qui en partent, et les chemins
-  // passifs coupés (interrupteur ouvert : rien ne passe, dans un sens comme dans l'autre, mais
-  // l'autre côté sait qu'un signal existait).
+  // passifs coupés.
+  // HYPOTHÈSE DU SIMULATEUR : sur un chemin passif, une coupure (« mute ») active ouvre le chemin
+  // comme un interrupteur. Rien ne passe, dans un sens comme dans l'autre, mais l'autre côté sait
+  // qu'un signal existait : ses ports sont à l'état « cut ».
   const crossingsFrom: Crossing[][] = model.ports.map(() => []);
   for (const path of model.paths) {
     if (path.coupling === 'active') {
@@ -257,7 +262,9 @@ export function propagate(
       const lossDb = 20 * Math.log10(factor);
       const sourceScale = networks.scale[emission.port] ?? 1;
 
-      // Le signal ne repasse pas par les ports de son propre trajet.
+      // HYPOTHÈSE DU SIMULATEUR : un signal ne repasse pas deux fois par le même port de son
+      // trajet (contrat, partie 7, point 10). Une boucle ne tourne donc pas sans fin, et le
+      // rebouclage d'un signal sur lui-même n'est pas calculé.
       const blocked = new Set(emission.path);
       blocked.delete(emission.port);
       const routes = traceRoutes(model, networks, emission.port, blocked);
@@ -308,6 +315,7 @@ export function propagate(
         }
         for (const crossing of crossingsFrom[reached] ?? []) {
           const target = model.ports[crossing.target];
+          // HYPOTHÈSE DU SIMULATEUR (la même) : le signal ne ressort pas par un port de son trajet.
           if (
             target === undefined ||
             target.domain === 'none' ||

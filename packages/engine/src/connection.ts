@@ -136,8 +136,10 @@ export function checkConnection(
     ends.push({ device: instance.id, port, plug });
   }
 
-  // 2. Port libre. Un câble de même identifiant est le câble lui-même, déjà posé : il ne se prend
-  // pas la place à lui-même (l'unicité des identifiants est garantie par l'interface).
+  // 2. Port libre.
+  // HYPOTHÈSE DU SIMULATEUR (D-033) : un câble de même identifiant qu'un câble déjà posé est ce
+  // câble lui-même, que l'on déplace. Il ne se prend pas la place à lui-même (l'unicité des
+  // identifiants est garantie par l'interface).
   if (first.device === second.device && first.port === second.port) {
     return refuse(
       'port-occupied',

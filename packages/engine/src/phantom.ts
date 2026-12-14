@@ -20,7 +20,9 @@ export function phantomPresence(model: Model): boolean[] {
     }
   }
   for (const path of model.paths) {
-    // Un fil conduit dans les deux sens ; un chemin coupé est un interrupteur ouvert.
+    // Un fil conduit dans les deux sens.
+    // HYPOTHÈSE DU SIMULATEUR : sur un chemin passif, une coupure (« mute ») active ouvre le
+    // chemin comme un interrupteur ; le 48 V ne le franchit pas non plus.
     const carries =
       path.coupling === 'passive' && path.transparent && !path.hasTransformer && !path.muted;
     if (carries) {

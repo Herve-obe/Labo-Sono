@@ -10,6 +10,11 @@ export class EngineError extends Error {
   }
 }
 
+// Écrit un nombre à la française sans l'arrondir, pour citer telle quelle une valeur refusée.
+export function formatExactNumber(value: number): string {
+  return String(value).replace('.', ',');
+}
+
 // Écrit un nombre à la française : virgule décimale, deux décimales au plus.
 export function formatNumber(value: number): string {
   return String(Math.round(value * 100) / 100).replace('.', ',');

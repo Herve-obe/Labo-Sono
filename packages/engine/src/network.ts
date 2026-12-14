@@ -79,7 +79,9 @@ function buildAdjacency(model: Model): Edge[][] {
   for (const path of model.paths) {
     const from = model.ports[path.from];
     const to = model.ports[path.to];
-    // Un chemin passif coupé est un interrupteur ouvert : il ne relie plus ses deux ports.
+    // HYPOTHÈSE DU SIMULATEUR : sur un chemin passif, une coupure (« mute ») active ouvre le
+    // chemin comme un interrupteur. Il ne relie plus ses deux ports : rien ne passe, et les ports
+    // en aval sont à l'état « cut » (propagation.ts).
     if (path.coupling !== 'passive' || path.muted || path.from === path.to) {
       continue;
     }
@@ -146,7 +148,8 @@ function driveOf(
   const loadOhm = 1 / admittance;
   const sourcePort = model.ports[source];
   const sourceOhm = (sourcePort === undefined ? null : impedanceOf(sourcePort)) ?? 0;
-  // Une source sans impédance impose sa tension, quelle que soit la charge.
+  // HYPOTHÈSE DU SIMULATEUR (la même) : une source sans impédance déclarée est parfaite (0 Ω).
+  // Elle impose sa tension, quelle que soit la charge.
   const factor = sourceOhm === 0 ? 1 : loadOhm / (sourceOhm + loadOhm);
   return { loadOhm, factor };
 }
@@ -165,8 +168,11 @@ export function buildNetworks(model: Model): Networks {
       continue;
     }
     // Parcours en largeur depuis le port de plus petit rang. L'échelle d'un port est fixée à sa
-    // première visite : dans une boucle de transformateurs incohérente, le premier chemin trouvé
-    // l'emporte, et le calcul se termine toujours.
+    // première visite.
+    // HYPOTHÈSE DU SIMULATEUR : dans une boucle de transformateurs dont les rapports ne se
+    // referment pas, le premier chemin trouvé l'emporte. Le calcul se termine toujours et son
+    // résultat est stable et fini, mais sans valeur physique : deux ports reliés par un fil peuvent
+    // y afficher des niveaux différents.
     const members: number[] = [];
     const queue: number[] = [start.index];
     visited[start.index] = true;
@@ -190,6 +196,8 @@ export function buildNetworks(model: Model): Networks {
       domain: analog ? 'analog' : 'digital',
       ports: members,
       sources: members.filter((index) => model.ports[index]?.isSource === true),
+      // HYPOTHÈSE DU SIMULATEUR : une entrée sans impédance déclarée ne charge pas le réseau ; elle
+      // n'est pas comptée parmi les charges.
       loads: analog
         ? members.filter((index) => {
             const port = model.ports[index];
@@ -223,9 +231,10 @@ export interface Routes {
   nature: ReadonlyMap<number, SignalKind>;
 }
 
-// Parcours en largeur du réseau depuis « start », sans repasser par les ports de « blocked » :
-// un signal ne passe pas deux fois par le même port. Les liens sont suivis dans leur ordre
-// canonique : le trajet est le plus court, et il est toujours le même.
+// Parcours en largeur du réseau depuis « start », sans repasser par les ports de « blocked ».
+// HYPOTHÈSE DU SIMULATEUR : un signal ne passe pas deux fois par le même port de son trajet
+// (contrat, partie 7, point 10). Les liens sont suivis dans leur ordre canonique : le trajet est le
+// plus court, et il est toujours le même.
 export function traceRoutes(
   model: Model,
   networks: Networks,

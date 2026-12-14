@@ -20,7 +20,7 @@ import type {
   SignalKind,
 } from './domain';
 import { dbfsToDbu, dbuToDbfs, dbvToDbu } from './conversions';
-import { EngineError } from './errors';
+import { EngineError, formatExactNumber } from './errors';
 
 // Domaine d'un port : niveau analogique (dBu), niveau numérique (dBFS), ou pas de niveau audio.
 export type Domain = 'analog' | 'digital' | 'none';
@@ -135,7 +135,19 @@ function checkParamValue(device: DeviceInstance, param: ParamDef, value: ParamVa
     throw new EngineError(`Valeur inutilisable pour ${where} : vrai ou faux est attendu.`);
   }
   if (param.kind === 'number') {
-    requireFinite(value, where);
+    const number = requireFinite(value, where);
+    // Bornes déclarées par le modèle (contrat, partie 8, point 29 ; D-037). Une borne absente
+    // laisse son côté libre. Le pas n'est pas contrôlé : c'est une aide de l'interface.
+    if (typeof param.min === 'number' && number < param.min) {
+      throw new EngineError(
+        `Valeur hors bornes pour ${where} : ${formatExactNumber(number)} est sous le minimum de ${formatExactNumber(param.min)}.`,
+      );
+    }
+    if (typeof param.max === 'number' && number > param.max) {
+      throw new EngineError(
+        `Valeur hors bornes pour ${where} : ${formatExactNumber(number)} dépasse le maximum de ${formatExactNumber(param.max)}.`,
+      );
+    }
   }
   if (param.kind === 'enum') {
     const options = param.options ?? [];
@@ -236,6 +248,14 @@ function resolveStages(device: ModelDevice, path: InternalPath): ResolvedStage[]
         }
         break;
       case 'transformer': {
+        // Un transformateur n'a sa place que sur un chemin passif : sur un chemin actif, la
+        // description est refusée, et non réinterprétée (contrat, partie 8, points 30 et 50). Seuls
+        // les modèles des appareils posés dans l'installation sont lus ici.
+        if (path.coupling !== 'passive') {
+          throw new EngineError(
+            `Le modèle « ${device.def.id} » décrit un transformateur sur un chemin actif, du port « ${path.from} » au port « ${path.to} » : un transformateur n'a sa place que sur un chemin passif.`,
+          );
+        }
         const ratio = requireFinite(
           stage.ratio,
           `un rapport de transformateur du modèle « ${device.def.id} »`,
@@ -442,7 +462,13 @@ export function resolveModel(catalog: Catalog, installation: Installation): Mode
         `Le câble « ${instance.id} » cite un modèle absent du catalogue : « ${instance.def} ».`,
       );
     }
-    requireFinite(instance.lengthM, `la longueur du câble « ${instance.id} »`);
+    // Longueur finie et jamais négative (contrat, partie 8, point 29 ; D-037). Zéro est admis.
+    const lengthM = requireFinite(instance.lengthM, `la longueur du câble « ${instance.id} »`);
+    if (lengthM < 0) {
+      throw new EngineError(
+        `Valeur inutilisable pour la longueur du câble « ${instance.id} » : elle est négative.`,
+      );
+    }
     const ends: number[] = [];
     for (const ref of instance.ends) {
       const deviceIndex = deviceIndexById.get(ref.device);

@@ -34,8 +34,25 @@ const KIND_LABELS: Record<SignalKind, string> = {
 // Natures concernées par le défaut d'asymétrie sur une grande longueur (contrat, partie 7).
 const UNBALANCED_KINDS: readonly SignalKind[] = ['mic', 'line', 'instrument'];
 
+// Natures de signal qu'une entrée admet sans défaut : celles de sa liste « accepts » quand elle en
+// a une, sinon sa seule nature (contrat, partie 8, point 28 ; D-035).
+function admittedKinds(port: ModelPort): readonly SignalKind[] {
+  return port.def.accepts ?? [port.def.signal];
+}
+
+// Écrit une liste de natures en français : « micro », « instrument ou ligne », « micro, instrument
+// ou ligne ».
+function kindList(kinds: readonly SignalKind[]): string {
+  const labels = kinds.map((kind) => KIND_LABELS[kind]);
+  const last = labels.pop();
+  if (last === undefined) {
+    return '';
+  }
+  return labels.length === 0 ? last : `${labels.join(', ')} ou ${last}`;
+}
+
 function levelMismatches(model: Model, networks: Networks): Finding[] {
-  // Nature inadaptée reçue par chaque entrée active : la première trouvée suffit au message.
+  // Nature non admise reçue par chaque entrée active : la première trouvée suffit au message.
   const received = new Map<number, SignalKind>();
   for (const network of networks.list) {
     if (network.domain !== 'analog') {
@@ -51,7 +68,7 @@ function levelMismatches(model: Model, networks: Networks): Finding[] {
           port !== undefined &&
           port.isActiveInput &&
           nature !== undefined &&
-          nature !== port.def.signal &&
+          !admittedKinds(port).includes(nature) &&
           !received.has(index)
         ) {
           received.set(index, nature);
@@ -63,10 +80,16 @@ function levelMismatches(model: Model, networks: Networks): Finding[] {
   for (const [index, nature] of received) {
     const port = model.ports[index];
     if (port !== undefined) {
+      const admitted = admittedKinds(port);
+      // Une liste vide n'admet rien (le schéma du contenu la refuse).
+      const admits =
+        admitted.length === 0
+          ? "cette entrée n'admet aucun niveau"
+          : `cette entrée admet un signal de niveau ${kindList(admitted)}`;
       findings.push({
         code: 'level-mismatch',
         ports: [index],
-        message: `Niveau inadapté : une entrée ${KIND_LABELS[port.def.signal]} reçoit un signal de niveau ${KIND_LABELS[nature]}.`,
+        message: `Niveau inadapté : ${admits} et reçoit un signal de niveau ${KIND_LABELS[nature]}.`,
       });
     }
   }
