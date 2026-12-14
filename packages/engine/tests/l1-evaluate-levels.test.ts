@@ -15,6 +15,7 @@ import type { Catalog, Installation } from '@labo-sono/engine';
 import {
   BNC,
   JACK_TS,
+  PRD_ROUNDING_DB,
   RJ45,
   SPEAKER_CABLE,
   XLR,
@@ -310,7 +311,8 @@ describe('microphone : niveau acoustique, sensibilité et distance', () => {
     const out = portOf(state, 'mic-1.out');
     expect(out.unit).toBe('dBu');
     expectLevel(out.peak, -51.7654, 'niveau à vide');
-    expectLevel(out.peak, -51.8, 'valeur annoncée par le PRD');
+    // Le PRD écrit cette valeur avec une seule décimale : elle se compare à 0,1 dB près.
+    expectLevel(out.peak, -51.8, 'valeur annoncée par le PRD', PRD_ROUNDING_DB);
     expect(out.loadOhm).toBeNull();
   });
 

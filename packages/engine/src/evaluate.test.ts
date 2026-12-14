@@ -1,8 +1,15 @@
 // Tests unitaires du calcul : cas que les tests d'acceptation (tests/l1-*.test.ts) laissent
-// ouverts, et choix de conception du moteur qui ne sont pas écrits dans le contrat du lot L1.
+// ouverts. Écrits par l'agent moteur avec son code, relus et adoptés par le testeur (contrat du
+// lot L1, partie 8, point 42).
+//
+// La plupart vérifient une simplification écrite dans le contrat (partie 1.4) et dans
+// docs/DECISIONS.md (D-033) ; le commentaire de chaque test la cite. Trois tests figent un choix
+// que ni le contrat ni D-033 n'écrivent : ils portent la mention « CHOIX HORS CONTRAT » et ont
+// été signalés au chef de projet.
 //
 // Les appareils sont des DONNÉES DE TEST, choisies pour le calcul à la main ; ils ne décrivent
-// aucun appareil réel.
+// aucun appareil réel. Les valeurs attendues sont posées à la main, jamais calculées par le code
+// testé.
 import { describe, expect, it } from 'vitest';
 import type {
   CableDef,
@@ -16,6 +23,7 @@ import type {
   SignalKind,
   Stage,
 } from './domain';
+import { EngineError } from './errors';
 import { evaluate } from './evaluate';
 
 const SETTINGS: Catalog['settings'] = {
@@ -179,6 +187,12 @@ function expectJsonSafe(state: InstallationState): void {
   expect(JSON.parse(JSON.stringify(state))).toStrictEqual(state);
 }
 
+// Mots anglais qui trahissent un message non traduit (même garde-fou que les tests d'acceptation).
+const ENGLISH_WORDS =
+  /\b(invalid|unknown|request|requests|expected|missing|unsupported|must|should|cannot|not|found|error|already|mismatch)\b/i;
+
+// Contrat, partie 7, point 10 : « une boucle passive ou active ne doit jamais empêcher evaluate de
+// finir. Un signal ne repasse pas deux fois par le même port ; le résultat reste déterministe. »
 describe('boucles actives : le calcul se termine', () => {
   it("un étage rebouclé sur lui-même, sans source : aucun signal, l'état reste écrivable", () => {
     const state = evaluate(
@@ -234,12 +248,19 @@ describe('boucles actives : le calcul se termine', () => {
       installationOf(devices, links),
     );
     const last = portOf(state, `e${count}.out`);
-    // Chaque liaison de 100 Ω sur 10 kΩ perd 20 log(10000 / 10100) = -0,0864 dB : 200 liaisons.
-    expect(last.peak).toBeCloseTo(4 + count * 20 * Math.log10(10000 / 10100), 6);
-    expect(last.signals[0]?.path).toHaveLength(1 + 2 * count);
+    // 200 liaisons d'une sortie de 100 Ω sur une entrée de 10 kΩ (la source, puis 199 étages) ; la
+    // sortie du dernier étage est à vide. Valeur posée à la main :
+    //   une liaison : 20 log(10000 / 10100) = 20 × log10(0,990099) = 20 × -0,00432137 = -0,086427 dB
+    //   200 liaisons : 200 × -0,086427 = -17,2855 dB
+    //   niveau : 4 - 17,2855 = -13,2855 dBu
+    expect(last.peak).toBeCloseTo(-13.2855, 3);
+    // Chemin inclusif (partie 7, point 6) : le port de la source, puis deux ports par étage.
+    expect(last.signals[0]?.path).toHaveLength(401);
   });
 });
 
+// Contrat, partie 1.4 : « sur un chemin passif, une coupure (mute) active ouvre le chemin : rien ne
+// passe, et les ports en aval sont à l'état cut ».
 describe('coupure sur un chemin passif', () => {
   const breaker = equipment('breaker', {
     ports: [port('in', 'in', 'line'), port('out', 'out', 'line')],
@@ -283,6 +304,8 @@ describe('coupure sur un chemin passif', () => {
 });
 
 describe('domaines', () => {
+  // Contrat, partie 1.4 : « un câble entre un port analogique et un port numérique, ou vers un port
+  // sans niveau audio, ne transporte aucun signal ». La source n'est donc pas chargée : +4 dBu.
   it('un câble entre une sortie analogique et une entrée numérique ne transporte rien', () => {
     const digitalIn = equipment('digital-in', {
       ports: [port('in', 'in', 'digital'), port('out', 'out', 'line', 100)],
@@ -298,8 +321,11 @@ describe('domaines', () => {
     expect(portOf(state, 'd.out').status).toBe('absent');
   });
 
-  // Chemin analogique vers numérique sans étage « adc » : la conversion est faite à la sortie.
-  //   +4 dBu, 100 Ω sur 10 kΩ : 3,9136 dBu, qui correspond à 3,9136 - 18 = -14,0864 dBFS.
+  // Contrat, partie 1.4 : « un chemin actif qui relie un port analogique à un port numérique sans
+  // étage adc ou dac convertit quand même par l'alignement » (le schéma du contenu refuse cette
+  // description, partie 8, point 35).
+  //   +4 dBu, 100 Ω sur 10 kΩ : 4 - 0,0864 = +3,9136 dBu, ce qui correspond à
+  //   3,9136 - 18 = -14,0864 dBFS.
   it('un chemin qui change de domaine sans étage de conversion est converti à sa sortie', () => {
     const converter = equipment('converter', {
       ports: [port('in', 'in', 'line', 10000), port('out', 'out', 'digital')],
@@ -314,7 +340,11 @@ describe('domaines', () => {
   });
 });
 
+// Contrat, partie 1.4 : « une sortie sans impédance déclarée est une source de tension parfaite
+// (0 Ω) ; une entrée sans impédance déclarée ne charge pas le réseau ».
 describe('impédances absentes ou nulles', () => {
+  // Source parfaite sur 10 kΩ : aucune perte, +4 dBu. La charge vue reste celle de l'entrée
+  // (partie 7, point 4). Une charge de 10 kΩ n'est pas inférieure à 5 × 0 Ω : pas de défaut.
   it('une source sans impédance déclarée ne perd rien, et ne porte jamais le défaut d’impédance', () => {
     const state = evaluate(
       catalogOf([source('ideal'), stage('unity')]),
@@ -336,7 +366,12 @@ describe('impédances absentes ou nulles', () => {
   });
 
   // Une source de 100 Ω en parallèle avec une source parfaite (0 Ω) : la source parfaite impose sa
-  // tension, le signal de l'autre disparaît. Aucune valeur infinie dans l'état.
+  // tension (+4 dBu), et la source de 100 Ω débite dans 0 Ω (partie 7, point 4 : loadOhm compte
+  // l'impédance des autres sorties du réseau).
+  //
+  // CHOIX HORS CONTRAT : le signal de la source court-circuitée, dont le niveau serait infiniment
+  // bas, est retiré de la liste des signaux. Le contrat demande seulement un état sérialisable
+  // (ni valeur infinie ni NaN) ; il ne dit pas ce que devient un tel signal, et D-033 non plus.
   it('une source court-circuitée par une source parfaite ne laisse aucun signal', () => {
     const state = evaluate(
       catalogOf([source('player', 100), source('ideal'), hub('join', ['a', 'b'], ['out'])]),
@@ -352,6 +387,8 @@ describe('impédances absentes ou nulles', () => {
   });
 });
 
+// Contrat, partie 1.4 : « un micro capte une seule source acoustique : placé devant plusieurs
+// sources, il capte la plus forte à sa capsule ».
 describe('micro placé devant plusieurs sources', () => {
   // Micro de 2 mV/Pa. Voix de 94 dB SPL à 1 m : placée à 1 m (94 dB SPL à la capsule) et à 0,5 m
   // (94 + 6,02 = 100,02 dB SPL). Le micro capte la plus forte : la seconde.
@@ -375,11 +412,36 @@ describe('micro placé devant plusieurs sources', () => {
     };
     const out = portOf(evaluate(catalogOf([microphone]), installation), 'm.out');
     expect(out.signals.map((signal) => signal.origin)).toEqual(['near']);
-    // -51,7654 dBu à 94 dB SPL, plus 6,0206 dB.
+    // 2 mV/Pa à 94 dB SPL : 20 log(0,002 / 0,775) = -51,7654 dBu ; à 0,5 m : +20 log(2) =
+    // +6,0206 dB ; -51,7654 + 6,0206 = -45,7448 dBu.
     expect(out.peak).toBeCloseTo(-45.7448, 3);
   });
 });
 
+// Erreur levée volontairement par le moteur : message en français, sans mot anglais. Le texte
+// exact du message n'est pas vérifié : c'est un détail de rédaction du moteur.
+function expectEngineError(run: () => unknown): void {
+  let caught: unknown;
+  try {
+    run();
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(EngineError);
+  if (!(caught instanceof EngineError)) {
+    throw new Error('une erreur du moteur est attendue');
+  }
+  expect(caught.message.trim().length).toBeGreaterThan(0);
+  expect(caught.message).not.toMatch(ENGLISH_WORDS);
+}
+
+// Contrat, partie 2.8 : « evaluate lève une erreur au message français si l'installation cite un
+// appareil, un port, un câble, un profil ou un paramètre inconnu ». Partie 8, point 29 : une
+// longueur de câble non finie est refusée.
+//
+// CHOIX HORS CONTRAT pour trois de ces cas : le contrat ne dit pas que le moteur refuse deux
+// appareils de même identifiant, un niveau de jeu absent des choix du paramètre, ni des réglages
+// du moteur incomplets. Le moteur les refuse par une erreur en français ; ces tests le figent.
 describe('valeurs inutilisables : erreur en français', () => {
   const catalog = catalogOf([source('player', 100), stage('unity')]);
 
@@ -407,13 +469,11 @@ describe('valeurs inutilisables : erreur en français', () => {
       } satisfies Installation,
     ],
   ])('%s', (_what, installation) => {
-    expect(() => evaluate(catalog, installation)).toThrow(/inutilisable|même identifiant/);
+    expectEngineError(() => evaluate(catalog, installation));
   });
 
   it('des réglages du moteur incomplets', () => {
     const broken = { ...catalog, settings: {} as Catalog['settings'] };
-    expect(() => evaluate(broken, installationOf([device('s', 'player')]))).toThrow(
-      /Valeur inutilisable/,
-    );
+    expectEngineError(() => evaluate(broken, installationOf([device('s', 'player')])));
   });
 });

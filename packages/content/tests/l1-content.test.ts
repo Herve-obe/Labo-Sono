@@ -1302,6 +1302,7 @@ describe('règle D-012 : chemins et valeurs soumises (partie 7, points 14 et 15)
       expect(accepts(sourceProfileSchema, profile([]))).toBe(false);
     });
 
+    // Contrat, partie 8, point 34 : « dans un profil, mean reste admis pour les trois plages ».
     it('« mean » couvre les trois plages ; le facteur de crête reste à couvrir', () => {
       expect(accepts(sourceProfileSchema, profile(assume('mean', 'crestDb')))).toBe(true);
       expect(accepts(sourceProfileSchema, profile(assume('mean')))).toBe(false);
@@ -1323,9 +1324,14 @@ describe('règle D-012 : chemins et valeurs soumises (partie 7, points 14 et 15)
     });
   });
 
-  describe('un chemin couvre tout ce qui se trouve sous lui', () => {
-    // Micro de test avec deux valeurs sur le port, un niveau acoustique maximal, et un
-    // transformateur de sortie dans un second appareil.
+  // Lecture resserrée après la première relecture (contrat, partie 8, point 34, et D-036) : un
+  // chemin d'hypothèse couvre ce qui se trouve sous lui, mais il descend au moins jusqu'à un port,
+  // un étage ou un générateur. Les chemins de groupe (« ports », « paths », « paths.0 »,
+  // « paths.0.stages », « generators ») ne sont plus admis : leur refus est vérifié dans
+  // l1-content-part8.test.ts. Les tests ci-dessous affirmaient la lecture large ; ils ne gardent
+  // que les chemins admis.
+  describe('un chemin couvre tout ce qui se trouve sous lui, à partir du port, de l’étage ou du générateur', () => {
+    // Micro de test avec deux valeurs sur le port et un niveau acoustique maximal.
     const twoValues = (assumptions: JsonObject[]): JsonObject => ({
       ...TEST_MIC,
       ports: [micPort({ impedanceOhm: 200 })],
@@ -1337,19 +1343,22 @@ describe('règle D-012 : chemins et valeurs soumises (partie 7, points 14 et 15)
       expect(accepts(equipmentSchema, twoValues(assume('ports.out', 'generators.0')))).toBe(true);
     });
 
-    it('« generators.0 » et « generators » couvrent le niveau acoustique maximal', () => {
-      expect(accepts(equipmentSchema, twoValues(assume('ports.out', 'generators')))).toBe(true);
+    it('« generators.0 » couvre le niveau acoustique maximal', () => {
+      expect(accepts(equipmentSchema, twoValues(assume('ports.out', 'generators.0')))).toBe(true);
       expect(accepts(equipmentSchema, twoValues(assume('ports.out')))).toBe(false);
+      expect(accepts(equipmentSchema, twoValues(assume('generators.0')))).toBe(false);
     });
 
-    it('« paths.0.stages » et « paths.0 » couvrent tous les étages du chemin', () => {
+    it('« paths.0.stages.<rang> » couvre la valeur de l’étage ; chaque étage chiffré est couvert', () => {
       const stages = [
         { kind: 'gain', db: 6 },
         { kind: 'gain', db: 20 },
       ];
-      expect(accepts(equipmentSchema, fixedGain(assume('paths.0.stages'), stages))).toBe(true);
-      expect(accepts(equipmentSchema, fixedGain(assume('paths.0'), stages))).toBe(true);
+      expect(
+        accepts(equipmentSchema, fixedGain(assume('paths.0.stages.0', 'paths.0.stages.1'), stages)),
+      ).toBe(true);
       expect(accepts(equipmentSchema, fixedGain(assume('paths.0.stages.0'), stages))).toBe(false);
+      expect(accepts(equipmentSchema, fixedGain(assume('paths.0.stages.1'), stages))).toBe(false);
     });
 
     it("un chemin ne couvre pas ce qui se trouve à côté de lui : « ports.out » n'atteint pas un autre port", () => {
@@ -1483,13 +1492,16 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
     ).toBe(false);
   });
 
-  it('une référence couvre, elle aussi, tout ce qui se trouve sous son chemin', () => {
+  // Lecture resserrée (contrat, partie 8, point 33, et D-036) : « un rattachement désigne une
+  // valeur feuille, jamais un groupe ». Ce test affirmait l'inverse (« ports.out » couvrait le
+  // niveau nominal) ; il vérifie désormais le refus.
+  it('une référence désigne une valeur feuille : « ports.out » seul est refusé', () => {
     expect(
       accepts(
         equipmentSchema,
         lineStage({ assumptions: [], references: [reference('ports.out', LINE_LEVELS)] }),
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('hypothèses et références se complètent : chacune couvre une valeur', () => {
@@ -1527,7 +1539,9 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
   });
 
   describe('dans un profil de source', () => {
-    // Source électrique de test au niveau ligne du PRD ; le facteur de crête reste une hypothèse.
+    // Source électrique de test dont le niveau moyen à l'effort moyen est le niveau ligne
+    // professionnel du PRD (+4 dBu) ; les deux autres plages et le facteur de crête restent des
+    // hypothèses.
     const profile = (extra: JsonObject): JsonObject => ({
       id: 'test-player',
       label: 'Lecteur de test',
@@ -1535,23 +1549,45 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
       unit: 'dBu',
       mean: { low: -6, medium: 4, high: 14 },
       crestDb: 12,
-      assumptions: [{ path: 'crestDb', note: 'Valeur de test.' }],
+      assumptions: [
+        { path: 'mean.low', note: 'Valeur de test.' },
+        { path: 'mean.high', note: 'Valeur de test.' },
+        { path: 'crestDb', note: 'Valeur de test.' },
+      ],
       ...extra,
     });
 
-    it('sans référence, les niveaux moyens non couverts font refuser le profil', () => {
+    it('sans référence, le niveau moyen non couvert fait refuser le profil', () => {
       expect(accepts(sourceProfileSchema, profile({}))).toBe(false);
     });
 
-    it('une référence existante sur « mean » couvre les trois plages', () => {
+    // Lecture resserrée (contrat, partie 8, point 33) : le rattachement désigne la plage, valeur
+    // feuille (« mean.medium »), et non le groupe « mean ». Ce test rattachait les trois plages
+    // d'un coup, dont deux (-6 et +14 dBu) ne sont pas des grandeurs de la valeur de référence.
+    it('une référence existante sur « mean.medium » couvre cette plage', () => {
       expect(
-        accepts(sourceProfileSchema, profile({ references: [reference('mean', LINE_LEVELS)] })),
+        accepts(
+          sourceProfileSchema,
+          profile({ references: [reference('mean.medium', LINE_LEVELS)] }),
+        ),
       ).toBe(true);
+    });
+
+    it('une référence sur le groupe « mean » est refusée', () => {
+      expect(
+        accepts(
+          sourceProfileSchema,
+          profile({
+            assumptions: [{ path: 'crestDb', note: 'Valeur de test.' }],
+            references: [reference('mean', LINE_LEVELS)],
+          }),
+        ),
+      ).toBe(false);
     });
 
     it('une référence vers un identifiant inconnu est refusée', () => {
       expect(
-        accepts(sourceProfileSchema, profile({ references: [reference('mean', UNKNOWN)] })),
+        accepts(sourceProfileSchema, profile({ references: [reference('mean.medium', UNKNOWN)] })),
       ).toBe(false);
     });
   });

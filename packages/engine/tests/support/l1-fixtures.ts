@@ -27,8 +27,15 @@ import type {
   SourceProfile,
 } from '@labo-sono/engine';
 
-// Tolérance du lot L1 (PRD, section 11) : 0,1 dB.
+// Tolérance des tests unitaires du moteur : 0,001 dB (contrat, partie 8, point 39). Les valeurs
+// attendues sont posées à la main avec quatre décimales : leur arrondi pèse 0,00005 dB au plus.
+// Le critère du PRD (section 11 : « 50 cas retrouvés à 0,1 dB près ») reste celui des 50 cas de
+// référence, vérifiés dans packages/content/tests/reference-cases.test.ts.
 export const TOLERANCE_DB = 0.001;
+
+// Écart admis quand la valeur attendue est celle qu'annonce le PRD, écrite avec une seule décimale
+// (« environ -51,8 dBu »).
+export const PRD_ROUNDING_DB = 0.1;
 
 // Réglages du moteur : valeurs du contrat (partie 2.2), elles-mêmes tirées du PRD et des réponses
 // d'Hervé (D-028).
@@ -418,8 +425,9 @@ export function passiveDi(id: string, ratio: number): EquipmentDef {
 }
 
 // Splitter passif : « in » vers « direct » par un fil, « in » vers « iso » par un transformateur
-// 1:1. Les deux chemins sont transparents (la nature du signal ne change pas).
-export function splitter(id: string): EquipmentDef {
+// de rapport « isoRatio »:1 (1:1 par défaut). Les deux chemins sont transparents (la nature du
+// signal ne change pas).
+export function splitter(id: string, isoRatio = 1): EquipmentDef {
   const port = (portId: string, direction: 'in' | 'out'): PortDef => ({
     id: portId,
     label: portId,
@@ -443,9 +451,64 @@ export function splitter(id: string): EquipmentDef {
         to: 'iso',
         coupling: 'passive',
         transparent: true,
-        stages: [{ kind: 'transformer', ratio: 1 }],
+        stages: [{ kind: 'transformer', ratio: isoRatio }],
       },
     ],
+    generators: [],
+    phantomSupplies: [],
+    assumptions: [],
+  };
+}
+
+interface PassiveBoxOptions {
+  id: string;
+  inSignal?: SignalKind;
+  outSignal?: SignalKind;
+  // Absent : le chemin n'est pas transparent (le signal prend la nature du port de sortie).
+  transparent?: boolean;
+  stages?: EquipmentDef['paths'][number]['stages'];
+}
+
+// Boîtier passif à une entrée « in » (XLR femelle) et une sortie « out » (XLR mâle), symétriques,
+// reliées par un seul chemin passif. Sert aux adaptateurs de test : inverseur de polarité,
+// atténuateur en ligne, boîtier non transparent sans transformateur.
+export function passiveBox(options: PassiveBoxOptions): EquipmentDef {
+  const path: EquipmentDef['paths'][number] = {
+    from: 'in',
+    to: 'out',
+    coupling: 'passive',
+    stages: options.stages ?? [],
+  };
+  if (options.transparent !== undefined) {
+    path.transparent = options.transparent;
+  }
+  return {
+    id: options.id,
+    family: 'transport',
+    label: `Boîtier passif de test ${options.id}`,
+    ports: [
+      {
+        id: 'in',
+        label: 'Entrée',
+        connector: 'xlr3',
+        gender: 'female',
+        direction: 'in',
+        signal: options.inSignal ?? 'mic',
+        balanced: true,
+      },
+      {
+        id: 'out',
+        label: 'Sortie',
+        connector: 'xlr3',
+        gender: 'male',
+        direction: 'out',
+        signal: options.outSignal ?? options.inSignal ?? 'mic',
+        balanced: true,
+      },
+    ],
+    params: [],
+    behavior: 'test-passive-box',
+    paths: [path],
     generators: [],
     phantomSupplies: [],
     assumptions: [],
@@ -595,6 +658,32 @@ export function withoutBalanced(def: EquipmentDef, portId: string, id: string): 
   };
 }
 
+// Port qui déclare les natures de signal qu'il admet (contrat, partie 2.2 et partie 8, point 28).
+// Le champ « accepts » est écrit ici d'après le contrat, avant que le type PortDef du moteur ne le
+// porte : ce type-ci reste affectable à PortDef, avant comme après.
+export type PortWithAccepts = PortDef & { accepts?: SignalKind[] };
+
+// Copie d'un équipement, sous un autre identifiant, dont le port « portId » déclare la liste
+// « accepts » des natures de signal qu'il admet.
+export function withAccepts(
+  def: EquipmentDef,
+  portId: string,
+  accepts: SignalKind[],
+  id: string,
+): EquipmentDef {
+  return {
+    ...def,
+    id,
+    ports: def.ports.map((port): PortDef => {
+      if (port.id !== portId) {
+        return port;
+      }
+      const copy: PortWithAccepts = { ...port, accepts: [...accepts] };
+      return copy;
+    }),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Câbles
 // ---------------------------------------------------------------------------------------------
@@ -675,6 +764,12 @@ export function catalogOf(
   return { equipment, cables, sourceProfiles, settings: SETTINGS };
 }
 
+// Copie d'un catalogue dont certains réglages du moteur diffèrent de SETTINGS : sert à prouver que
+// le moteur lit chaque réglage au lieu de l'écrire en dur (contrat, partie 8, point 40).
+export function withSettings(catalog: Catalog, overrides: Partial<EngineSettings>): Catalog {
+  return { ...catalog, settings: { ...catalog.settings, ...overrides } };
+}
+
 export function device(
   id: string,
   def: string,
@@ -751,7 +846,7 @@ export function signalOf(port: PortState, origin: string): SignalAtPort {
   return signal;
 }
 
-// Compare un niveau calculé à sa valeur posée à la main, à 0,1 dB près (PRD, lot L1).
+// Compare un niveau calculé à sa valeur posée à la main, à 0,001 dB près (contrat, point 39).
 export function expectLevel(
   actual: number | null,
   expected: number,

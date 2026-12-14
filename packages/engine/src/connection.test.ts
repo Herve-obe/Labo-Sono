@@ -1,5 +1,6 @@
 // Tests unitaires de la règle de branchement : cas que les tests d'acceptation
-// (tests/l1-connection.test.ts) laissent ouverts.
+// (tests/l1-connection.test.ts) laissent ouverts. Écrits par l'agent moteur avec son code, relus et
+// adoptés par le testeur (contrat du lot L1, partie 8, point 42).
 import { describe, expect, it } from 'vitest';
 import { checkConnection } from './connection';
 import type { CableInstance, Catalog, EquipmentDef, Installation } from './domain';
@@ -66,12 +67,13 @@ const INSTALLATION: Installation = {
 };
 
 describe('checkConnection', () => {
-  // L'interface garantit l'unicité des identifiants : un câble de même identifiant qu'un câble posé
-  // est ce câble lui-même, et ne se prend pas la place.
+  // Contrat, partie 7, point 8, et D-033 : l'interface garantit l'unicité des identifiants ; un
+  // câble de même identifiant qu'un câble posé est ce câble lui-même, et ne se prend pas la place.
   it("un câble déjà posé, contrôlé à nouveau, n'est pas gêné par lui-même", () => {
     expect(checkConnection(CATALOG, INSTALLATION, PLACED)).toEqual({ ok: true });
   });
 
+  // Contrat, partie 2.7 : un port ne reçoit qu'un câble.
   it('un autre câble sur les mêmes ports est refusé', () => {
     expect(checkConnection(CATALOG, INSTALLATION, { ...PLACED, id: 'c2' })).toMatchObject({
       ok: false,
@@ -79,6 +81,9 @@ describe('checkConnection', () => {
     });
   });
 
+  // Le contrat demande qu'une donnée mal formée ne lève jamais d'exception (partie 7, point 12).
+  // CHOIX HORS CONTRAT : le motif rendu pour un câble sans extrémités est « unknown-reference » ;
+  // le contrat ne nomme pas le motif de ce cas.
   it('un câble sans ses deux extrémités est refusé, sans exception', () => {
     const broken = { ...PLACED, id: 'c3', ends: [] } as unknown as CableInstance;
     expect(checkConnection(CATALOG, INSTALLATION, broken)).toMatchObject({
