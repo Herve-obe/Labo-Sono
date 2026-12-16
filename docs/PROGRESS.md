@@ -4,17 +4,17 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 
 ## Vue d'ensemble
 
-| Lot                 | Contenu (PRD, section 11)                                                                       | Branche             | État                             |
-| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------- | -------------------------------- |
-| L0 Socle            | Dépôt, intégration continue, PWA vide déployée, schémas de données                              | `lot/L0-socle`      | validé                           |
-| L1 Moteur de signal | Graphe, ports typés, câbles, propagation des niveaux, défauts électriques                       | `lot/L1-moteur`     | livré (en attente de validation) |
-| L2 Plateau          | Vue Plateau, palette, câblage à la souris, sondes, annuler, export et import                    | `lot/L2-plateau`    | à faire                          |
-| L3 Console A1       | Moteur de mixage commun et surface petite analogique                                            | `lot/L3-console-a1` | à faire                          |
-| L4 Console N1       | Patch logiciel, couches, tranche sélectionnée, scènes, stagebox, synchronisation                | `lot/L4-console-n1` | à faire                          |
-| L5 Diffusion        | Processeur, amplis, enceintes, SPL, charge, larsen simplifié                                    | `lot/L5-diffusion`  | à faire                          |
-| L6 Exercices        | Générateur, pannes, exigences, correction, 5 niveaux, 2 modules, exercices guidés, bacs à sable | `lot/L6-exercices`  | à faire                          |
-| L7 Examen           | Portage du mode examen du Labo Réseau Audio                                                     | `lot/L7-examen`     | à faire                          |
-| L8 Finition         | Mémo, accessibilité, performances, test avec 3 à 5 étudiants                                    | `lot/L8-finition`   | à faire                          |
+| Lot                 | Contenu (PRD, section 11)                                                                       | Branche             | État    |
+| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------- | ------- |
+| L0 Socle            | Dépôt, intégration continue, PWA vide déployée, schémas de données                              | `lot/L0-socle`      | validé  |
+| L1 Moteur de signal | Graphe, ports typés, câbles, propagation des niveaux, défauts électriques                       | `lot/L1-moteur`     | validé  |
+| L2 Plateau          | Vue Plateau, palette, câblage à la souris, sondes, annuler, export et import                    | `lot/L2-plateau`    | à faire |
+| L3 Console A1       | Moteur de mixage commun et surface petite analogique                                            | `lot/L3-console-a1` | à faire |
+| L4 Console N1       | Patch logiciel, couches, tranche sélectionnée, scènes, stagebox, synchronisation                | `lot/L4-console-n1` | à faire |
+| L5 Diffusion        | Processeur, amplis, enceintes, SPL, charge, larsen simplifié                                    | `lot/L5-diffusion`  | à faire |
+| L6 Exercices        | Générateur, pannes, exigences, correction, 5 niveaux, 2 modules, exercices guidés, bacs à sable | `lot/L6-exercices`  | à faire |
+| L7 Examen           | Portage du mode examen du Labo Réseau Audio                                                     | `lot/L7-examen`     | à faire |
+| L8 Finition         | Mémo, accessibilité, performances, test avec 3 à 5 étudiants                                    | `lot/L8-finition`   | à faire |
 
 ## L0 Socle
 
@@ -43,7 +43,7 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 
 **Critère d'acceptation du PRD** : 50 cas calculés à la main retrouvés à 0,1 dB près.
 
-**État** : livré le 14/12/2026, en attente de la validation d'Hervé. Les 50 cas du cahier sont retrouvés à 0,1 dB près, par les tests et dans le banc d'essai de l'aperçu déployé. 1405 tests unitaires et 404 parcours au vert. Trois passes de relecture ; le contrôle final valide la fusion, réserves non bloquantes consignées (D-039). Trois confirmations de valeurs sont demandées à Hervé (`docs/lots/L1-hypotheses.md`, partie 7), ainsi qu'un avis sur trois conséquences des valeurs validées (O-15).
+**État** : validé par Hervé le 16/12/2026 (D-040), fusionné dans `main`. Les 50 cas du cahier sont retrouvés à 0,1 dB près, par les tests et dans le banc d'essai. 1405 tests unitaires et 404 parcours au vert. Trois passes de relecture (D-039). Les trois valeurs à confirmer le sont. Restent à trancher, au début du lot L2, les trois conséquences des valeurs validées (O-15).
 
 ### Périmètre proposé
 
@@ -70,7 +70,7 @@ Reporté aux lots qui le portent dans le PRD : moteur de mixage (L3), synchronis
 | 5   | Contenu : schémas enrichis (comportement, paramètres, profils de source), règle « valeur sourcée ou hypothèse », catalogue du lot                                                                                                        | contenu                         | Tout fichier validé par son schéma ; aucune valeur chiffrée sans source ni marque d'hypothèse (D-012) | fait, relu                                                                                                                               |
 | 6   | Interface : protocole du Web Worker étendu, banc d'essai provisoire affichant les 50 cas (attendu, calculé, écart)                                                                                                                       | interface                       | Les 50 cas s'affichent au vert dans la version déployée ; captures à 1280 × 720 et 1920 × 1080        | fait, relu ; 50 cas sur 50 dans l'aperçu déployé                                                                                         |
 | 7   | Relecture de la branche entière, puis corrections                                                                                                                                                                                        | relecteur                       | Fusion validée                                                                                        | fait : trois passes (moteur et contenu ; interface ; contrôle final), fusion validée sous réserve, réserves levées ou consignées (D-039) |
-| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                                                                                                                                | chef-de-projet                  | Hervé valide la version déployée                                                                      | livré le 14/12/2026, en attente de la validation d'Hervé                                                                                 |
+| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                                                                                                                                | chef-de-projet                  | Hervé valide la version déployée                                                                      | fait : livré le 14/12/2026, validé par Hervé le 16/12/2026                                                                               |
 | 9   | Version locale : tests d'acceptation en `file://` (ouverture, moteur prêt, état « Version locale », aucune requête réseau)                                                                                                               | testeur                         | Tests en échec avant le code                                                                          | fait                                                                                                                                     |
 | 10  | Version locale : construction `build:local` d'un fichier unique `labo-sono.html`, à partir de `docs/lots/essais/version-locale.patch`                                                                                                    | interface                       | Tests de la tâche 9 au vert ; la PWA est inchangée                                                    | fait, relu (fichier d'environ 0,75 Mo)                                                                                                   |
 | 11  | Version locale : l'intégration continue construit le fichier et le publie sur le site GitHub Pages, avec un lien de téléchargement                                                                                                       | chef-de-projet                  | Le fichier se télécharge depuis le site et s'ouvre par double-clic                                    | fait : `pnpm build` produit le site complet (D-032) ; fichier téléchargé depuis l'aperçu et ouvert depuis le disque                      |

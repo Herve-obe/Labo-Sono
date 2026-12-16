@@ -196,9 +196,9 @@ Précisions ajoutées après les relectures du 14/12/2026 :
 - Le clavier sort un signal de niveau ligne, asymétrique. L'entrée de la boîte de direct active admet les niveaux instrument et ligne (D-035).
 - Le moteur refuse un réglage hors des bornes de son appareil et une longueur de câble négative (D-037).
 
-## 7. Trois points à confirmer par Hervé
+## 7. Trois points confirmés par Hervé le 16/12/2026
 
-Aucun ne bloque le moteur : ce sont des valeurs du catalogue, modifiables dans un fichier de données.
+Hervé a confirmé les trois lectures retenues (D-040) : les repères de batterie sont des niveaux de crête ; le dynamique chant garde 1,85 mV/Pa ; le micro cravate garde 19 mV/Pa. Les questions posées sont gardées ci-dessous pour mémoire.
 
 1. **Batterie : crête ou moyenne ?** Tes repères (caisse claire 115 à 120, tom 105 à 110, cymbale 105, grosse caisse 140 à la peau) sont-ils des niveaux de crête, ou des niveaux moyens auxquels s'ajoute la crête ? **Lecture retenue en attendant : crête.** Elle recoupe la valeur publiée (120 dB crête à 1 m pour une caisse claire) et donne des niveaux plausibles en sortie de micro (partie 5). L'autre lecture donne jusqu'à +19 dBu en sortie de micro.
 2. **Dynamique chant : 1,85 ou 1,6 mV/Pa ?** La fiche de gamme et la page produit du fabricant donnent -54,5 dBV/Pa (1,85 mV/Pa) ; sa notice en ligne de 2024 donne -56,0 dBV/Pa (1,6 mV/Pa), qui est aussi la valeur de son dynamique instrument. **Valeur retenue en attendant : 1,85 mV/Pa.** L'écart est de 1,5 dB.

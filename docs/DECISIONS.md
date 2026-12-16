@@ -230,7 +230,7 @@ Réponses d'Hervé au plan du lot L1.
 ### D-031 : niveaux des éléments de batterie relevés
 
 - **Décision d'Hervé** : les niveaux proposés étaient trop bas. Repères donnés : caisse claire jouée fort 115, voire 120 dB SPL ; tom 105 à 110 dB SPL ; cymbale (de type china) 105 dB SPL ; grosse caisse 140 dB SPL à la sortie de la peau de résonance.
-- **Lecture retenue par le chef de projet, à confirmer par Hervé** : ces repères sont des niveaux de crête, à 1 m pour la caisse claire, le tom et la cymbale, et au contact de la peau (0,05 m) pour la grosse caisse, soit 114 dB à 1 m par la loi en 1/r. Le niveau moyen s'en déduit par un facteur de crête de 20 dB, hypothèse sans source. Motif : cette lecture recoupe la valeur publiée de 120 dB crête à 1 m pour une caisse claire et donne des niveaux plausibles en sortie de micro ; l'autre lecture (repères pris comme niveaux moyens) donne jusqu'à +19 dBu en sortie de micro. Question posée à Hervé le 14/12/2026, avec deux autres confirmations (sensibilité du dynamique chant, versions des micros cravate) : `docs/lots/L1-hypotheses.md`, partie 7.
+- **Lecture retenue par le chef de projet, confirmée par Hervé le 16/12/2026 (D-040)** : ces repères sont des niveaux de crête, à 1 m pour la caisse claire, le tom et la cymbale, et au contact de la peau (0,05 m) pour la grosse caisse, soit 114 dB à 1 m par la loi en 1/r. Le niveau moyen s'en déduit par un facteur de crête de 20 dB, hypothèse sans source. Motif : cette lecture recoupe la valeur publiée de 120 dB crête à 1 m pour une caisse claire et donne des niveaux plausibles en sortie de micro ; l'autre lecture (repères pris comme niveaux moyens) donne jusqu'à +19 dBu en sortie de micro. Question posée à Hervé le 14/12/2026, avec deux autres confirmations (sensibilité du dynamique chant, versions des micros cravate) : `docs/lots/L1-hypotheses.md`, partie 7.
 
 ### D-032 : banc d'essai et version locale, choix de réalisation
 
@@ -299,6 +299,14 @@ Après la première relecture (14/12/2026), deux cas ne sont plus traités en si
 - **Corrigé après le contrôle final** : section « Simplifications retenues » de `docs/lots/L1-hypotheses.md` complétée ; écriture des additions dans le cahier (« - 0,83 » au lieu de « -0,83 ») ; test du refus de rattacher un rapport de transformateur ; note du catalogue qui citait un numéro de lot.
 - **Accepté sans correction** : l'appel du contrôle d'unité par le banc n'a pas de test propre, et les annonces aux lecteurs d'écran du banc ne sont pas prouvées par un parcours. Le banc est provisoire et disparaît au lot L2 (D-025).
 - **Reporté** : voir O-17 et O-18.
+
+## 16/12/2026
+
+### D-040 : lot L1 validé par Hervé
+
+- **Décision d'Hervé** : le lot L1 est validé. Les sept étapes de la procédure de test sont concluantes, y compris la version locale ouverte sans connexion. Essais refaits par Hervé sous Firefox : tous concluants.
+- **Valeurs confirmées** : les repères de batterie de D-031 sont des niveaux de crête ; le micro dynamique chant garde 1,85 mV/Pa ; le micro cravate garde 19 mV/Pa (D-030). Aucune donnée ne change : c'étaient les lectures retenues.
+- **Suite** : la branche `lot/L1-moteur` est fusionnée dans `main`. Les trois conséquences des valeurs validées (O-15 : défaut d'impédance sur le splitter passif, sources de niveau ligne jugées « trop faible », 48 V manquant sur un micro non relié) n'ont pas reçu de réponse ; elles sont reposées au début du lot L2.
 
 ## Points ouverts pour les lots suivants
 
