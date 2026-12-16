@@ -45,7 +45,7 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 
 **État** : validé par Hervé le 16/12/2026 (D-040), fusionné dans `main`. Les 50 cas du cahier sont retrouvés à 0,1 dB près, par les tests et dans le banc d'essai. 1405 tests unitaires et 404 parcours au vert. Trois passes de relecture (D-039). Les trois valeurs à confirmer le sont. Restent à trancher, au début du lot L2, les trois conséquences des valeurs validées (O-15).
 
-### Périmètre proposé
+### Périmètre
 
 Dans le lot L1 (PRD, sections 4 et 6) :
 
@@ -97,9 +97,9 @@ Diffusion par GitHub seulement, avec une version locale (D-020, D-026) ; valeurs
 
 **Critère d'acceptation du PRD** : une chaîne micro, DI, ampli, enceinte se câble à la souris en moins de 2 min.
 
-**État** : plan soumis à Hervé le 16/12/2026. Aucun test ni code avant ses réponses.
+**État** : plan accepté par Hervé le 16/12/2026 (D-041). Contrat du lot écrit, en projet (`docs/lots/L2-contrat.md`). Recherche des valeurs des équipements ajoutés en cours ; elles seront soumises à Hervé avant l'écriture des données. Aucun test ni code avant sa validation.
 
-### Périmètre proposé
+### Périmètre
 
 Dans le lot L2 (PRD, sections 4 et 9) :
 
@@ -117,21 +117,23 @@ Dans le lot L2 (PRD, sections 4 et 9) :
 
 Reporté aux lots qui le portent dans le PRD : surfaces de console (L3, L4), vue Racks avec faces avant, charge des amplis, SPL au point d'écoute et larsen (L5), exercices et panneau Diagnostic du mode formateur (L6).
 
-### Découpage prévu (à confirmer après les réponses d'Hervé)
+### Découpage
 
-| #   | Tâche                                                                                                                         | Agent                 | Critère d'acceptation                                                                                            | État    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- | ------- |
-| 1   | Contrat du lot (`docs/lots/L2-contrat.md`) : document d'installation, positions, sauvegarde, historique, identifiants de test | chef-de-projet        | Chaque agent peut travailler seul à partir du contrat                                                            | à faire |
-| 2   | Valeurs des équipements ajoutés (`docs/lots/L2-hypotheses.md`) : ampli, enceintes, entrées, transport                         | chef-de-projet, Hervé | Hervé a validé les valeurs avant l'écriture des données                                                          | à faire |
-| 3   | Tests d'acceptation écrits avant le code                                                                                      | testeur               | Parcours du critère du PRD chronométré, câblage, sondes, annuler, export et import ; tous en échec avant le code | à faire |
-| 4   | Moteur : règles d'état revues (O-15), faisabilité des longueurs, actions sur le document, historique                          | moteur                | Tests de la tâche 3 au vert ; moteur toujours déterministe                                                       | à faire |
-| 5   | Contenu : catalogue du lot, gabarit de plan, règle D-012 resserrée (O-18)                                                     | contenu               | Tout fichier validé par son schéma                                                                               | à faire |
-| 6   | Interface : vue Plateau, palette, câblage, inspecteur, sondes, annuler, export et import                                      | interface             | Tests de la tâche 3 au vert ; captures à 1280 × 720 et 1920 × 1080                                               | à faire |
-| 7   | Relecture de la branche entière, puis corrections                                                                             | relecteur             | Fusion validée                                                                                                   | à faire |
-| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                     | chef-de-projet        | Hervé valide la version déployée                                                                                 | à faire |
+| #   | Tâche                                                                                                                         | Agent                 | Critère d'acceptation                                                                                            | État         |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1   | Contrat du lot (`docs/lots/L2-contrat.md`) : document d'installation, positions, sauvegarde, historique, identifiants de test | chef-de-projet        | Chaque agent peut travailler seul à partir du contrat                                                            | projet écrit |
+| 2   | Valeurs des équipements ajoutés (`docs/lots/L2-hypotheses.md`) : ampli, enceintes, entrées, transport                         | chef-de-projet, Hervé | Hervé a validé les valeurs avant l'écriture des données                                                          | en cours     |
+| 3   | Tests d'acceptation écrits avant le code                                                                                      | testeur               | Parcours du critère du PRD chronométré, câblage, sondes, annuler, export et import ; tous en échec avant le code | à faire      |
+| 4   | Moteur : règles d'état revues (O-15), faisabilité des longueurs, actions sur le document, historique                          | moteur                | Tests de la tâche 3 au vert ; moteur toujours déterministe                                                       | à faire      |
+| 5   | Contenu : catalogue du lot, gabarit de plan, règle D-012 resserrée (O-18)                                                     | contenu               | Tout fichier validé par son schéma                                                                               | à faire      |
+| 6   | Interface : vue Plateau, palette, câblage, inspecteur, sondes, annuler, export et import                                      | interface             | Tests de la tâche 3 au vert ; captures à 1280 × 720 et 1920 × 1080                                               | à faire      |
+| 7   | Relecture de la branche entière, puis corrections                                                                             | relecteur             | Fusion validée                                                                                                   | à faire      |
+| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                     | chef-de-projet        | Hervé valide la version déployée                                                                                 | à faire      |
 
-### Questions posées à Hervé (16/12/2026)
+### Réponses d'Hervé (16/12/2026, D-041)
 
-1. Chaîne du critère d'acceptation : le PRD écrit « micro, DI, ampli, enceinte », alors qu'aucune console n'existe avant le lot L3.
-2. Périmètre du catalogue du lot L2.
-3. Les trois conséquences des valeurs validées au lot L1 (O-15).
+1. Chaîne du critère d'acceptation : un micro chant et une guitare avec sa boîte de direct, deux entrées micro génériques, un ampli 2 canaux, deux enceintes passives. Accepté.
+2. Catalogue du lot L2 : entrées RCA, mini-jack et instrument, ordinateur, boîtier de scène et multipaire analogiques, splitter actif, ampli 2 canaux, enceintes passive et active, retour. Accepté.
+3. Charge trop faible pour la source (splitter passif) : avertissement, et plus défaut.
+4. État « trop faible » : jugé seulement après le premier étage de gain. Accepté.
+5. Alimentation 48 V manquante : signalée seulement quand le micro est relié à une entrée. Accepté.
