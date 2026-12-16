@@ -4,17 +4,17 @@ Mis à jour par le chef de projet à chaque étape. États possibles : à faire,
 
 ## Vue d'ensemble
 
-| Lot                 | Contenu (PRD, section 11)                                                                       | Branche             | État    |
-| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------- | ------- |
-| L0 Socle            | Dépôt, intégration continue, PWA vide déployée, schémas de données                              | `lot/L0-socle`      | validé  |
-| L1 Moteur de signal | Graphe, ports typés, câbles, propagation des niveaux, défauts électriques                       | `lot/L1-moteur`     | validé  |
-| L2 Plateau          | Vue Plateau, palette, câblage à la souris, sondes, annuler, export et import                    | `lot/L2-plateau`    | à faire |
-| L3 Console A1       | Moteur de mixage commun et surface petite analogique                                            | `lot/L3-console-a1` | à faire |
-| L4 Console N1       | Patch logiciel, couches, tranche sélectionnée, scènes, stagebox, synchronisation                | `lot/L4-console-n1` | à faire |
-| L5 Diffusion        | Processeur, amplis, enceintes, SPL, charge, larsen simplifié                                    | `lot/L5-diffusion`  | à faire |
-| L6 Exercices        | Générateur, pannes, exigences, correction, 5 niveaux, 2 modules, exercices guidés, bacs à sable | `lot/L6-exercices`  | à faire |
-| L7 Examen           | Portage du mode examen du Labo Réseau Audio                                                     | `lot/L7-examen`     | à faire |
-| L8 Finition         | Mémo, accessibilité, performances, test avec 3 à 5 étudiants                                    | `lot/L8-finition`   | à faire |
+| Lot                 | Contenu (PRD, section 11)                                                                       | Branche             | État     |
+| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------- | -------- |
+| L0 Socle            | Dépôt, intégration continue, PWA vide déployée, schémas de données                              | `lot/L0-socle`      | validé   |
+| L1 Moteur de signal | Graphe, ports typés, câbles, propagation des niveaux, défauts électriques                       | `lot/L1-moteur`     | validé   |
+| L2 Plateau          | Vue Plateau, palette, câblage à la souris, sondes, annuler, export et import                    | `lot/L2-plateau`    | en cours |
+| L3 Console A1       | Moteur de mixage commun et surface petite analogique                                            | `lot/L3-console-a1` | à faire  |
+| L4 Console N1       | Patch logiciel, couches, tranche sélectionnée, scènes, stagebox, synchronisation                | `lot/L4-console-n1` | à faire  |
+| L5 Diffusion        | Processeur, amplis, enceintes, SPL, charge, larsen simplifié                                    | `lot/L5-diffusion`  | à faire  |
+| L6 Exercices        | Générateur, pannes, exigences, correction, 5 niveaux, 2 modules, exercices guidés, bacs à sable | `lot/L6-exercices`  | à faire  |
+| L7 Examen           | Portage du mode examen du Labo Réseau Audio                                                     | `lot/L7-examen`     | à faire  |
+| L8 Finition         | Mémo, accessibilité, performances, test avec 3 à 5 étudiants                                    | `lot/L8-finition`   | à faire  |
 
 ## L0 Socle
 
@@ -90,3 +90,48 @@ Reporté aux lots qui le portent dans le PRD : moteur de mixage (L3), synchronis
 ### Réponses d'Hervé au plan (10/12/2026)
 
 Diffusion par GitHub seulement, avec une version locale (D-020, D-026) ; valeurs génériques proposées avec plusieurs plages (D-021) ; seuils tirés des documents officiels, le reste demandé précisément (D-022) ; pont diviseur calculé (D-023) ; câble USB ajouté (D-024) ; banc d'essai provisoire accepté (D-025).
+
+## L2 Plateau
+
+**Contenu du PRD (section 11)** : vue Plateau, palette, câblage à la souris, sondes, annuler, export et import.
+
+**Critère d'acceptation du PRD** : une chaîne micro, DI, ampli, enceinte se câble à la souris en moins de 2 min.
+
+**État** : plan soumis à Hervé le 16/12/2026. Aucun test ni code avant ses réponses.
+
+### Périmètre proposé
+
+Dans le lot L2 (PRD, sections 4 et 9) :
+
+- plan de scène et de salle, à l'échelle, en SVG ; zoom à la molette ou au pincement, déplacement par la barre d'espace et un glisser ;
+- palette des équipements, par famille ; pose par clic ou par glisser-déposer ; déplacement, sélection, suppression ;
+- sources acoustiques posées sur le plan (voix, instruments), niveau de jeu choisi parmi les trois plages ; un micro vise une source, sa distance se règle dans l'inspecteur (de 5 cm à plusieurs mètres) ;
+- câblage : clic sur un port puis sur le port de destination, ou glisser d'un port à l'autre ; Échap ou clic dans le vide pour annuler ; le câble est choisi parmi ceux qui conviennent aux deux embases, avec une longueur ; un câble trop court pour la distance est refusé ;
+- refus de ce qui est mécaniquement impossible, avec un message ; les erreurs électriques plausibles passent et se voient ;
+- inspecteur : réglages de l'appareil (gain, atténuateur, 48 V, niveau de jeu), état de chaque port, défauts en clair ;
+- sondes posées sur un câble : niveau crête et moyen avec l'unité, état, origine et trajet du signal ;
+- annuler et rétablir ; raccourcis clavier (annuler, rétablir, changer de vue : O-8) ;
+- sauvegarde locale automatique ; export et import d'une installation en fichier, dans la PWA et dans la version locale ;
+- événements de pointeur (Pointer Events), navigation au clavier, information jamais portée par la seule couleur ;
+- retrait du banc d'essai du moteur (D-025) ; mise à jour proposée au lieu d'être imposée (O-6) ; client du Worker durci (O-17).
+
+Reporté aux lots qui le portent dans le PRD : surfaces de console (L3, L4), vue Racks avec faces avant, charge des amplis, SPL au point d'écoute et larsen (L5), exercices et panneau Diagnostic du mode formateur (L6).
+
+### Découpage prévu (à confirmer après les réponses d'Hervé)
+
+| #   | Tâche                                                                                                                         | Agent                 | Critère d'acceptation                                                                                            | État    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- | ------- |
+| 1   | Contrat du lot (`docs/lots/L2-contrat.md`) : document d'installation, positions, sauvegarde, historique, identifiants de test | chef-de-projet        | Chaque agent peut travailler seul à partir du contrat                                                            | à faire |
+| 2   | Valeurs des équipements ajoutés (`docs/lots/L2-hypotheses.md`) : ampli, enceintes, entrées, transport                         | chef-de-projet, Hervé | Hervé a validé les valeurs avant l'écriture des données                                                          | à faire |
+| 3   | Tests d'acceptation écrits avant le code                                                                                      | testeur               | Parcours du critère du PRD chronométré, câblage, sondes, annuler, export et import ; tous en échec avant le code | à faire |
+| 4   | Moteur : règles d'état revues (O-15), faisabilité des longueurs, actions sur le document, historique                          | moteur                | Tests de la tâche 3 au vert ; moteur toujours déterministe                                                       | à faire |
+| 5   | Contenu : catalogue du lot, gabarit de plan, règle D-012 resserrée (O-18)                                                     | contenu               | Tout fichier validé par son schéma                                                                               | à faire |
+| 6   | Interface : vue Plateau, palette, câblage, inspecteur, sondes, annuler, export et import                                      | interface             | Tests de la tâche 3 au vert ; captures à 1280 × 720 et 1920 × 1080                                               | à faire |
+| 7   | Relecture de la branche entière, puis corrections                                                                             | relecteur             | Fusion validée                                                                                                   | à faire |
+| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                     | chef-de-projet        | Hervé valide la version déployée                                                                                 | à faire |
+
+### Questions posées à Hervé (16/12/2026)
+
+1. Chaîne du critère d'acceptation : le PRD écrit « micro, DI, ampli, enceinte », alors qu'aucune console n'existe avant le lot L3.
+2. Périmètre du catalogue du lot L2.
+3. Les trois conséquences des valeurs validées au lot L1 (O-15).
