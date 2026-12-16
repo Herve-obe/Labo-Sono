@@ -2,32 +2,63 @@
 //
 // Le moteur tourne dans un Web Worker. Chaque requête reçoit un identifiant ; la promesse rendue
 // est tenue quand la réponse qui porte le même identifiant arrive.
-import type { EngineRequest, EngineResponse } from '@labo-sono/engine';
+import type { ConversionStep } from '@labo-sono/content';
+import type {
+  CableInstance,
+  Catalog,
+  ConnectionCheck,
+  EngineRequest,
+  EngineResponse,
+  Installation,
+  InstallationState,
+} from '@labo-sono/engine';
+import type { BenchConversionRequest, BenchConversionResponse } from './benchProtocol';
+import { EngineResponseError } from './engineResponseError';
+import { spawnEngineWorker } from './spawnWorker';
+
+// Messages échangés avec le Worker : le protocole du moteur, et le message provisoire du banc
+// d'essai (voir benchProtocol.ts).
+type WorkerRequest = EngineRequest | BenchConversionRequest;
+type WorkerResponse = EngineResponse | BenchConversionResponse;
 
 // Omit appliqué à chaque membre d'une union (le protocole s'enrichit aux lots suivants).
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 // Une requête sans son identifiant : il est attribué par le client.
-export type EngineRequestBody = DistributiveOmit<EngineRequest, 'id'>;
+export type EngineRequestBody = DistributiveOmit<WorkerRequest, 'id'>;
 
 export interface EngineClient {
   // Envoie une requête au moteur. La promesse est rompue si le Worker ne peut pas répondre.
-  send: (body: EngineRequestBody) => Promise<EngineResponse>;
+  send: (body: EngineRequestBody) => Promise<WorkerResponse>;
+  // Calcule l'état d'une installation. La promesse est rompue si le moteur répond par une erreur.
+  evaluate: (catalog: Catalog, installation: Installation) => Promise<InstallationState>;
+  // Contrôle mécanique d'un branchement. La promesse est rompue si le moteur répond par une erreur.
+  checkConnection: (
+    catalog: Catalog,
+    installation: Installation,
+    cable: CableInstance,
+  ) => Promise<ConnectionCheck>;
+  // Provisoire (banc d'essai du lot L1) : suite de conversions calculée par le moteur.
+  convert: (steps: ConversionStep[]) => Promise<number>;
   // Arrête le Worker ; les requêtes en attente sont rompues.
   dispose: () => void;
 }
 
 interface PendingRequest {
-  resolve: (response: EngineResponse) => void;
+  resolve: (response: WorkerResponse) => void;
   reject: (error: Error) => void;
 }
 
+// Erreur d'une réponse qui n'est pas celle attendue. Une réponse « error » du moteur garde son
+// message et se reconnaît à sa classe ; toute autre réponse est une faute de transport.
+function refusal(response: WorkerResponse): Error {
+  return response.type === 'error'
+    ? new EngineResponseError(response.message)
+    : new Error('Le moteur a renvoyé une réponse inattendue.');
+}
+
 export function createEngineClient(): EngineClient {
-  // L'adresse du script est calculée par Vite : elle suit le sous-dossier de déploiement.
-  const worker = new Worker(new URL('../worker/engine.worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'labo-sono-engine',
-  });
+  const worker = spawnEngineWorker();
   const pending = new Map<number, PendingRequest>();
   let nextId = 1;
   // Une fois le Worker en échec ou arrêté, toute requête est rompue avec cette erreur.
@@ -41,7 +72,7 @@ export function createEngineClient(): EngineClient {
     pending.clear();
   }
 
-  worker.addEventListener('message', (event: MessageEvent<EngineResponse>) => {
+  worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
     const response = event.data;
     const request = pending.get(response.id);
     if (request !== undefined) {
@@ -58,18 +89,47 @@ export function createEngineClient(): EngineClient {
     fail(new Error('Une réponse du moteur est illisible.'));
   });
 
-  return {
-    send(body) {
-      if (failure !== null) {
-        return Promise.reject(failure);
-      }
-      const id = nextId;
-      nextId += 1;
-      return new Promise<EngineResponse>((resolve, reject) => {
-        pending.set(id, { resolve, reject });
-        const request: EngineRequest = { ...body, id };
+  function send(body: EngineRequestBody): Promise<WorkerResponse> {
+    if (failure !== null) {
+      return Promise.reject(failure);
+    }
+    const id = nextId;
+    nextId += 1;
+    return new Promise<WorkerResponse>((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      const request: WorkerRequest = { ...body, id };
+      try {
         worker.postMessage(request);
-      });
+      } catch {
+        // La requête contient une donnée que postMessage ne sait pas copier.
+        pending.delete(id);
+        reject(new Error("La requête n'a pas pu être envoyée au moteur."));
+      }
+    });
+  }
+
+  return {
+    send,
+    async evaluate(catalog, installation) {
+      const response = await send({ type: 'evaluate', catalog, installation });
+      if (response.type !== 'state') {
+        throw refusal(response);
+      }
+      return response.state;
+    },
+    async checkConnection(catalog, installation, cable) {
+      const response = await send({ type: 'check-connection', catalog, installation, cable });
+      if (response.type !== 'connection') {
+        throw refusal(response);
+      }
+      return response.result;
+    },
+    async convert(steps) {
+      const response = await send({ type: 'bench-conversion', steps });
+      if (response.type !== 'bench-conversion-result') {
+        throw refusal(response);
+      }
+      return response.value;
     },
     dispose() {
       worker.terminate();

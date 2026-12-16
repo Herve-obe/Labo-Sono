@@ -87,9 +87,11 @@ describe('version du moteur', () => {
 });
 
 describe('listes de constantes du domaine (PRD, section 4)', () => {
-  it('CONNECTORS reprend les 11 connecteurs des câbles du PRD', () => {
+  // Test retouché au lot L1 : le contrat du lot L1 (partie 2.1, D-024) ajoute trois connecteurs USB
+  // « à la fin », sans changer l'ordre existant. La liste du lot L0 (11 connecteurs) reste en tête.
+  it('CONNECTORS reprend les 11 connecteurs des câbles du PRD, puis les 3 connecteurs USB (D-024)', () => {
     // PRD, section 4 : XLR 3 points, jack 6,35 TRS et TS, mini-jack 3,5, RCA, speakON NL2 et NL4,
-    // RJ45 et etherCON, BNC, multipaire.
+    // RJ45 et etherCON, BNC, multipaire. D-024 : câble USB ajouté à la liste des câbles.
     expect(CONNECTORS).toEqual([
       'xlr3',
       'jack635-trs',
@@ -102,6 +104,9 @@ describe('listes de constantes du domaine (PRD, section 4)', () => {
       'ethercon',
       'bnc',
       'multipin',
+      'usb-a',
+      'usb-b',
+      'usb-c',
     ]);
   });
 
@@ -241,6 +246,10 @@ describe('types du domaine', () => {
       ports: [port, linePort],
       params,
       behavior: 'microphone',
+      // Champs ajoutés par le contrat du lot L1 (partie 2.2), obligatoires, tableaux vides admis.
+      paths: [],
+      generators: [],
+      phantomSupplies: [],
       assumptions: [assumption],
     };
     const femaleEnd: CableEnd = { connector: 'xlr3', gender: 'female' };

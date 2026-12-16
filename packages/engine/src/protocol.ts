@@ -2,15 +2,38 @@
 //
 // Le moteur ignore qu'il tourne dans un Web Worker : il reçoit une requête et renvoie une réponse.
 // Requêtes et réponses sont de simples objets de données, sérialisables par postMessage et par
-// JSON. Le lot L0 ne connaît qu'une requête, « ping », qui sert à vérifier que le moteur répond.
+// JSON. Trois requêtes : « ping » (le moteur répond-il ?), « evaluate » (calcul d'une installation)
+// et « check-connection » (contrôle mécanique d'un branchement). Le moteur est sans mémoire : le
+// catalogue et l'installation voyagent à chaque requête.
+import { checkConnection } from './connection';
+import type {
+  CableInstance,
+  Catalog,
+  ConnectionCheck,
+  Installation,
+  InstallationState,
+} from './domain';
+import { EngineError } from './errors';
+import { evaluate } from './evaluate';
 import { ENGINE_VERSION } from './version';
 
 // Requête envoyée au moteur. « id » sert à apparier la réponse à sa requête.
-export type EngineRequest = { id: number; type: 'ping' };
+export type EngineRequest =
+  | { id: number; type: 'ping' }
+  | { id: number; type: 'evaluate'; catalog: Catalog; installation: Installation }
+  | {
+      id: number;
+      type: 'check-connection';
+      catalog: Catalog;
+      installation: Installation;
+      cable: CableInstance;
+    };
 
 // Réponse du moteur. Le message d'une erreur est en français.
 export type EngineResponse =
   | { id: number; type: 'pong'; engineVersion: string }
+  | { id: number; type: 'state'; state: InstallationState }
+  | { id: number; type: 'connection'; result: ConnectionCheck }
   | { id: number; type: 'error'; message: string };
 
 // Identifiant renvoyé quand la requête n'en fournit pas d'utilisable.
@@ -22,10 +45,60 @@ const ERROR_MESSAGES = {
   badId: 'Requête invalide : le champ « id » doit être un nombre fini.',
   badType: 'Requête invalide : le champ « type » doit être un texte.',
   unknownType: 'Requête invalide : ce type de requête est inconnu du moteur.',
+  badCatalog:
+    'Requête invalide : le champ « catalog » doit être un catalogue (équipements, câbles, profils de source et réglages).',
+  badInstallation:
+    'Requête invalide : le champ « installation » doit être une installation (appareils, câbles, sources acoustiques et placements).',
+  badCable:
+    'Requête invalide : le champ « cable » doit être un câble (identifiant, modèle, longueur et deux extrémités).',
+  malformed:
+    'Calcul impossible : les données reçues sont mal formées (catalogue ou installation incomplets).',
 } as const;
 
 function errorResponse(id: number, message: string): EngineResponse {
   return { id, type: 'error', message };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// Contrôle des champs de premier niveau : un champ absent ou de mauvaise nature est refusé. Plus
+// profond, les données sont lues telles quelles ; une lecture qui échoue donne une réponse d'erreur.
+function isCatalog(value: unknown): value is Catalog {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.equipment) &&
+    Array.isArray(value.cables) &&
+    Array.isArray(value.sourceProfiles) &&
+    isRecord(value.settings)
+  );
+}
+
+function isInstallation(value: unknown): value is Installation {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.devices) &&
+    Array.isArray(value.cables) &&
+    Array.isArray(value.acousticSources) &&
+    Array.isArray(value.placements)
+  );
+}
+
+function isCable(value: unknown): value is CableInstance {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.def === 'string' &&
+    typeof value.lengthM === 'number' &&
+    Array.isArray(value.ends)
+  );
+}
+
+// Message d'une erreur attrapée pendant le calcul. Une erreur levée par le moteur porte un message
+// français ; toute autre vient de données mal formées, et son message d'origine n'est pas repris.
+function messageOf(error: unknown): string {
+  return error instanceof EngineError ? error.message : ERROR_MESSAGES.malformed;
 }
 
 // Traite une requête et renvoie sa réponse.
@@ -60,5 +133,36 @@ export function handleRequest(request: unknown): EngineResponse {
   if (type === 'ping') {
     return { id: requestId, type: 'pong', engineVersion: ENGINE_VERSION };
   }
-  return errorResponse(requestId, ERROR_MESSAGES.unknownType);
+  if (type !== 'evaluate' && type !== 'check-connection') {
+    return errorResponse(requestId, ERROR_MESSAGES.unknownType);
+  }
+
+  // Les données d'une requête de calcul sont lues et contrôlées sous la même garde : un accesseur
+  // ou un Proxy peut lever une exception à tout moment.
+  try {
+    const { catalog, installation, cable } = request as {
+      catalog?: unknown;
+      installation?: unknown;
+      cable?: unknown;
+    };
+    if (!isCatalog(catalog)) {
+      return errorResponse(requestId, ERROR_MESSAGES.badCatalog);
+    }
+    if (!isInstallation(installation)) {
+      return errorResponse(requestId, ERROR_MESSAGES.badInstallation);
+    }
+    if (type === 'evaluate') {
+      return { id: requestId, type: 'state', state: evaluate(catalog, installation) };
+    }
+    if (!isCable(cable)) {
+      return errorResponse(requestId, ERROR_MESSAGES.badCable);
+    }
+    return {
+      id: requestId,
+      type: 'connection',
+      result: checkConnection(catalog, installation, cable),
+    };
+  } catch (error) {
+    return errorResponse(requestId, messageOf(error));
+  }
 }

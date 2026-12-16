@@ -1,0 +1,271 @@
+diff --git a/packages/app/package.json b/packages/app/package.json
+index a28d943..638e846 100644
+--- a/packages/app/package.json
++++ b/packages/app/package.json
+@@ -8,6 +8,7 @@
+   "scripts": {
+     "dev": "vite",
+     "build": "vite build",
++    "build:local": "vite build --mode singlefile",
+     "preview": "vite preview --port 4173 --strictPort",
+     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
+     "e2e": "playwright test --trace off",
+diff --git a/packages/app/src/components/StatusBar.css b/packages/app/src/components/StatusBar.css
+index 9104aac..b417b47 100644
+--- a/packages/app/src/components/StatusBar.css
++++ b/packages/app/src/components/StatusBar.css
+@@ -30,7 +30,8 @@
+   border-radius: 50%;
+ }
+ 
+-.status[data-state='ready']::before {
++.status[data-state='ready']::before,
++.status[data-state='local']::before {
+   border-color: var(--ok);
+   background: var(--ok);
+ }
+diff --git a/packages/app/src/components/StatusBar.tsx b/packages/app/src/components/StatusBar.tsx
+index 5b5ad38..b1b0952 100644
+--- a/packages/app/src/components/StatusBar.tsx
++++ b/packages/app/src/components/StatusBar.tsx
+@@ -20,6 +20,7 @@ const OFFLINE_TEXT: Record<OfflineState, string> = {
+   ready: 'Disponible hors ligne',
+   unsupported: 'Hors ligne : impossible avec ce navigateur',
+   error: "Hors ligne : indisponible. L'application a besoin du réseau pour s'ouvrir.",
++  local: 'Version locale : fonctionne sans Internet',
+ };
+ 
+ export function StatusBar() {
+diff --git a/packages/app/src/engine/client.ts b/packages/app/src/engine/client.ts
+index 63bd516..aca5a5c 100644
+--- a/packages/app/src/engine/client.ts
++++ b/packages/app/src/engine/client.ts
+@@ -3,6 +3,7 @@
+ // Le moteur tourne dans un Web Worker. Chaque requête reçoit un identifiant ; la promesse rendue
+ // est tenue quand la réponse qui porte le même identifiant arrive.
+ import type { EngineRequest, EngineResponse } from '@labo-sono/engine';
++import { spawnEngineWorker } from './spawnWorker';
+ 
+ // Omit appliqué à chaque membre d'une union (le protocole s'enrichit aux lots suivants).
+ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+@@ -23,11 +24,7 @@ interface PendingRequest {
+ }
+ 
+ export function createEngineClient(): EngineClient {
+-  // L'adresse du script est calculée par Vite : elle suit le sous-dossier de déploiement.
+-  const worker = new Worker(new URL('../worker/engine.worker.ts', import.meta.url), {
+-    type: 'module',
+-    name: 'labo-sono-engine',
+-  });
++  const worker = spawnEngineWorker();
+   const pending = new Map<number, PendingRequest>();
+   let nextId = 1;
+   // Une fois le Worker en échec ou arrêté, toute requête est rompue avec cette erreur.
+diff --git a/packages/app/src/store/appStore.ts b/packages/app/src/store/appStore.ts
+index 0a52d95..3fb3aae 100644
+--- a/packages/app/src/store/appStore.ts
++++ b/packages/app/src/store/appStore.ts
+@@ -15,7 +15,7 @@ export type EngineStatus =
+ 
+ // Disponibilité hors ligne : en préparation, prête, impossible dans ce navigateur, ou indisponible
+ // parce que le service worker n'a pas pu s'installer.
+-export type OfflineState = 'pending' | 'ready' | 'unsupported' | 'error';
++export type OfflineState = 'pending' | 'ready' | 'unsupported' | 'error' | 'local';
+ 
+ interface AppState {
+   activeView: ViewId;
+diff --git a/packages/app/tsconfig.node.json b/packages/app/tsconfig.node.json
+index 740ad30..246bac3 100644
+--- a/packages/app/tsconfig.node.json
++++ b/packages/app/tsconfig.node.json
+@@ -2,7 +2,8 @@
+   "extends": "../../tsconfig.base.json",
+   "compilerOptions": {
+     "lib": ["ES2022", "DOM"],
++    "allowImportingTsExtensions": true,
+     "types": ["node"]
+   },
+-  "include": ["vite.config.ts", "playwright.config.ts", "e2e"]
++  "include": ["vite.config.ts", "vite.local.ts", "playwright.config.ts", "e2e"]
+ }
+diff --git a/packages/app/vite.config.ts b/packages/app/vite.config.ts
+index 245bb9b..e05d1d5 100644
+--- a/packages/app/vite.config.ts
++++ b/packages/app/vite.config.ts
+@@ -6,6 +6,7 @@
+ import react from '@vitejs/plugin-react';
+ import { defineConfig } from 'vite';
+ import { VitePWA } from 'vite-plugin-pwa';
++import { localConfig } from './vite.local.ts';
+ 
+ // Sous-dossier de déploiement, toujours encadré de barres obliques (« / » par défaut).
+ function deploymentBase(): string {
+@@ -14,7 +15,7 @@ function deploymentBase(): string {
+   return path === '' ? '/' : `/${path}/`;
+ }
+ 
+-export default defineConfig({
++const pwaConfig = defineConfig({
+   base: deploymentBase(),
+   plugins: [
+     react(),
+@@ -65,3 +66,6 @@ export default defineConfig({
+   worker: { format: 'es' },
+   build: { target: 'es2022' },
+ });
++
++// « vite build --mode singlefile » : version locale en un seul fichier (voir vite.local.ts).
++export default defineConfig(({ mode }) => (mode === 'singlefile' ? localConfig() : pwaConfig));
+diff --git a/packages/app/src/engine/spawnWorker.local.ts b/packages/app/src/engine/spawnWorker.local.ts
+new file mode 100644
+index 0000000..98dc36c
+--- /dev/null
++++ b/packages/app/src/engine/spawnWorker.local.ts
+@@ -0,0 +1,8 @@
++// Création du Worker du moteur, version locale (fichier unique ouvert par file://).
++// Un Worker ne peut pas être chargé depuis une adresse file:// : son script est intégré au script
++// principal par Vite (suffixe ?worker&inline) et démarré depuis un Blob.
++import EngineWorker from '../worker/engine.worker.ts?worker&inline';
++
++export function spawnEngineWorker(): Worker {
++  return new EngineWorker({ name: 'labo-sono-engine' });
++}
+diff --git a/packages/app/src/engine/spawnWorker.ts b/packages/app/src/engine/spawnWorker.ts
+new file mode 100644
+index 0000000..471b338
+--- /dev/null
++++ b/packages/app/src/engine/spawnWorker.ts
+@@ -0,0 +1,9 @@
++// Création du Worker du moteur, version PWA : script séparé, servi par le site.
++// En construction locale (vite build --mode singlefile), ce module est remplacé par spawnWorker.local.ts.
++export function spawnEngineWorker(): Worker {
++  // L'adresse du script est calculée par Vite : elle suit le sous-dossier de déploiement.
++  return new Worker(new URL('../worker/engine.worker.ts', import.meta.url), {
++    type: 'module',
++    name: 'labo-sono-engine',
++  });
++}
+diff --git a/packages/app/src/pwa/offline.local.ts b/packages/app/src/pwa/offline.local.ts
+new file mode 100644
+index 0000000..11e566d
+--- /dev/null
++++ b/packages/app/src/pwa/offline.local.ts
+@@ -0,0 +1,7 @@
++// Version locale (fichier unique) : pas de service worker, pas d'installation. Le fichier est déjà
++// sur le poste : il fonctionne sans Internet par nature.
++import { useAppStore } from '../store/appStore';
++
++export function watchOfflineAvailability(): void {
++  useAppStore.getState().setOfflineState('local');
++}
+diff --git a/packages/app/vite.local.ts b/packages/app/vite.local.ts
+new file mode 100644
+index 0000000..4bc6845
+--- /dev/null
++++ b/packages/app/vite.local.ts
+@@ -0,0 +1,105 @@
++// Construction « locale » : un seul fichier labo-sono.html, ouvert par double-clic (file://), sans
++// serveur ni Internet. Lancée par « vite build --mode singlefile ».
++//
++// Différences avec la construction PWA :
++// - pas de vite-plugin-pwa (ni service worker, ni manifeste) ;
++// - deux modules remplacés par leur variante .local.ts (Worker intégré, état « version locale ») ;
++// - polices intégrées à la feuille de style en base64 ; style, script et icône intégrés à la page.
++import { readFileSync } from 'node:fs';
++import { fileURLToPath } from 'node:url';
++import react from '@vitejs/plugin-react';
++import type { Plugin, UserConfig } from 'vite';
++
++const LOCAL_FILE_NAME = 'labo-sono.html';
++
++// Modules remplacés en construction locale : chemin d'import tel qu'écrit dans le code, variante.
++const LOCAL_VARIANTS: { find: RegExp; replacement: string }[] = [
++  { find: /^\.\/spawnWorker$/, replacement: './spawnWorker.local' },
++  { find: /^\.\/pwa\/offline$/, replacement: './pwa/offline.local' },
++];
++
++// Rassemble la page, le script, la feuille de style et l'icône en un seul fichier.
++function singleFile(): Plugin {
++  return {
++    name: 'labo-sono:single-file',
++    apply: 'build',
++    enforce: 'post',
++    generateBundle(_options, bundle) {
++      const html = Object.values(bundle).find(
++        (file) => file.type === 'asset' && file.fileName.endsWith('.html'),
++      );
++      if (html === undefined || html.type !== 'asset') {
++        throw new Error('Page HTML absente de la construction.');
++      }
++      let page = String(html.source);
++
++      for (const [key, file] of Object.entries(bundle)) {
++        if (file === html) {
++          continue;
++        }
++        const name = file.fileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
++        if (file.type === 'chunk') {
++          // « </script » ne doit jamais apparaître dans un script intégré à la page.
++          const code = file.code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
++          const tag = new RegExp(`<script\\b[^>]*\\bsrc="[^"]*${name}"[^>]*></script>`);
++          if (!tag.test(page)) {
++            throw new Error(`Script non référencé par la page : ${file.fileName}`);
++          }
++          page = page.replace(tag, () => `<script type="module">\n${code}\n</script>`);
++        } else if (file.fileName.endsWith('.css')) {
++          const css = String(file.source).replace(/<\/style/gi, '<\\/style');
++          const tag = new RegExp(`<link\\b[^>]*\\bhref="[^"]*${name}"[^>]*>`);
++          if (!tag.test(page)) {
++            throw new Error(`Feuille de style non référencée par la page : ${file.fileName}`);
++          }
++          page = page.replace(tag, () => `<style>\n${css}\n</style>`);
++        } else {
++          throw new Error(`Fichier non intégré à la page : ${file.fileName}`);
++        }
++        delete bundle[key];
++      }
++
++      // Icône de l'onglet : le SVG est intégré ; les icônes PNG (installation) n'ont plus d'usage.
++      const icon = readFileSync(fileURLToPath(new URL('./public/icons/icon.svg', import.meta.url)));
++      page = page
++        .replace(
++          /<link rel="icon" href="[^"]*icon\.svg"[^>]*>/,
++          () =>
++            `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${icon.toString('base64')}" />`,
++        )
++        .replace(/\s*<link rel="(?:icon|apple-touch-icon)" href="\.[^"]*\.png"[^>]*>/g, '');
++
++      // Garde-fou : plus aucune adresse de fichier voisin dans la page.
++      const leftovers = page.match(/(?:src|href)="\.{0,2}\/[^"]*"/g);
++      if (leftovers !== null) {
++        throw new Error(`Références restantes vers des fichiers : ${leftovers.join(', ')}`);
++      }
++
++      html.fileName = LOCAL_FILE_NAME;
++      html.source = page;
++    },
++  };
++}
++
++export function localConfig(): UserConfig {
++  return {
++    base: './',
++    plugins: [react(), singleFile()],
++    resolve: { alias: LOCAL_VARIANTS },
++    // Worker classique, démarré depuis un Blob par l'import « ?worker&inline ».
++    worker: { format: 'iife' },
++    build: {
++      target: 'es2022',
++      // Sous un dossier « dist » : déjà ignoré par Git, ESLint et Prettier.
++      outDir: 'local/dist',
++      // Tout fichier importé (polices) est intégré en base64, quelle que soit sa taille.
++      assetsInlineLimit: () => true,
++      cssCodeSplit: false,
++      modulePreload: false,
++      // Le dossier public (icônes, robots.txt) n'est pas copié : un seul fichier en sortie.
++      copyPublicDir: false,
++      // Un seul script, même si des imports dynamiques apparaissent aux lots suivants.
++      rolldownOptions: { output: { codeSplitting: false } },
++    },
++  };
++}

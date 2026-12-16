@@ -1,7 +1,8 @@
 // Câbles.
 //
 // PRD, section 4, « Câbles et adaptateurs » : XLR 3 points, jack 6,35 TRS et TS, mini-jack 3,5,
-// RCA, speakON NL2 et NL4, RJ45 et etherCON, BNC, multipaire.
+// RCA, speakON NL2 et NL4, RJ45 et etherCON, BNC, multipaire. Le câble USB s'y ajoute par décision
+// d'Hervé (D-024) : le PRD cite une « interface USB » sans câble pour la relier.
 // La longueur n'est pas décrite ici : c'est une donnée de l'installation, pas du modèle de câble.
 //
 // Les schémas de ce fichier décrivent exactement CableEnd et CableDef, types du moteur, ce que la
@@ -26,6 +27,8 @@ export const cableSchema = z.strictObject({
   ends: z.tuple([cableEndSchema, cableEndSchema]),
   // Câble symétrique.
   balanced: z.boolean(),
+  // Câble croisé : points 2 et 3 inversés, la polarité du signal est inversée.
+  invertsPolarity: z.boolean().optional(),
 }) satisfies z.ZodType<CableDef>;
 
 // Preuve de conformité aux types du moteur, dans les deux sens (voir equipment.ts).

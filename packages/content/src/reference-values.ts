@@ -36,7 +36,9 @@ export const referenceValueSchema = z
     id: kebabIdSchema,
     // Colonne « Grandeur » du PRD.
     label: textSchema,
-    // Colonne « Valeur » du PRD, mot pour mot.
+    // Colonne « Valeur » du PRD, mot pour mot. Seule exception, décidée par Hervé (D-029) : le
+    // niveau d'alignement s'écrit « correspond à » et non « = », parce qu'un niveau analogique et
+    // un niveau numérique ne sont pas égaux.
     text: textSchema,
     quantities: z.array(quantitySchema),
     source: sourceSchema,

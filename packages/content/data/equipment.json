@@ -12,15 +12,1126 @@
         "direction": "out",
         "signal": "mic",
         "balanced": true,
-        "sensitivity": { "value": 2, "unit": "mV/Pa" }
+        "impedanceOhm": 300,
+        "sensitivity": {
+          "value": 1.85,
+          "unit": "mV/Pa"
+        },
+        "phantom": "tolerated"
       }
     ],
     "params": [],
     "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out"
+      }
+    ],
+    "phantomSupplies": [],
     "assumptions": [
       {
         "path": "ports.out.sensitivity",
-        "note": "Hypothèse du simulateur : 2 mV/Pa est la sensibilité que le PRD (section 6) prend comme exemple pour un micro générique. Cette valeur n'a pas de source officielle et ne décrit aucun micro réel."
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, publiée à -54,5 dBV/Pa, soit 1,85 mV/Pa. Une notice du même modèle donne -56,0 dBV/Pa, soit 1,6 mV/Pa : le simulateur retient la première valeur."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : impédance réelle de 300 Ω, pour une impédance nominale de 150 Ω."
+      }
+    ]
+  },
+  {
+    "id": "mic-dynamic-instrument",
+    "family": "microphone",
+    "label": "Micro dynamique instrument",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 150,
+        "sensitivity": {
+          "value": 1.5,
+          "unit": "mV/Pa"
+        },
+        "phantom": "tolerated"
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out",
+        "maxSplDb": 160
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : sensibilité typique publiée pour les micros dynamiques."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur générique proposée, sans source relevée."
+      },
+      {
+        "path": "generators.0.maxSplDb",
+        "note": "Hypothèse du simulateur : 160 dB SPL retenus pour les micros dynamiques destinés aux instruments. Les documents des fabricants publient de 140 à 174 dB SPL selon les modèles."
+      }
+    ]
+  },
+  {
+    "id": "mic-condenser-small",
+    "family": "microphone",
+    "label": "Micro statique à petite membrane",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 150,
+        "sensitivity": {
+          "value": 10,
+          "unit": "mV/Pa"
+        },
+        "phantom": "required"
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out",
+        "maxSplDb": 130
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : la plage publiée pour les micros statiques va de 8 à 32 mV/Pa ; 10 mV/Pa retenus."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : impédance publiée de 150 à 200 Ω ; 150 Ω retenus."
+      },
+      {
+        "path": "generators.0.maxSplDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée ; valeur proposée par analogie."
+      }
+    ]
+  },
+  {
+    "id": "mic-condenser-large",
+    "family": "microphone",
+    "label": "Micro statique à grande membrane",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 150,
+        "sensitivity": {
+          "value": 25,
+          "unit": "mV/Pa"
+        },
+        "phantom": "required"
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out",
+        "maxSplDb": 130
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : valeur typique publiée pour les micros statiques, de 20 à 30 mV/Pa ; 25 mV/Pa retenus."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur reprise du micro statique à petite membrane (150 à 200 Ω publiés)."
+      },
+      {
+        "path": "generators.0.maxSplDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée ; valeur proposée par analogie."
+      }
+    ]
+  },
+  {
+    "id": "mic-ribbon",
+    "family": "microphone",
+    "label": "Micro à ruban",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 300,
+        "sensitivity": {
+          "value": 0.5,
+          "unit": "mV/Pa"
+        },
+        "phantom": "danger"
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out"
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : sensibilité publiée d'environ 0,5 mV/Pa pour un micro à ruban passif."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : impédance non trouvée ; valeur proposée par analogie."
+      }
+    ]
+  },
+  {
+    "id": "mic-lavalier",
+    "family": "microphone",
+    "label": "Micro cravate",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 140,
+        "sensitivity": {
+          "value": 19,
+          "unit": "mV/Pa"
+        },
+        "phantom": "required"
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out",
+        "maxSplDb": 126
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : moyenne de deux modèles courants du commerce, en version filaire alimentée en 48 V : 20 et 17,8 mV/Pa."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : moyenne de deux modèles courants du commerce : 100 et 180 Ω."
+      },
+      {
+        "path": "generators.0.maxSplDb",
+        "note": "Hypothèse du simulateur : valeur retenue d'après deux modèles courants du commerce : 126 et 127 dB SPL à 1 % de distorsion."
+      }
+    ]
+  },
+  {
+    "id": "mic-headset",
+    "family": "microphone",
+    "label": "Micro serre-tête",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 100,
+        "sensitivity": {
+          "value": 6,
+          "unit": "mV/Pa"
+        },
+        "phantom": "required"
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out",
+        "maxSplDb": 134
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, omnidirectionnel : 6 mV/Pa."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : 100 Ω derrière l'adaptateur XLR, valeur publiée pour un modèle voisin de celui qui a été retenu."
+      },
+      {
+        "path": "generators.0.maxSplDb",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 134 dB SPL à 1 % de distorsion."
+      }
+    ]
+  },
+  {
+    "id": "mic-boundary",
+    "family": "microphone",
+    "label": "Micro de surface",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 150,
+        "sensitivity": {
+          "value": 3.8,
+          "unit": "mV/Pa"
+        },
+        "phantom": "required"
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out",
+        "maxSplDb": 155
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, publiée à -48,5 dBV/Pa, soit 3,8 mV/Pa. Ce modèle est conçu pour la grosse caisse : sa sensibilité est bien plus basse que celle des micros de surface de table de conférence (18 à 21 mV/Pa)."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 150 Ω."
+      },
+      {
+        "path": "generators.0.maxSplDb",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 155 dB SPL à 1 % de distorsion, sur une charge de 2,5 kΩ."
+      }
+    ]
+  },
+  {
+    "id": "mic-gooseneck",
+    "family": "microphone",
+    "label": "Micro col de cygne",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 180,
+        "sensitivity": {
+          "value": 18,
+          "unit": "mV/Pa"
+        },
+        "phantom": "required"
+      }
+    ],
+    "params": [],
+    "behavior": "microphone",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "capsule",
+        "port": "out",
+        "maxSplDb": 124
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.sensitivity",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, à capsule cardioïde, publiée à -35 dBV/Pa, soit 18 mV/Pa."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 180 Ω."
+      },
+      {
+        "path": "generators.0.maxSplDb",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 124 dB SPL à 1 % de distorsion, sur une charge de 1 kΩ."
+      }
+    ]
+  },
+  {
+    "id": "di-passive",
+    "family": "source",
+    "label": "Boîte de direct passive",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée instrument",
+        "connector": "jack635-ts",
+        "direction": "in",
+        "signal": "instrument",
+        "balanced": false
+      },
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      }
+    ],
+    "params": [],
+    "behavior": "di-passive",
+    "paths": [
+      {
+        "from": "in",
+        "to": "out",
+        "coupling": "passive",
+        "stages": [
+          {
+            "kind": "transformer",
+            "ratio": 10
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "paths.0.stages.0.ratio",
+        "note": "Hypothèse du simulateur : transformateur idéal de rapport 10:1, soit -20 dB. Les rapports publiés sont de 10:1 et de 12:1, soit environ 20 dB. L'impédance d'entrée n'est pas une donnée : le moteur la calcule, c'est 100 fois (10 au carré) l'impédance de l'entrée branchée en sortie, soit 200 kΩ sur une entrée micro de 2 kΩ ; les valeurs publiées vont de 140 à 150 kΩ."
+      }
+    ]
+  },
+  {
+    "id": "di-active",
+    "family": "source",
+    "label": "Boîte de direct active",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée instrument",
+        "connector": "jack635-ts",
+        "direction": "in",
+        "signal": "instrument",
+        "balanced": false,
+        "impedanceOhm": 1000000,
+        "accepts": ["instrument", "line"]
+      },
+      {
+        "id": "out",
+        "label": "Sortie micro",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "maxLevel": {
+          "value": 9,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 150,
+        "phantom": "required"
+      }
+    ],
+    "params": [
+      {
+        "id": "attenuation",
+        "label": "Atténuateur",
+        "kind": "number",
+        "default": 0,
+        "min": -40,
+        "max": 0,
+        "step": 20,
+        "unit": "dB"
+      }
+    ],
+    "behavior": "di-active",
+    "paths": [
+      {
+        "from": "in",
+        "to": "out",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": {
+              "param": "attenuation"
+            }
+          },
+          {
+            "kind": "gain",
+            "db": 0
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.in.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce : 1 MΩ. Simplification : sur ce modèle, l'atténuateur fait tomber l'impédance d'entrée à 47 kΩ ; le simulateur garde 1 MΩ dans les trois positions."
+      },
+      {
+        "path": "ports.out.maxLevel",
+        "note": "Hypothèse du simulateur : valeur alignée sur un modèle courant du commerce, qui admet en entrée +9, +29 ou +49 dBu selon la position de l'atténuateur (0, -20 ou -40 dB). Le gain étant unité, la limite est portée par la sortie : +9 dBu dans les trois positions."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : impédance de sortie non publiée pour le modèle retenu ; 150 Ω proposés sans source."
+      },
+      {
+        "path": "ports.out.phantom",
+        "note": "Hypothèse du simulateur : le modèle retenu accepte une alimentation fantôme de 20 à 48 V ou une pile de 9 V. Le simulateur ne simule que l'alimentation fantôme : sans 48 V, la boîte ne sort aucun signal."
+      },
+      {
+        "path": "params.attenuation",
+        "note": "Hypothèse du simulateur : atténuateur à trois positions, 0, -20 ou -40 dB, valeur alignée sur un modèle courant du commerce."
+      },
+      {
+        "path": "paths.0.stages.1.db",
+        "note": "Hypothèse du simulateur : gain unité (0 dB), valeur alignée sur un modèle courant du commerce."
+      }
+    ]
+  },
+  {
+    "id": "electric-guitar-passive",
+    "family": "source",
+    "label": "Guitare électrique passive",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie instrument",
+        "connector": "jack635-ts",
+        "direction": "out",
+        "signal": "instrument",
+        "balanced": false,
+        "impedanceOhm": 10000
+      }
+    ],
+    "params": [
+      {
+        "id": "effort",
+        "label": "Niveau de jeu",
+        "kind": "enum",
+        "default": "medium",
+        "options": [
+          {
+            "value": "low",
+            "label": "Faible"
+          },
+          {
+            "value": "medium",
+            "label": "Moyen"
+          },
+          {
+            "value": "high",
+            "label": "Fort"
+          }
+        ]
+      }
+    ],
+    "behavior": "source",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "electric",
+        "port": "out",
+        "profile": "electric-guitar-passive",
+        "effortParam": "effort"
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'un instrument passif va de 5 à 20 kΩ ; 10 kΩ retenus."
+      }
+    ]
+  },
+  {
+    "id": "electric-bass-passive",
+    "family": "source",
+    "label": "Basse électrique passive",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie instrument",
+        "connector": "jack635-ts",
+        "direction": "out",
+        "signal": "instrument",
+        "balanced": false,
+        "impedanceOhm": 10000
+      }
+    ],
+    "params": [
+      {
+        "id": "effort",
+        "label": "Niveau de jeu",
+        "kind": "enum",
+        "default": "medium",
+        "options": [
+          {
+            "value": "low",
+            "label": "Faible"
+          },
+          {
+            "value": "medium",
+            "label": "Moyen"
+          },
+          {
+            "value": "high",
+            "label": "Fort"
+          }
+        ]
+      }
+    ],
+    "behavior": "source",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "electric",
+        "port": "out",
+        "profile": "electric-bass-passive",
+        "effortParam": "effort"
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur reprise de la guitare électrique passive (5 à 20 kΩ publiés) ; 10 kΩ retenus."
+      }
+    ]
+  },
+  {
+    "id": "electric-bass-active",
+    "family": "source",
+    "label": "Basse électrique active",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie instrument",
+        "connector": "jack635-ts",
+        "direction": "out",
+        "signal": "instrument",
+        "balanced": false,
+        "impedanceOhm": 1000
+      }
+    ],
+    "params": [
+      {
+        "id": "effort",
+        "label": "Niveau de jeu",
+        "kind": "enum",
+        "default": "medium",
+        "options": [
+          {
+            "value": "low",
+            "label": "Faible"
+          },
+          {
+            "value": "medium",
+            "label": "Moyen"
+          },
+          {
+            "value": "high",
+            "label": "Fort"
+          }
+        ]
+      }
+    ],
+    "behavior": "source",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "electric",
+        "port": "out",
+        "profile": "electric-bass-active",
+        "effortParam": "effort"
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : impédance de sortie non trouvée ; valeur proposée par analogie."
+      }
+    ]
+  },
+  {
+    "id": "keyboard",
+    "family": "source",
+    "label": "Clavier",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie ligne",
+        "connector": "jack635-ts",
+        "direction": "out",
+        "signal": "line",
+        "balanced": false,
+        "impedanceOhm": 100
+      }
+    ],
+    "params": [
+      {
+        "id": "effort",
+        "label": "Niveau de jeu",
+        "kind": "enum",
+        "default": "medium",
+        "options": [
+          {
+            "value": "low",
+            "label": "Faible"
+          },
+          {
+            "value": "medium",
+            "label": "Moyen"
+          },
+          {
+            "value": "high",
+            "label": "Fort"
+          }
+        ]
+      }
+    ],
+    "behavior": "source",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "electric",
+        "port": "out",
+        "profile": "keyboard",
+        "effortParam": "effort"
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : impédance de sortie publiée d'environ 100 Ω."
+      }
+    ]
+  },
+  {
+    "id": "line-player",
+    "family": "source",
+    "label": "Lecteur ou ordinateur (sortie ligne)",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie ligne",
+        "connector": "rca",
+        "direction": "out",
+        "signal": "line",
+        "balanced": false,
+        "impedanceOhm": 1000
+      }
+    ],
+    "params": [
+      {
+        "id": "volume",
+        "label": "Volume",
+        "kind": "enum",
+        "default": "medium",
+        "options": [
+          {
+            "value": "low",
+            "label": "Faible"
+          },
+          {
+            "value": "medium",
+            "label": "Moyen"
+          },
+          {
+            "value": "high",
+            "label": "Fort"
+          }
+        ]
+      }
+    ],
+    "behavior": "source",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "electric",
+        "port": "out",
+        "profile": "line-player",
+        "effortParam": "volume"
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : une source ligne ne dépasse pas 1 kΩ (IEC 61938, édition 1996) ; la valeur haute, 1 kΩ, est retenue."
+      }
+    ]
+  },
+  {
+    "id": "smartphone",
+    "family": "source",
+    "label": "Smartphone (sortie casque)",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie casque",
+        "connector": "minijack35",
+        "direction": "out",
+        "signal": "line",
+        "balanced": false,
+        "impedanceOhm": 10
+      }
+    ],
+    "params": [
+      {
+        "id": "volume",
+        "label": "Volume",
+        "kind": "enum",
+        "default": "medium",
+        "options": [
+          {
+            "value": "low",
+            "label": "Faible"
+          },
+          {
+            "value": "medium",
+            "label": "Moyen"
+          },
+          {
+            "value": "high",
+            "label": "Fort"
+          }
+        ]
+      }
+    ],
+    "behavior": "source",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "electric",
+        "port": "out",
+        "profile": "smartphone",
+        "effortParam": "volume"
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : impédance de sortie non publiée ; valeur proposée sans source."
+      }
+    ]
+  },
+  {
+    "id": "splitter-passive",
+    "family": "transport",
+    "label": "Splitter passif",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée micro",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "direct",
+        "label": "Sortie directe",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "iso",
+        "label": "Sortie isolée",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      }
+    ],
+    "params": [],
+    "behavior": "splitter-passive",
+    "paths": [
+      {
+        "from": "in",
+        "to": "direct",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "in",
+        "to": "iso",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": [
+          {
+            "kind": "transformer",
+            "ratio": 1
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "paths.1.stages.0.ratio",
+        "note": "Hypothèse du simulateur : une sortie directe et une sortie isolée par un transformateur idéal de rapport 1:1. Le PRD (section 4) cite le « transformateur de split » sans en fixer le rapport."
+      }
+    ]
+  },
+  {
+    "id": "input-mic",
+    "family": "console",
+    "label": "Entrée micro générique",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée micro",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true,
+        "impedanceOhm": 2000
+      },
+      {
+        "id": "out",
+        "label": "Sortie ligne",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true,
+        "nominalLevel": {
+          "value": 4,
+          "unit": "dBu"
+        },
+        "maxLevel": {
+          "value": 22,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 100
+      }
+    ],
+    "params": [
+      {
+        "id": "gain",
+        "label": "Gain",
+        "kind": "number",
+        "default": 0,
+        "unit": "dB"
+      },
+      {
+        "id": "phantom",
+        "label": "48 V",
+        "kind": "boolean",
+        "default": false
+      }
+    ],
+    "behavior": "input-mic",
+    "paths": [
+      {
+        "from": "in",
+        "to": "out",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": {
+              "param": "gain"
+            }
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [
+      {
+        "ports": ["in"],
+        "when": {
+          "param": "phantom"
+        }
+      }
+    ],
+    "assumptions": [
+      {
+        "path": "ports.in.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'une entrée micro de console va de 1,5 à 3 kΩ, et vaut au moins 1 kΩ pour un micro de 200 Ω (IEC 61938, édition 1996) ; 2 kΩ retenus."
+      },
+      {
+        "path": "ports.out.maxLevel",
+        "note": "Hypothèse du simulateur : +22 dBu retenus pour les entrées et les sorties ligne professionnelles génériques, sans source publiée."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'une sortie ligne professionnelle est de 150 Ω ou moins ; 100 Ω retenus."
+      }
+    ],
+    "references": [
+      {
+        "path": "ports.out.nominalLevel",
+        "referenceValue": "line-levels"
+      },
+      {
+        "path": "phantomSupplies.0",
+        "referenceValue": "phantom-power"
+      }
+    ]
+  },
+  {
+    "id": "input-line",
+    "family": "console",
+    "label": "Entrée ligne générique",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée ligne",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "line",
+        "balanced": true,
+        "maxLevel": {
+          "value": 22,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 10000
+      },
+      {
+        "id": "out",
+        "label": "Sortie ligne",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true,
+        "nominalLevel": {
+          "value": 4,
+          "unit": "dBu"
+        },
+        "maxLevel": {
+          "value": 22,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 100
+      }
+    ],
+    "params": [
+      {
+        "id": "gain",
+        "label": "Gain",
+        "kind": "number",
+        "default": 0,
+        "unit": "dB"
+      }
+    ],
+    "behavior": "input-line",
+    "paths": [
+      {
+        "from": "in",
+        "to": "out",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": {
+              "param": "gain"
+            }
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.in.maxLevel",
+        "note": "Hypothèse du simulateur : +22 dBu retenus pour les entrées et les sorties ligne professionnelles génériques, sans source publiée."
+      },
+      {
+        "path": "ports.in.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'une entrée ligne est de 10 kΩ, et vaut au moins 10 kΩ (IEC 61938, édition 1996) ; 10 kΩ retenus."
+      },
+      {
+        "path": "ports.out.maxLevel",
+        "note": "Hypothèse du simulateur : +22 dBu retenus pour les entrées et les sorties ligne professionnelles génériques, sans source publiée."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'une sortie ligne professionnelle est de 150 Ω ou moins ; 100 Ω retenus."
+      }
+    ],
+    "references": [
+      {
+        "path": "ports.out.nominalLevel",
+        "referenceValue": "line-levels"
       }
     ]
   }

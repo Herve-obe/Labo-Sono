@@ -26,6 +26,22 @@ export { equipment, equipmentSchema, portSchema } from './equipment';
 
 export { cableSchema, cables } from './cables';
 
+export { sourceProfileSchema, sourceProfiles } from './source-profiles';
+
+export { engineSettingDetails, engineSettings, engineSettingsSchema } from './engine-settings';
+
+export { catalog } from './catalog';
+
+export { referenceCases, referenceCasesSchema } from './reference-cases';
+export type {
+  ConversionName,
+  ConversionStep,
+  ExpectedResult,
+  Probe,
+  ReferenceCase,
+  ReferenceCases,
+} from './reference-cases';
+
 export {
   guidedExerciseSchema,
   guidedExercises,

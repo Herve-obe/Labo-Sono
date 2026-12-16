@@ -48,7 +48,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // Lancé dans packages/app : construit le site, puis le sert sur le port 4173.
+    // Lancé dans packages/app : « pnpm build » construit la version locale, puis la PWA, puis
+    // copie la version locale dans dist/telecharger/ ; le site est ensuite servi sur le port 4173.
     command: 'pnpm build && pnpm preview',
     url: BASE_URL,
     env: { LABO_BASE: '/Labo-Sono/' },

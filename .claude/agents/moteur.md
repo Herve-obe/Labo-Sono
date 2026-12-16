@@ -21,7 +21,7 @@ Lis `CLAUDE.md`, puis les sections du PRD (`docs/PRD.md`) citées dans ta tâche
 
 Uniquement celles du PRD ou des normes qu'il cite (section 6). Toute autre valeur est une hypothèse du simulateur : commentaire `HYPOTHÈSE DU SIMULATEUR` dans le code, et signalement au chef de projet pour le Mémo. Ne jamais inventer une valeur « plausible » sans la marquer.
 
-Rappels : 0 dBu = 0,775 V eff. ; 0 dBV = 1 V eff. ; 94 dB SPL = 1 Pa ; -18 dBFS = 0 dBu (EBU R 68).
+Rappels : 0 dBu = 0,775 V eff. ; 0 dBV = 1 V eff. ; 94 dB SPL = 1 Pa ; -18 dBFS correspond à 0 dBu (EBU R 68 ; écrire « correspond à », jamais « = », entre dBu et dBFS : D-029).
 
 ## Méthode
 

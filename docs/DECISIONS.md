@@ -143,17 +143,190 @@ Le test « contrôlée par un service worker de portée parente » lisait `navig
 - **Validation d'Hervé (09/12/2026)** : « je valide ». La branche `lot/L0-socle` est fusionnée dans `main`.
 - **Question restée ouverte** : Hervé indique ne pas comprendre le principe de l'hébergement, « le but est d'utiliser cette page en local ». Le PRD (section 10) retient une PWA diffusée par un lien, qui fonctionne hors ligne après la première visite. L'explication lui est donnée et la question lui est posée : ce mode de diffusion lui convient-il, ou attend-il aussi un fichier à ouvrir par double-clic comme le Labo Réseau Audio ? Voir le point ouvert O-10.
 
+## 10/12/2026
+
+Réponses d'Hervé au plan du lot L1.
+
+### D-020 : diffusion par GitHub seulement, et version locale
+
+- **Demande d'Hervé** : « je ne veux pas avoir besoin d'héberger le logiciel, je préfère uploader le logiciel depuis github ou depuis un disque dur mais je ne veux pas devoir l'héberger sur internet ou sur un site autre que sur github ».
+- **Décision** :
+  - aucun hébergeur autre que GitHub. Cloudflare Pages, laissé ouvert par le PRD (section 10), est écarté. Le site GitHub Pages du dépôt reste le lien de diffusion de la PWA ; il confirme D-002 ;
+  - une **version locale** s'ajoute à la PWA : un fichier que l'on télécharge depuis GitHub ou que l'on copie depuis un disque dur, et qui s'ouvre sur le poste sans serveur et sans Internet. C'est un ajout au PRD, demandé par Hervé ; la PWA du PRD est conservée.
+- **Mise en oeuvre** : essai de faisabilité en cours (fichier unique `labo-sono.html`). Le résultat et la forme retenue seront consignés ici avant tout développement. Clôt le point ouvert O-10.
+
+### D-021 : valeurs des hypothèses du simulateur
+
+- **Décision d'Hervé** : le chef de projet propose des valeurs génériques, avec plusieurs plages par source ; Hervé les valide.
+- **Mise en oeuvre** : tableau proposé dans le cahier du lot L1, chaque valeur avec sa source documentaire quand il en existe une, et marquée « hypothèse du simulateur » dans les données et dans le Mémo.
+
+### D-022 : seuils et valeurs cibles
+
+- **Décision d'Hervé** : on prend les valeurs cibles recommandées par les documents techniques officiels (EBU, ITU, etc.). Si une autre valeur reste nécessaire, la demande lui est faite précisément, valeur par valeur.
+
+### D-023 : impédance calculée
+
+- **Décision d'Hervé** : le moteur calcule la perte de niveau du pont diviseur entre l'impédance de source Zs et l'impédance de charge Zc : perte = 20 log10(Zc / (Zs + Zc)), en dB. C'est une formule, pas une valeur supposée.
+
+### D-024 : câble USB ajouté
+
+- **Décision d'Hervé** : le câble USB est ajouté à la liste des câbles. Le PRD cite une « interface USB » (section 4) sans câble USB. Clôt le point ouvert O-4.
+
+### D-025 : banc d'essai provisoire du moteur
+
+- **Décision d'Hervé** : accord pour une page provisoire qui affiche les 50 cas de référence du lot L1 (valeur attendue, valeur calculée, écart). Elle sert à la validation du lot et sera retirée au lot L2.
+
+### D-026 : version locale, résultat de l'essai de faisabilité
+
+- **Contexte** : D-020 annonçait un essai. Il a été fait le 10/12/2026 sur une copie de travail ; rien n'est encore intégré à l'application.
+- **Résultat** : concluant. Une construction particulière (`vite build --mode singlefile`) produit un seul fichier `labo-sono.html` d'environ 470 ko (471 267 octets à l'essai), qui s'ouvre par double-clic, sans serveur et sans Internet. Le moteur tourne dans un Web Worker créé depuis le fichier lui-même ; les polices sont intégrées ; il n'y a pas de service worker.
+- **Vérifié** : 13 contrôles au vert sous Chromium sans écran, en `file://` (moteur prêt, cinq vues, thème, stockage local, aucune requête réseau). Dans la copie de travail : types, style, 285 tests unitaires et 236 parcours au vert.
+- **Non vérifié** : double-clic sur un poste réel (Chrome, Edge), Firefox, Safari, dialogues de choix de fichier, fichier marqué « téléchargé depuis Internet » par le système. Le fichier d'essai a été remis à Hervé pour un essai sur son poste.
+- **Limites connues sous `file://`** : le stockage du navigateur est partagé entre tous les fichiers ouverts depuis le disque ; l'application ne s'installe pas et ne se met pas à jour seule (on remplace le fichier) ; le dossier Rendus du mode examen (lot L7) devra être étudié à part.
+- **Conséquences** : la barre d'état reçoit un nouvel état « Version locale : fonctionne sans Internet » (`data-state="local"`), ce qui complète le contrat du lot L0. Le correctif de l'essai est gardé dans `docs/lots/essais/version-locale.patch`.
+- **Décision technique** : le fichier est construit par l'intégration continue et publié sur le site GitHub Pages du dépôt, à côté de la PWA, avec un lien de téléchargement. Rien n'est hébergé ailleurs que sur GitHub (D-020). L'intégration se fait dans le lot L1, par les tâches 9 à 11 de `docs/PROGRESS.md`, si l'essai d'Hervé sur son poste est concluant.
+
+### D-027 : documents du lot L1 soumis à Hervé
+
+- **Contexte** : D-021 et D-022 demandent des valeurs proposées par le chef de projet et des seuils tirés des documents officiels.
+- **Fait le 10/12/2026** :
+  - `docs/lots/L1-recherche-valeurs-officielles.md` et `docs/lots/L1-recherche-niveaux-sources.md` : ce que disent les textes et les sources publiées, avec leur niveau de fiabilité ;
+  - `docs/lots/L1-hypotheses.md` : valeurs proposées (trois plages par source, micros, boîtes de direct, entrées et sorties) et sept questions sur ce qu'aucun document officiel ne fixe ;
+  - `docs/lots/L1-cas-de-reference.md` : les 50 cas, posés par `scripts/generate-l1-reference-cases.mjs`, qui n'utilise pas le moteur.
+- **Règle** : aucun code du moteur avant la validation des 50 cas et des réponses aux sept questions par Hervé.
+
+## 14/12/2026
+
+### D-028 : cahier des 50 cas validé, réponses aux sept questions
+
+- **Décision d'Hervé** : les 50 cas sont validés, avec deux corrections de rédaction (cas 1 : tension de référence de 1,23 V eff. pour +4 dBu ; voir D-029). Le code du lot L1 peut commencer.
+- **Réponses aux questions de `docs/lots/L1-hypotheses.md`** :
+
+| Question                                             | Réponse d'Hervé                                                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A. Fenêtre cible de crête en analogique              | 0 à +9 dBu, pour respecter l'ITU-R BS.645 (niveau maximal permis à 9 dB au-dessus du niveau d'alignement) |
+| B. Signal entre le haut de la cible et la saturation | État « correct », avec l'avertissement « marge réduite »                                                  |
+| C. Seuil « trop faible »                             | Crête sous -18 dBFS, ou sous 0 dBu en analogique, jugé seulement sur les points de niveau ligne           |
+| D. Écrêtage des étages analogiques                   | +22 dBu pour les entrées et sorties ligne professionnelles génériques (hypothèse du simulateur)           |
+| E. Liaison asymétrique signalée                      | Au-delà de 6 m                                                                                            |
+| F. Défaut d'impédance                                | Charge inférieure à 5 fois l'impédance de source                                                          |
+| G. Modèles                                           | Loi en 1/r jusqu'à 0,05 m ; transformateur idéal ; sorties en parallèle calculées                         |
+
+- **Conséquence** : la fenêtre cible n'est plus la même dans les deux domaines. En numérique : -18 à -6 dBFS (PRD). En analogique : 0 à +9 dBu, ce qui correspond à -18 à -9 dBFS. Le contrat du lot porte les deux fenêtres.
+- **Version locale** : Hervé a ouvert le fichier d'essai par double-clic sur son poste ; il s'ouvre et affiche les bonnes informations. Les tâches 9 à 11 du lot L1 sont lancées (D-026).
+- **Valeurs** : parties 2 (sources électriques) et splitter passif validés tels quels. Batterie : voir D-031. Micros et boîte de direct active : voir D-030.
+
+### D-029 : rédaction « correspond à » entre analogique et numérique
+
+- **Décision d'Hervé** : un niveau analogique n'est pas égal à un niveau numérique. On n'écrit pas « -18 dBFS = 0 dBu » mais « -18 dBFS correspond à 0 dBu ».
+- **Portée** : interface, Mémo, messages du moteur, données du paquet de contenu, documentation, commentaires. Le PRD, gelé, garde sa rédaction ; le texte de la valeur de référence `alignment-level` du contenu, qui recopiait le PRD, est corrigé au lot L1.
+
+### D-030 : micros et boîte de direct génériques alignés sur des modèles de référence
+
+- **Décision d'Hervé** : les appareils génériques prennent les valeurs de modèles courants qu'il a désignés : dynamique chant, micro de surface, col de cygne, micros cravate (moyenne de deux fabricants), serre-tête, boîte de direct active. Les dynamiques instrument admettent jusqu'à 160 dB SPL.
+- **Mise en oeuvre** : les valeurs sont relevées dans les documents des fabricants et consignées, avec leur source, dans `docs/lots/L1-recherche-modeles-de-reference.md` (document interne). Les noms de modèles et de marques n'apparaissent ni dans l'application, ni dans les données, ni dans le Mémo : la note d'hypothèse dit « valeur alignée sur un modèle courant du commerce ».
+- **Statut des valeurs** : elles restent des hypothèses du simulateur (D-012), puisqu'aucune norme ne les fixe.
+
+### D-031 : niveaux des éléments de batterie relevés
+
+- **Décision d'Hervé** : les niveaux proposés étaient trop bas. Repères donnés : caisse claire jouée fort 115, voire 120 dB SPL ; tom 105 à 110 dB SPL ; cymbale (de type china) 105 dB SPL ; grosse caisse 140 dB SPL à la sortie de la peau de résonance.
+- **Lecture retenue par le chef de projet, confirmée par Hervé le 16/12/2026 (D-040)** : ces repères sont des niveaux de crête, à 1 m pour la caisse claire, le tom et la cymbale, et au contact de la peau (0,05 m) pour la grosse caisse, soit 114 dB à 1 m par la loi en 1/r. Le niveau moyen s'en déduit par un facteur de crête de 20 dB, hypothèse sans source. Motif : cette lecture recoupe la valeur publiée de 120 dB crête à 1 m pour une caisse claire et donne des niveaux plausibles en sortie de micro ; l'autre lecture (repères pris comme niveaux moyens) donne jusqu'à +19 dBu en sortie de micro. Question posée à Hervé le 14/12/2026, avec deux autres confirmations (sensibilité du dynamique chant, versions des micros cravate) : `docs/lots/L1-hypotheses.md`, partie 7.
+
+### D-032 : banc d'essai et version locale, choix de réalisation
+
+- **Conversions du banc d'essai** : 16 des 50 cas sont de simples conversions d'unités. Le banc les fait calculer dans le Web Worker par un message provisoire `bench-conversion`, propre à l'application ; le protocole du moteur (`ping`, `evaluate`, `check-connection`) n'est pas modifié. Ce message disparaît avec le banc d'essai au lot L2 (D-025).
+- **Construction** : `pnpm build` produit le site complet en trois temps : version locale (`vite build --mode singlefile`), PWA, puis copie du fichier dans `telecharger/labo-sono.html`. L'intégration continue n'a pas changé : elle publie toujours `packages/app/dist`. `pnpm build:local` construit la version locale seule. Le script `build:pwa` n'existe que dans le paquet `app` : il sert d'étape à `pnpm build` et ne se lance pas seul, car il donne un site dont le lien de téléchargement ne mène à rien.
+- **Fichier local hors précache** : le service worker ne met pas `telecharger/labo-sono.html` en cache. Le téléchargement demande donc une connexion ; une fois le fichier sur le disque, il n'en demande plus.
+- **Choix d'interface non prévus par le contrat** : colonne « Grandeur » dans le tableau du banc ; verdicts écrits en toutes lettres (« Retrouvé », « Non retrouvé », « En attente ») en plus de la pastille, pour ne pas porter l'information par la seule couleur ; code du banc chargé à la demande ; lien « Télécharger la version locale » visible même quand la fenêtre est trop petite ; lien absent dans la version locale elle-même.
+- **Catalogue transmis à chaque requête** : le moteur est sans mémoire (`evaluate(catalog, installation)`). Suffisant pour le lot L1 ; à revoir au lot L2 si le coût se voit à l'usage.
+
+### D-033 : simplifications ajoutées par le moteur
+
+Le contrat du lot ne disait rien de ces cas. Le moteur les traite ainsi ; chacun porte la marque `HYPOTHÈSE DU SIMULATEUR` dans le code et sera repris dans le Mémo (lot L8) :
+
+| Cas                                                                                    | Traitement                                                                                                        |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Câble entre un port analogique et un port numérique, ou vers un port sans niveau audio | Aucun signal ne passe ; la conversion se fait dans un appareil (étages `adc` et `dac`), jamais dans un câble      |
+| Sortie sans impédance déclarée                                                         | Source de tension parfaite (0 Ω)                                                                                  |
+| Entrée sans impédance déclarée                                                         | Ne charge pas la source                                                                                           |
+| Gain ou atténuateur sur un chemin passif                                               | Rapport de tension idéal, à la manière d'un transformateur : les impédances sont ramenées par le carré du rapport |
+| Micro placé devant plusieurs sources                                                   | Il capte la plus forte à sa capsule (pas de somme acoustique en V1)                                               |
+| Plusieurs signaux sur un même point                                                    | Pas d'addition avant le lot L3 (bus de mixage) : le niveau retenu est celui du signal le plus fort                |
+| Liaison entre un port symétrique et un port asymétrique                                | Niveau inchangé ; le défaut « liaison asymétrique longue » s'applique au-delà de 6 m (D-028, E)                   |
+| Coupure (`mute`) active sur un chemin passif                                           | Le chemin est ouvert : rien ne passe, et les ports en aval sont à l'état « coupure »                              |
+| Signal qui reviendrait par un port de son propre trajet                                | Il n'y repasse pas (une boucle ne tourne pas sans fin)                                                            |
+| Boucle de transformateurs dont les rapports ne se referment pas                        | Résultat stable et fini, mais sans valeur physique ; aucun défaut du PRD ne s'y prête, aucun n'est ajouté         |
+| Chemin actif entre deux domaines sans étage de conversion                              | Conversion par l'alignement quand même ; le schéma du contenu refuse cette description                            |
+| Câble portant le même identifiant qu'un câble déjà posé                                | `checkConnection` ne le compte pas comme occupant : c'est le même câble que l'on déplace                          |
+| Générateur posé sur un port numérique                                                  | Niveau converti par l'alignement                                                                                  |
+| Étage `adc` sur un signal déjà numérique, ou `dac` sur un signal déjà analogique       | Sans effet ; le schéma du contenu refuse cette description                                                        |
+
+Après la première relecture (14/12/2026), deux cas ne sont plus traités en silence : un transformateur sur un chemin actif et un paramètre hors bornes lèvent une erreur (D-037).
+
+### D-034 : fenêtre cible analogique tirée de l'ITU-R BS.645
+
+- **Constat** : la section 6 du PRD cite EBU R 68, EBU R 128 et ITU-R BS.1770, pas l'ITU-R BS.645. La fenêtre cible analogique de 0 à +9 dBu (D-028, question A) vient de ce dernier texte.
+- **Statut** : décision explicite d'Hervé du 14/12/2026, dans le cadre fixé par D-022 (valeurs des documents officiels EBU et ITU). La fenêtre numérique du PRD (-18 à -6 dBFS) est inchangée. À signaler comme complément au PRD dans le compte rendu du lot.
+
+### D-035 : natures de signal admises par une entrée (`accepts`)
+
+- **Contexte** : le défaut « niveau inadapté » comparait la nature du signal à celle du port. Un clavier (décrit comme `instrument`) sur une entrée ligne, ou un lecteur (`line`) sur la boîte de direct active, était signalé à tort. Relevé par le chef de projet, confirmé par le relecteur.
+- **Décision technique** : un port d'entrée peut déclarer la liste `accepts` des natures qu'il admet ; sans elle, il n'admet que la sienne. Le clavier sort un signal de nature `line` asymétrique ; l'entrée de la boîte de direct active admet `instrument` et `line`. Aucune valeur chiffrée ne change.
+- **Conséquence à montrer à Hervé** : le port du clavier est désormais jugé comme un point de niveau ligne (D-028, réponse C). Joué doucement (crête à -10 dBu), il est « trop faible » ; à l'effort moyen, sa crête est juste à 0 dBu, donc « trop faible » dès qu'il est chargé. Le lecteur et le smartphone, de niveau grand public, sont dans la même situation (voir O-15).
+
+### D-036 : règle D-012 resserrée
+
+- **Contexte** : réserve bloquante du relecteur. Le schéma acceptait un rattachement à une valeur de référence sans comparer les valeurs (un niveau nominal de 17 dBu rattaché à « +4 dBu » passait), et une seule hypothèse écrite sur `ports` ou `generators` couvrait toutes les valeurs de l'appareil.
+- **Décision technique** : un rattachement désigne une valeur feuille, et le schéma vérifie que valeur et unité égalent une grandeur de la valeur de référence citée. Une hypothèse descend au moins jusqu'à un port, un étage ou un générateur. Détail : `docs/lots/L1-contrat.md`, partie 8, points 33 et 34.
+- **Tests du lot L0 relâchés** : les tests qui fixaient la sensibilité de 2 mV/Pa et « aucune autre valeur » dans le catalogue ont été réécrits au lot L1, puisque D-030 change ces valeurs. Ils sont remplacés par un tableau de test qui fixe chaque valeur du catalogue d'après `docs/lots/L1-hypotheses.md` (point 41 du contrat).
+
+### D-037 : bornes contrôlées par le moteur
+
+- **Contexte** : le moteur ne vérifiait que le genre d'un paramètre. Une atténuation de +13 sur la boîte de direct active (bornes -40 à 0) était calculée comme un gain.
+- **Décision technique** : le moteur refuse, par une erreur en français, un paramètre numérique hors des bornes `min` et `max` de son modèle, une longueur de câble négative, et un transformateur décrit sur un chemin actif. Le pas n'est pas contrôlé. Motif : le moteur est le seul garde-fou pour une installation importée ou un rendu d'examen (lots L6 et L7) ; l'interface, elle, ne propose que des valeurs valides.
+
+### D-038 : captures vivantes
+
+- **Contexte** : relevé par le relecteur. `pnpm e2e` réécrit à chaque passage les captures de tous les lots. Celles de `docs/captures/L0/` ont changé au lot L1, parce que la vue Plateau porte le bouton du banc d'essai et la barre d'état le lien de téléchargement.
+- **Décision technique** : les captures sont vivantes. Le dossier `docs/captures/<lot>/` montre l'état actuel des écrans que ce lot a introduits, pas leur état au jour de la validation. L'état validé par Hervé se retrouve dans l'historique Git, au commit de fusion du lot dans `main`.
+- **Conséquences** : une capture qui change sans raison apparente est un signal à examiner en relecture. Les captures `plateau-bouton-banc-clair` du lot L1 doublent aujourd'hui `plateau-clair` du lot L0 ; elles disparaissent avec le banc d'essai au lot L2 (D-025).
+
+### D-039 : relectures du lot L1, fusion validée sous réserve
+
+- **Trois passes** du relecteur, qui n'a écrit aucun code : moteur, contenu, tests et documents ; interface, version locale et construction ; contrôle final de la branche entière.
+- **Deux réserves bloquantes, levées** : la règle D-012 se contournait (D-036) ; les parcours passaient avec un banc d'essai qui n'interrogeait pas le moteur (52 parcours le détectent désormais).
+- **Verdict du contrôle final** : fusion validée sous réserve, aucune réserve bloquante sur le code, les données ou les tests. Condition : corriger `docs/PROGRESS.md`, où des états du lot L1 avaient été écrits par erreur dans le tableau du lot L0. Corrigé le 14/12/2026.
+- **Corrigé après le contrôle final** : section « Simplifications retenues » de `docs/lots/L1-hypotheses.md` complétée ; écriture des additions dans le cahier (« - 0,83 » au lieu de « -0,83 ») ; test du refus de rattacher un rapport de transformateur ; note du catalogue qui citait un numéro de lot.
+- **Accepté sans correction** : l'appel du contrôle d'unité par le banc n'a pas de test propre, et les annonces aux lecteurs d'écran du banc ne sont pas prouvées par un parcours. Le banc est provisoire et disparaît au lot L2 (D-025).
+- **Reporté** : voir O-17 et O-18.
+
+## 16/12/2026
+
+### D-040 : lot L1 validé par Hervé
+
+- **Décision d'Hervé** : le lot L1 est validé. Les sept étapes de la procédure de test sont concluantes, y compris la version locale ouverte sans connexion. Essais refaits par Hervé sous Firefox : tous concluants.
+- **Valeurs confirmées** : les repères de batterie de D-031 sont des niveaux de crête ; le micro dynamique chant garde 1,85 mV/Pa ; le micro cravate garde 19 mV/Pa (D-030). Aucune donnée ne change : c'étaient les lectures retenues.
+- **Suite** : la branche `lot/L1-moteur` est fusionnée dans `main`. Les trois conséquences des valeurs validées (O-15 : défaut d'impédance sur le splitter passif, sources de niveau ligne jugées « trop faible », 48 V manquant sur un micro non relié) n'ont pas reçu de réponse ; elles sont reposées au début du lot L2.
+
 ## Points ouverts pour les lots suivants
 
-| #    | Point                                                                                                                                                                                                                                                                                                                          | Lot concerné         |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
-| O-1  | Pénalités : le PRD (section 7) applique une pénalité pour tout nouveau problème créé. La référence ne l'applique qu'aux 10 exercices guidés (0,5 point par problème, plafond 1,5) ; les exercices générés ont une exigence « propre » à 1 point.                                                                               | L6                   |
-| O-2  | Le PRD exige que le générateur résolve chaque exercice avant de le proposer. La référence n'a pas de solveur : c'est un développement neuf.                                                                                                                                                                                    | L6                   |
-| O-3  | Le numéro d'exercice de la référence ne contient pas de version du générateur : toute évolution du générateur change les exercices derrière un même numéro.                                                                                                                                                                    | L6, L7               |
-| O-4  | Le PRD cite une « interface USB » parmi les équipements, mais aucun câble USB dans la liste des câbles.                                                                                                                                                                                                                        | L1                   |
-| O-5  | « Attendus de l'épreuve » du référentiel du BTS : valeurs à relever par Hervé (PRD, section 6).                                                                                                                                                                                                                                | L8 au plus tard      |
-| O-6  | Mise à jour de l'application : en mode `autoUpdate`, toute page ouverte se recharge seule quand une nouvelle version est déployée, donc possiblement en plein travail ou en plein examen. À remplacer par une mise à jour proposée à l'utilisateur, jamais appliquée pendant un exercice ou un examen.                         | L2, L7               |
-| O-7  | « speakON » et « etherCON » sont des marques déposées d'un fabricant de connecteurs. Le PRD les emploie (sections 4 et 7) et interdit par ailleurs tout nom de marque. Ils figurent aujourd'hui dans un libellé de panne et dans des identifiants de connecteurs. Question posée à Hervé le 09/12/2026. **Clos : voir D-018.** | L1                   |
-| O-8  | Raccourcis clavier de changement de vue (PRD, section 9) : absents au lot L0, qui ne les exige pas.                                                                                                                                                                                                                            | L2                   |
-| O-9  | Identifiants des 31 pannes : inventés en anglais par l'agent contenu à partir des libellés du PRD. À relire avant d'écrire les injections.                                                                                                                                                                                     | L6                   |
-| O-10 | Diffusion « en local » : confirmer avec Hervé que la PWA (un lien, une première visite, puis usage hors ligne) répond à son besoin, ou étudier en plus un fichier unique à ouvrir par double-clic. Faisabilité du fichier unique non vérifiée (Web Worker, stockage, dossier Rendus).                                          | à trancher par Hervé |
+| #    | Point                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Lot concerné         |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| O-1  | Pénalités : le PRD (section 7) applique une pénalité pour tout nouveau problème créé. La référence ne l'applique qu'aux 10 exercices guidés (0,5 point par problème, plafond 1,5) ; les exercices générés ont une exigence « propre » à 1 point.                                                                                                                                                                                                                                             | L6                   |
+| O-2  | Le PRD exige que le générateur résolve chaque exercice avant de le proposer. La référence n'a pas de solveur : c'est un développement neuf.                                                                                                                                                                                                                                                                                                                                                  | L6                   |
+| O-3  | Le numéro d'exercice de la référence ne contient pas de version du générateur : toute évolution du générateur change les exercices derrière un même numéro.                                                                                                                                                                                                                                                                                                                                  | L6, L7               |
+| O-4  | Le PRD cite une « interface USB » parmi les équipements, mais aucun câble USB dans la liste des câbles. **Clos : voir D-024.**                                                                                                                                                                                                                                                                                                                                                               | L1                   |
+| O-5  | « Attendus de l'épreuve » du référentiel du BTS : valeurs à relever par Hervé (PRD, section 6).                                                                                                                                                                                                                                                                                                                                                                                              | L8 au plus tard      |
+| O-6  | Mise à jour de l'application : en mode `autoUpdate`, toute page ouverte se recharge seule quand une nouvelle version est déployée, donc possiblement en plein travail ou en plein examen. À remplacer par une mise à jour proposée à l'utilisateur, jamais appliquée pendant un exercice ou un examen.                                                                                                                                                                                       | L2, L7               |
+| O-7  | « speakON » et « etherCON » sont des marques déposées d'un fabricant de connecteurs. Le PRD les emploie (sections 4 et 7) et interdit par ailleurs tout nom de marque. Ils figurent aujourd'hui dans un libellé de panne et dans des identifiants de connecteurs. Question posée à Hervé le 09/12/2026. **Clos : voir D-018.**                                                                                                                                                               | L1                   |
+| O-8  | Raccourcis clavier de changement de vue (PRD, section 9) : absents au lot L0, qui ne les exige pas.                                                                                                                                                                                                                                                                                                                                                                                          | L2                   |
+| O-9  | Identifiants des 31 pannes : inventés en anglais par l'agent contenu à partir des libellés du PRD. À relire avant d'écrire les injections.                                                                                                                                                                                                                                                                                                                                                   | L6                   |
+| O-10 | Diffusion « en local » : confirmer avec Hervé que la PWA (un lien, une première visite, puis usage hors ligne) répond à son besoin, ou étudier en plus un fichier unique à ouvrir par double-clic. Faisabilité du fichier unique non vérifiée (Web Worker, stockage, dossier Rendus). **Clos : voir D-020.**                                                                                                                                                                                 | à trancher par Hervé |
+| O-11 | Le PRD (section 6) cite EBU R 128 v4 : « -23 LUFS, tolérance ±0,5 LU hors direct ». La version en vigueur (v5, novembre 2023) donne -23,0 LUFS, ±0,2 LU pour les erreurs de mesure et ±1,0 LU en direct. Valeur à retenir pour le Mémo et les exigences : à trancher par Hervé.                                                                                                                                                                                                              | L5, L8               |
+| O-12 | Port bidirectionnel : la règle « un signal ne repasse pas par un port de son trajet » interdit un aller-retour par un même port. Ne pas décrire un insert par un port `bidir` ; le transport des ports `network` (aucun niveau audio aujourd'hui) est à concevoir.                                                                                                                                                                                                                           | L3, L4               |
+| O-13 | Catalogue : aucune entrée du catalogue n'accepte encore le lecteur (RCA) ni le smartphone (mini-jack), et il n'y a pas d'entrée instrument (1 MΩ, déjà validée). Impédance d'une entrée ligne grand public : valeur à proposer à Hervé.                                                                                                                                                                                                                                                      | L2                   |
+| O-14 | Performances : la résolution du modèle et le parcours des signaux croissent comme le carré de la taille (4000 ports en 0,1 s). Suffisant au lot L1 ; à remesurer avec une console de 48 voies.                                                                                                                                                                                                                                                                                               | L3, L4               |
+| O-15 | Conséquences des valeurs validées, à montrer à Hervé : (1) le dynamique chant (300 Ω) ou le ruban sur le splitter passif vers deux entrées de 2 kΩ lève le défaut d'impédance (charge de 1000 Ω pour 1500 Ω exigés, perte de 2,3 dB) ; (2) le smartphone est « trop faible » aux trois volumes, le lecteur au volume faible, le clavier joué doucement ; (3) un micro statique ou une boîte de direct active posés sans câble portent déjà « alimentation fantôme manquante ».               | L1 (questions), L2   |
+| O-16 | Chemins internes et ports sans niveau audio (`network`, `clock`, `phantom`) : la règle des étages `adc` et `dac` (contrat du lot L1, point 35) ne juge pas un chemin entre un port audio et un tel port. À trancher avec le transport en réseau (boîtier de scène).                                                                                                                                                                                                                          | L4                   |
+| O-17 | Client du Worker (`packages/app/src/engine/client.ts`), code qui survit au banc d'essai : aucun test unitaire ; une réponse vide lève une exception dans l'écouteur ; une réponse d'identifiant inconnu laisse la requête en attente sans fin ; une exception non rattrapée dans le Worker rompt toutes les requêtes sans prévenir la barre d'état. À durcir, avec un délai de garde. Aucune règle ESLint n'interdit encore à l'interface d'importer des fonctions du moteur hors du Worker. | L2                   |
+| O-18 | Règle D-012 : une valeur égale à une grandeur de référence se rattache quel que soit le champ (un niveau maximal de +4 dBu se rattacherait au niveau ligne professionnel). Piste : lier chaque champ à la clé de la grandeur. Un gain fixe caché dans un paramètre aux bornes égales échappe à la règle. Deux mutants mineurs du moteur survivent (alignement dans la conversion d'un niveau maximal écrit dans l'unité de l'autre domaine ; polarité d'un chemin passif pris à rebours).    | L2                   |

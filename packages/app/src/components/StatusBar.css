@@ -1,8 +1,10 @@
 /* Barre d'état, en bas de la fenêtre. */
 .status-bar {
   display: flex;
+  /* Sur une seule ligne tant que la place suffit ; sinon le lien passe dessous, sans être coupé. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
+  gap: 2px 20px;
   flex: none;
   padding-block: 6px 8px;
   border-top: 1px solid var(--line);
@@ -30,7 +32,8 @@
   border-radius: 50%;
 }
 
-.status[data-state='ready']::before {
+.status[data-state='ready']::before,
+.status[data-state='local']::before {
   border-color: var(--ok);
   background: var(--ok);
 }
@@ -52,4 +55,17 @@
   height: 0;
   border-width: 1px;
   border-radius: 0;
+}
+
+/* Lien de téléchargement de la version locale, à droite. Il est souligné et prend la couleur du
+   texte courant : la couleur d'accent est trop peu contrastée pour du texte. */
+.status-link {
+  margin-left: auto;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.status-link:hover {
+  text-decoration-thickness: 2px;
 }
