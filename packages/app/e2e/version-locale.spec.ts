@@ -1,5 +1,6 @@
 // Version locale de Labo Sono : un seul fichier HTML, ouvert par double-clic (contrat du lot L1,
-// partie 4, « Version locale » ; D-020, D-026).
+// partie 4, « Version locale » ; D-020, D-026), et son plateau (contrat du lot L2, partie 5,
+// point 5 : « pose, câblage, sauvegarde, export et import en file://, sans requête réseau »).
 //
 // « pnpm build:local produit un seul fichier packages/app/local/dist/labo-sono.html, sans aucun
 // autre fichier à côté : scripts, styles, polices et Worker y sont intégrés. Il s'ouvre en
@@ -9,28 +10,22 @@
 // parcours qui l'ouvrent ».
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { crashEngineWorker, watchEngineWorker } from './support/engine-worker';
 import {
-  capture,
-  expectAllCasesPass,
-  openBench,
-  pngSize,
-  projectSize,
-  settle,
-} from './support/bench';
-import {
-  expectBenchTalksToWorker,
-  expectEngineErrorIsShown,
-  expectFalsifiedConversionIsShown,
-  expectFalsifiedStateIsShown,
-} from './support/proof';
+  buildVoiceLine,
+  DOCUMENT_KEYS,
+  EXPORT_FILE_NAME,
+  LOCAL_FILE,
+  LOCAL_URL,
+  openLocalPlateau,
+  reloadPlateau,
+} from './support/plateau';
+import type { Plateau, StoredDocument, VoiceLine } from './support/plateau';
+import { capture, pngSize, projectSize, settle } from './support/screen';
 
-// Ce fichier est dans packages/app/e2e.
-const LOCAL_DIR = path.resolve(import.meta.dirname, '../local/dist');
-const LOCAL_FILE = path.join(LOCAL_DIR, 'labo-sono.html');
-const LOCAL_URL = pathToFileURL(LOCAL_FILE).href;
+const LOCAL_DIR = path.dirname(LOCAL_FILE);
 
 const LOCAL_STATUS_TEXT = 'Version locale : fonctionne sans Internet';
 const DOWNLOAD_LINK_TEXT = 'Télécharger la version locale';
@@ -58,6 +53,32 @@ async function openLocal(page: Page): Promise<void> {
   expectLocalBuild();
   await page.goto(LOCAL_URL);
   await expect(page.getByTestId('view-plateau')).toBeVisible();
+}
+
+// Export du plateau : texte du fichier téléchargé.
+async function exportLocal(page: Page): Promise<string> {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-document').click(),
+  ]);
+  return readFileSync(await download.path(), 'utf8');
+}
+
+async function importLocal(page: Page, text: string): Promise<void> {
+  await page.getByTestId('import-file').setInputFiles({
+    name: EXPORT_FILE_NAME,
+    mimeType: 'application/json',
+    buffer: Buffer.from(text, 'utf8'),
+  });
+}
+
+// La ligne de la voix est sur le plateau : source, micro, entrée, câble de 5 m, visée.
+async function expectVoiceLine(plateau: Plateau, line: VoiceLine): Promise<void> {
+  await expect(plateau.source(line.voice)).toHaveAttribute('data-profile', 'sung-voice');
+  await expect(plateau.device(line.microphone)).toHaveAttribute('data-def', 'mic-dynamic-vocal');
+  await expect(plateau.device(line.input)).toHaveAttribute('data-def', 'input-mic');
+  await expect(plateau.cable(line.cable)).toHaveAttribute('data-length', '5');
+  await expect(plateau.page.getByTestId(`aim-${line.microphone}`)).toBeVisible();
 }
 
 test.describe('fichier unique', () => {
@@ -195,7 +216,8 @@ test.describe('ouverture en file://', () => {
 });
 
 test.describe('réseau', () => {
-  // Parcours complet : ouverture, cinq vues, thèmes, banc d'essai.
+  // Parcours complet : ouverture, cinq vues, thèmes, puis plateau (pose, câblage, visée, sonde,
+  // réglage, annulation, export, import, rechargement).
   async function fullJourney(page: Page): Promise<void> {
     await openLocal(page);
     await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
@@ -207,8 +229,19 @@ test.describe('réseau', () => {
       await page.getByTestId('theme-select').selectOption(theme);
       await expect(page.getByTestId('theme-select')).toHaveValue(theme);
     }
-    await openBench(page);
-    await expectAllCasesPass(page);
+    const plateau = await openLocalPlateau(page);
+    const line = await buildVoiceLine(plateau, { aim: true });
+    await plateau.addProbe(line.cable);
+    await plateau.selectDevice(line.input);
+    await plateau.setNumber(plateau.param('gain'), 35);
+    await plateau.expectStatus({ device: line.input, port: 'out' }, 'ok');
+    await plateau.click(plateau.undo);
+    await plateau.click(plateau.redo);
+    const exported = await exportLocal(page);
+    await importLocal(page, exported);
+    await expect(plateau.cable(line.cable)).toBeVisible();
+    const reloaded = await reloadPlateau(plateau);
+    await expect(reloaded.cable(line.cable)).toBeVisible();
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
@@ -270,49 +303,155 @@ test.describe('réseau', () => {
   });
 });
 
-test.describe("banc d'essai dans la version locale", () => {
-  test('les 50 cas passent aussi dans le fichier ouvert en file://', async ({ page }) => {
-    await openLocal(page);
-    await openBench(page);
-    await expectAllCasesPass(page);
-    await expect(page.getByTestId('offline-status')).toHaveAttribute('data-state', 'local');
-  });
-});
-
-// Contrat, partie 8, point 44 : « Les parcours prouvent que la valeur "Calculé" vient du moteur.
-// [...] La preuve vaut pour la PWA et pour la version locale. » Mêmes parcours que pour la PWA
-// (banc-essai.spec.ts et banc-essai-preuve.spec.ts), sur le fichier ouvert en file://, où le Worker
-// est démarré depuis un Blob.
-test.describe('preuve du calcul dans la version locale', () => {
-  test('les 50 cas partent vers le Worker : 34 « evaluate », 16 « bench-conversion », autant de réponses', async ({
+test.describe('plateau de la version locale', () => {
+  test('la vue Plateau est complète : palette, plan, inspecteur, barre d’outils', async ({
     page,
   }) => {
-    await expectBenchTalksToWorker(page, openLocal);
+    const plateau = await openLocalPlateau(page);
+    expect(page.url().startsWith('file://')).toBe(true);
+    for (const id of ['plateau', 'plateau-toolbar', 'palette', 'plan', 'inspector']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
+    await expect(plateau.inspector).toHaveAttribute('data-kind', 'none');
     await expect(page.getByTestId('offline-status')).toHaveAttribute('data-state', 'local');
   });
 
-  test('une réponse « state » décalée de +0,25 dB : cas 29 non retrouvé, valeur faussée affichée', async ({
-    page,
-  }) => {
-    await expectFalsifiedStateIsShown(page, openLocal);
+  test('pose par clic et par glisser-déposer', async ({ page }) => {
+    const plateau = await openLocalPlateau(page);
+    const clicked = await plateau.poseDeviceByClick('input-mic');
+    expect(clicked).toBe('d1');
+    await expect(plateau.device(clicked)).toHaveAttribute('data-def', 'input-mic');
+    const dropped = await plateau.poseDevice('amp-2ch', { xM: 12, yM: 9 });
+    expect(dropped).toBe('d2');
+    await expect.poll(() => plateau.devicePosition(dropped)).toEqual({ xM: 12, yM: 9 });
+    const voice = await plateau.poseSource('sung-voice', { xM: 4, yM: 1 });
+    await expect.poll(() => plateau.sourcePosition(voice)).toEqual({ xM: 4, yM: 1 });
   });
 
-  test('une réponse de conversion décalée de +0,25 dB : cas 3 non retrouvé, valeur faussée affichée', async ({
-    page,
-  }) => {
-    await expectFalsifiedConversionIsShown(page, openLocal);
+  test('câblage, visée et sonde : le moteur calcule le niveau dans le Worker', async ({ page }) => {
+    const plateau = await openLocalPlateau(page);
+    const line = await buildVoiceLine(plateau, { aim: true });
+    await expect(plateau.cable(line.cable)).toHaveAttribute('data-def', 'xlr3-mf');
+    await expect(plateau.cable(line.cable)).toHaveAttribute('data-length', '5');
+    await plateau.selectSource(line.voice);
+    await plateau.choose(page.getByTestId('inspector-effort'), 'high');
+    const probe = await plateau.addProbe(line.cable);
+    // Voix chantée forte à 0,10 m devant le micro chant, chargé par 2 kΩ : -29,66 dBu de crête
+    // (calcul détaillé dans plateau-sonde.spec.ts).
+    await plateau.expectLevel(page.getByTestId(`probe-${probe}-peak`), -29.66, 'dBu');
+    expect(page.workers().length).toBeGreaterThan(0);
   });
 
-  test('une réponse « error » à la place d’un état : cas 30 en échec, non calculé, message affiché', async ({
-    page,
-  }) => {
-    await expectEngineErrorIsShown(page, openLocal, 30);
+  test('un refus mécanique est affiché, avec son code', async ({ page }) => {
+    const plateau = await openLocalPlateau(page);
+    const amp = await plateau.poseDevice('amp-2ch', { xM: 6, yM: 6 });
+    const input = await plateau.poseDevice('input-mic', { xM: 10, yM: 6 });
+    await plateau.link({ device: amp, port: 'out-1' }, { device: input, port: 'in' });
+    await plateau.expectRefusal('no-cable-fits');
   });
 
-  test('une réponse « error » à la place d’une conversion : cas 4 en échec, non calculé, message affiché', async ({
+  test('annuler et rétablir, par les boutons et au clavier', async ({ page }) => {
+    const plateau = await openLocalPlateau(page);
+    const id = await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.click(plateau.undo);
+    await expect(plateau.device(id)).toBeHidden();
+    await page.keyboard.press('Control+y');
+    await expect(plateau.device(id)).toBeVisible();
+    await page.keyboard.press('Control+z');
+    await expect(plateau.device(id)).toBeHidden();
+    await plateau.click(plateau.redo);
+    await expect(plateau.device(id)).toBeVisible();
+  });
+
+  test('la sauvegarde locale est relue après un rechargement du fichier', async ({ page }) => {
+    const first = await openLocalPlateau(page);
+    const line = await buildVoiceLine(first, { aim: true });
+    await expect.poll(() => first.stored((d) => d.installation.placements.length)).toBe(1);
+    const before = await first.storedDocument();
+
+    const plateau = await reloadPlateau(first);
+    expect(page.url().startsWith('file://')).toBe(true);
+    await expectVoiceLine(plateau, line);
+    expect(await plateau.storedDocument()).toEqual(before);
+    await expect(plateau.undo).toBeDisabled();
+  });
+
+  test('export : le fichier porte le nom du contrat et contient le document', async ({ page }) => {
+    const plateau = await openLocalPlateau(page);
+    await buildVoiceLine(plateau, { aim: true });
+    await expect.poll(() => plateau.stored((d) => d.installation.placements.length)).toBe(1);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('export-document').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(EXPORT_FILE_NAME);
+    const text = readFileSync(await download.path(), 'utf8');
+    const document = JSON.parse(text) as StoredDocument;
+    expect(Object.keys(document).sort()).toEqual([...DOCUMENT_KEYS]);
+    expect(document).toEqual(await plateau.storedDocument());
+    // Le clic ne quitte pas la page.
+    expect(page.url().startsWith('file://')).toBe(true);
+    await expect(page.getByTestId('plateau')).toBeVisible();
+  });
+
+  test('export puis import sur un plateau neuf : le plateau est retrouvé', async ({ page }) => {
+    const plateau = await openLocalPlateau(page);
+    const line = await buildVoiceLine(plateau, { aim: true });
+    await expect.poll(() => plateau.stored((d) => d.installation.placements.length)).toBe(1);
+    const exported = await exportLocal(page);
+
+    await page.getByTestId('new-document').click();
+    await page.getByTestId('new-document').click();
+    await expect(plateau.device(line.input)).toBeHidden();
+
+    await importLocal(page, exported);
+    await expectVoiceLine(plateau, line);
+    await expect.poll(() => plateau.storedDocument()).toEqual(JSON.parse(exported));
+    // L'import s'annule.
+    await page.keyboard.press('Control+z');
+    await expect(plateau.device(line.input)).toBeHidden();
+  });
+
+  test('un fichier invalide est refusé à l’import : le plateau reste en place', async ({ page }) => {
+    const plateau = await openLocalPlateau(page);
+    const id = await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await importLocal(page, 'ceci est un texte, pas un plateau');
+    await expect(plateau.toast).toBeVisible();
+    await expect(plateau.toast).toHaveAttribute('role', 'status');
+    await expect(plateau.device(id)).toBeVisible();
+  });
+
+  test('une panne du Worker passe la barre d’état en erreur', async ({ page }) => {
+    await watchEngineWorker(page);
+    await openLocalPlateau(page);
+    expect(await crashEngineWorker(page)).toBeGreaterThanOrEqual(1);
+    await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'error');
+    await expect(page.getByTestId('offline-status')).toHaveAttribute('data-state', 'local');
+  });
+
+  test('aucun bandeau de mise à jour : la version locale n’a pas de service worker', async ({
     page,
   }) => {
-    await expectEngineErrorIsShown(page, openLocal, 4);
+    const plateau = await openLocalPlateau(page);
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await expect(page.getByTestId('update-available')).toHaveCount(0);
+    await expect(page.getByTestId('update-apply')).toHaveCount(0);
+  });
+
+  test('le plateau ne produit aucune erreur dans la console', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        errors.push(message.text());
+      }
+    });
+    page.on('pageerror', (error) => errors.push(error.message));
+    const plateau = await openLocalPlateau(page);
+    const line = await buildVoiceLine(plateau, { aim: true });
+    await plateau.addProbe(line.cable);
+    await importLocal(page, await exportLocal(page));
+    await expectVoiceLine(plateau, line);
+    expect(errors).toEqual([]);
   });
 });
 
@@ -434,7 +573,7 @@ test.describe('capture du lot L1 : version locale', () => {
     await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
     await expect(page.getByTestId('offline-status')).toHaveAttribute('data-state', 'local');
     await settle(page);
-    const image = await capture(page, testInfo, 'version-locale-plateau-clair');
+    const image = await capture(page, testInfo, 'L1', 'version-locale-plateau-clair');
     expect(pngSize(image)).toEqual(projectSize(testInfo));
   });
 });

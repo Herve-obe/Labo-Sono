@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 // Les cinq vues, dans l'ordre du PRD (section 9), avec le ou les lots qui les livrent.
+// La vue Plateau est livrée (lot L2) : elle n'est plus une page d'attente.
 const VIEWS = [
   { id: 'plateau', label: 'Plateau', lots: ['L2'] },
   { id: 'console', label: 'Console', lots: ['L3', 'L4'] },
@@ -102,6 +103,10 @@ test.describe('navigation à la souris', () => {
       await expectActiveView(page, view.id);
     });
 
+  }
+
+  // Vues encore à livrer : une page d'attente, avec leur titre et le lot attendu.
+  for (const view of VIEWS.filter((candidate) => candidate.id !== 'plateau')) {
     test(`la vue « ${view.label} » affiche son titre et le lot qui la livre`, async ({ page }) => {
       await openApp(page);
       await page.getByTestId(`nav-${view.id}`).click();
@@ -118,6 +123,19 @@ test.describe('navigation à la souris', () => {
       }
     });
   }
+
+  test('la vue « Plateau » est livrée : palette, plan et inspecteur, sans phrase d’attente', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByTestId('nav-plateau').click();
+    const container = page.getByTestId('view-plateau');
+    for (const id of ['plateau', 'palette', 'plan', 'inspector']) {
+      await expect(container.getByTestId(id)).toBeVisible();
+    }
+    // La phrase d'attente du lot L0 (« arrive au lot L2 ») a disparu.
+    await expect(container).not.toContainText(/\bL2\b/);
+  });
 
   test("on passe d'une vue à l'autre dans les deux sens, sans perdre la barre haute", async ({
     page,
