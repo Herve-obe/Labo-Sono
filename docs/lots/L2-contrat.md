@@ -100,7 +100,7 @@ interface Catalog {
 // Ajouts à EngineSettings
 interface EngineSettings {
   // ...
-  impedanceFaultRatio: number; // sous ce rapport charge/source, défaut « impedance » (valeur à valider ; 0 : jamais)
+  impedanceFaultRatio: number; // sous ce rapport charge/source, défaut « impedance » (valeur proposée : 1, à valider ; 0 : jamais)
   maxAimDistanceM: number; // distance maximale entre une source et le micro qui la vise (valeur à valider)
   gridM: number; // pas de la grille du plan (0,25 m, hypothèse d'interface)
 }
