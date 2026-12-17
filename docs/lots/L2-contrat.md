@@ -1,6 +1,6 @@
 # Contrat du lot L2 (Plateau)
 
-**Statut** : projet du 16/12/2026. Il devient ferme quand Hervé a validé les valeurs de `docs/lots/L2-hypotheses.md`. Les points qui en dépendent sont marqués « valeur à valider ».
+**Statut** : ferme depuis le 17/12/2026. Hervé a validé les valeurs de `docs/lots/L2-hypotheses.md` (D-042) ; elles sont reprises, champ par champ, dans la partie 7.
 
 Ce document fixe ce que chaque agent doit produire pour que les autres puissent travailler sans se lire. Il se lit avec le PRD (sections 4, 6 et 9), le contrat du lot L1 (`docs/lots/L1-contrat.md`, toujours en vigueur sauf mention contraire) et les décisions D-041 et suivantes.
 
@@ -88,7 +88,7 @@ interface EquipmentDef {
 // Ajout à CableDef
 interface CableDef {
   // ...
-  lengthsM: number[]; // longueurs proposées, croissantes (valeurs à valider)
+  lengthsM: number[]; // longueurs proposées, croissantes (partie 7.2)
 }
 
 // Ajout à Catalog
@@ -100,8 +100,8 @@ interface Catalog {
 // Ajouts à EngineSettings
 interface EngineSettings {
   // ...
-  impedanceFaultRatio: number; // sous ce rapport charge/source, défaut « impedance » (valeur proposée : 1, à valider ; 0 : jamais)
-  maxAimDistanceM: number; // distance maximale entre une source et le micro qui la vise (valeur à valider)
+  impedanceFaultRatio: number; // sous ce rapport charge/source, défaut « impedance » (1, validé ; 0 : jamais)
+  maxAimDistanceM: number; // distance maximale entre une source et le micro qui la vise (10 m, validé)
   gridM: number; // pas de la grille du plan (0,25 m, hypothèse d'interface)
 }
 
@@ -238,8 +238,12 @@ Elles remplacent les lignes correspondantes des parties 2.5 et 2.6 du contrat du
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | État `low`                                                               | Port `line` ou `digital` dont la crête est sous `lowPeakBelowDbfs` | La même condition, et le signal le plus fort du port a `amplified` vrai. Un signal est amplifié dès qu'il a traversé un chemin actif. La sortie d'une source, et l'entrée qu'elle alimente, ne sont donc jamais `low`. |
 | Charge inférieure à `minLoadToSourceRatio` fois l'impédance de la source | Défaut `impedance`                                                 | Avertissement `loaded-source`, porté par la sortie et par les entrées du réseau                                                                                                                                        |
-| Défaut `impedance`                                                       | Rapport sous `minLoadToSourceRatio`                                | Rapport sous `impedanceFaultRatio` (valeur à valider ; à 0, le défaut n'est jamais levé). Quand il est levé, l'avertissement ne l'est pas.                                                                             |
+| Défaut `impedance`                                                       | Rapport sous `minLoadToSourceRatio`                                | Rapport sous `impedanceFaultRatio` (1 ; à 0, le défaut n'est jamais levé). Quand il est levé, l'avertissement ne l'est pas.                                                                                            |
 | Défaut `phantom-missing`                                                 | Sortie `phantom: 'required'` sans 48 V                             | La même condition, et le réseau de cette sortie contient au moins une entrée d'un autre appareil. Un appareil non relié ne signale rien ; il ne produit toujours aucun signal.                                         |
+
+Règle ajoutée au défaut `unbalanced-long` : il ne s'applique pas à un câble dont les deux ports sont de nature `speaker`. Une liaison d'enceinte est une liaison de puissance à très basse impédance ; sa longueur n'est pas jugée par cette règle. HYPOTHÈSE DU SIMULATEUR, à signaler dans le Mémo.
+
+Un port de nature `speaker` suit les règles d'état du lot L1 : jamais `low`, `clipping` quand la crête atteint son `maxLevel`, pas d'avertissement `reduced-headroom`.
 
 Les 50 cas de référence gardent leurs valeurs attendues. Un cas dont l'état ou le défaut attendu change par ces règles est listé par le testeur avant toute modification.
 
@@ -320,9 +324,9 @@ Un boîtier de scène et son multipaire forment un seul appareil en deux parties
 ## 3. Paquet `@labo-sono/content`
 
 1. **Schémas** : `planSchema`, `projectDocumentSchema` (forme seule ; les invariants sont contrôlés par `validateDocument`, dans le moteur), ajouts à `equipmentSchema` (`parts`, `linkLengthM`) et à `cableSchema` (`lengthsM` : liste non vide, croissante, sans doublon). Tous conformes aux types du moteur à la compilation.
-2. **`data/plans.json`** : un plan au lot L2, `small-venue` (« Petite salle »), avec une scène, une salle et une régie. Dimensions : valeurs à valider. Les plans des modules viennent au lot L6.
-3. **`data/cables.json`** : `lengthsM` sur chaque câble ; câbles ajoutés pour le lot : enceinte speakON 2 points et 4 points, adaptateurs XLR vers jack (PRD, section 4), mini-jack vers RCA. Longueurs : valeurs à valider.
-4. **`data/equipment.json`**, équipements ajoutés (D-041, réponse 2). Identifiants fixés ici ; valeurs dans `docs/lots/L2-hypotheses.md`, à valider avant l'écriture des données :
+2. **`data/plans.json`** : un plan au lot L2, `small-venue` (« Petite salle »), avec une scène, une salle et une régie. Dimensions : partie 7.3. Les plans des modules viennent au lot L6.
+3. **`data/cables.json`** : `lengthsM` sur chaque câble ; câbles ajoutés pour le lot : enceinte speakON 2 points et 4 points, adaptateurs XLR vers jack (PRD, section 4), mini-jack vers RCA. Identifiants et longueurs : partie 7.2.
+4. **`data/equipment.json`**, équipements ajoutés (D-041, réponse 2). Identifiants fixés ici ; ports, réglages et valeurs dans la partie 7.1 :
 
 | Identifiant        | Équipement                                                                  | Famille       |
 | ------------------ | --------------------------------------------------------------------------- | ------------- |
@@ -457,3 +461,126 @@ Dans `docs/captures/L2/`, à 1280 × 720 et à 1920 × 1080 : plateau vide ; cha
 | relecteur | lecture seule                                                                                     |
 
 Ordre : valeurs validées par Hervé ; testeur ; moteur et contenu en parallèle (le moteur publie `domain.ts` en premier) ; interface ; relecteur.
+
+---
+
+## 7. Données validées (D-042)
+
+Valeurs validées par Hervé le 17/12/2026. Origine et fiabilité de chacune : `docs/lots/L2-hypotheses.md`. Toute valeur chiffrée est couverte par `assumptions` ou par `references` (D-036).
+
+### 7.1 Équipements ajoutés
+
+Dans `equipment.json`, à la suite des équipements du lot L1, dans cet ordre. Sauf mention, un port XLR d'entrée est femelle et un port XLR de sortie est mâle.
+
+**`input-instrument`**, « Entrée instrument générique », famille `console`.
+
+| Port  | Connecteur   | Sens | Nature       | Symétrique | Impédance | Niveaux                         | Divers                           |
+| ----- | ------------ | ---- | ------------ | ---------- | --------- | ------------------------------- | -------------------------------- |
+| `in`  | `jack635-ts` | in   | `instrument` | non        | 1 MΩ      | maximal +17 dBu                 | `accepts` : `instrument`, `line` |
+| `out` | `xlr3`       | out  | `line`       | oui        | 100 Ω     | nominal +4 dBu, maximal +22 dBu |                                  |
+
+Réglage `gain` et chemin actif `in` vers `out` : comme `input-line` du lot L1.
+
+**`input-consumer`**, « Entrée ligne grand public générique », famille `console`.
+
+| Port          | Connecteur   | Sens | Nature | Symétrique | Impédance | Niveaux                            |
+| ------------- | ------------ | ---- | ------ | ---------- | --------- | ---------------------------------- |
+| `in-rca`      | `rca`        | in   | `line` | non        | 10 kΩ     | nominal -10 dBV, maximal +11,2 dBu |
+| `in-minijack` | `minijack35` | in   | `line` | non        | 10 kΩ     | nominal -10 dBV, maximal +11,2 dBu |
+| `out`         | `xlr3`       | out  | `line` | oui        | 100 Ω     | nominal +4 dBu, maximal +22 dBu    |
+
+Réglage `gain` comme `input-line`. Deux chemins actifs, `in-rca` vers `out` et `in-minijack` vers `out`, avec le même étage de gain. Si les deux entrées reçoivent un signal, le plus fort est retenu (D-033).
+
+**`computer`**, « Ordinateur (sortie casque) », famille `source`.
+
+| Port  | Connecteur   | Sens | Nature | Symétrique | Impédance |
+| ----- | ------------ | ---- | ------ | ---------- | --------- |
+| `out` | `minijack35` | out  | `line` | non        | 10 Ω      |
+
+Réglage `volume` comme le smartphone. Générateur électrique de profil `computer`, ajouté à `source-profiles.json` : unité dBu, niveau moyen à vide de -26 (faible), -16 (moyen) et -6 (fort), facteur de crête de 10 dB.
+
+**`stagebox-analog`**, « Boîtier de scène et multipaire 8/4 », famille `transport`, `linkLengthM` : 30.
+
+| Partie | Libellé              | Ports                                                                                                                                                                      |
+| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `box`  | « Boîtier de scène » | `box-send-1` à `box-send-8` (XLR femelles, in, `mic`, « Départ 1 » à « Départ 8 ») ; `box-return-a` à `box-return-d` (XLR mâles, out, `line`, « Retour A » à « Retour D ») |
+| `fan`  | « Éclaté régie »     | `fan-send-1` à `fan-send-8` (XLR mâles, out, `mic`) ; `fan-return-a` à `fan-return-d` (XLR femelles, in, `line`)                                                           |
+
+Tous les ports sont symétriques, sans impédance ni niveau déclarés. Douze chemins passifs transparents, sans étage : `box-send-n` vers `fan-send-n`, et `fan-return-x` vers `box-return-x`. Ordre des ports dans la description : les départs du boîtier, ses retours, puis les départs de l'éclaté, ses retours.
+
+**`splitter-active`**, « Splitter actif », famille `transport`.
+
+| Port              | Connecteur | Sens | Nature | Symétrique | Impédance | Niveaux         |
+| ----------------- | ---------- | ---- | ------ | ---------- | --------- | --------------- |
+| `in`              | `xlr3`     | in   | `mic`  | oui        | 2 kΩ      | maximal +21 dBu |
+| `out-1` à `out-3` | `xlr3`     | out  | `mic`  | oui        | 50 Ω      | maximal +21 dBu |
+
+Réglage `phantom` (« 48 V », booléen, faux par défaut), qui alimente le port `in`. Trois chemins actifs `in` vers `out-n`, chacun avec un étage de gain de 0 dB.
+
+**`amp-2ch`**, « Amplificateur 2 canaux », famille `loudspeaker`.
+
+| Port             | Connecteur    | Sens | Nature    | Symétrique | Impédance | Niveaux et puissance               |
+| ---------------- | ------------- | ---- | --------- | ---------- | --------- | ---------------------------------- |
+| `in-1`, `in-2`   | `xlr3`        | in   | `line`    | oui        | 20 kΩ     | maximal +22 dBu                    |
+| `out-1`, `out-2` | `speakon-nl4` | out  | `speaker` | sans objet | 0,04 Ω    | maximal +38,2 dBu ; `powerW` : 500 |
+
+Réglages `attenuation-1` et `attenuation-2` (« Atténuateur 1 », « Atténuateur 2 ») : nombre, de -40 à 0 dB, pas de 1, 0 par défaut. Deux chemins actifs, `in-n` vers `out-n` : un étage de gain réglé par l'atténuateur, puis un étage de gain fixe de 32 dB.
+
+**`speaker-passive`**, « Enceinte passive », et **`monitor-passive`**, « Retour de scène passif », famille `loudspeaker`.
+
+| Port | Connecteur    | Sens | Nature    | Impédance | Sensibilité          | Puissance      |
+| ---- | ------------- | ---- | --------- | --------- | -------------------- | -------------- |
+| `in` | `speakon-nl4` | in   | `speaker` | 8 Ω       | 96 dB SPL (1 W, 1 m) | `powerW` : 250 |
+
+Ni réglage, ni chemin.
+
+**`speaker-active`**, « Enceinte active », famille `loudspeaker`.
+
+| Port   | Connecteur | Sens | Nature | Symétrique | Impédance  | Niveaux         |
+| ------ | ---------- | ---- | ------ | ---------- | ---------- | --------------- |
+| `in`   | `xlr3`     | in   | `line` | oui        | 10 kΩ      | maximal +22 dBu |
+| `thru` | `xlr3`     | out  | `line` | oui        | sans objet | sans objet      |
+
+Un chemin passif transparent, sans étage : `in` vers `thru`.
+
+### 7.2 Câbles
+
+Dans `cables.json`, dans cet ordre. Les six premiers existent ; seul `lengthsM` leur est ajouté.
+
+| Identifiant         | Libellé                                  | Extrémité 0     | Extrémité 1   | Symétrique | Longueurs (m)                   |
+| ------------------- | ---------------------------------------- | --------------- | ------------- | ---------- | ------------------------------- |
+| `xlr3-mf`           | (inchangé)                               |                 |               |            | 1 ; 2,5 ; 5 ; 10 ; 15 ; 20 ; 30 |
+| `jack635-ts`        | (inchangé)                               |                 |               |            | 1,5 ; 3 ; 6 ; 9                 |
+| `jack635-trs`       | (inchangé)                               |                 |               |            | 1,5 ; 3 ; 6 ; 9                 |
+| `minijack35`        | (inchangé)                               |                 |               |            | 0,6 ; 1,5 ; 3                   |
+| `rca`               | (inchangé)                               |                 |               |            | 0,6 ; 1,5 ; 3 ; 6               |
+| `usb-a-b`           | (inchangé)                               |                 |               |            | 1 ; 2 ; 3                       |
+| `speakon-nl2`       | « Câble d'enceinte speakON 2 points »    | `speakon-nl2`   | `speakon-nl2` | non        | 1,5 ; 3 ; 5 ; 10 ; 15 ; 20      |
+| `speakon-nl4`       | « Câble d'enceinte speakON 4 points »    | `speakon-nl4`   | `speakon-nl4` | non        | 5 ; 10 ; 15 ; 20                |
+| `xlr3f-jack635-trs` | « Adaptateur XLR femelle vers jack TRS » | `xlr3`, femelle | `jack635-trs` | oui        | 1,5 ; 3 ; 6                     |
+| `jack635-trs-xlr3m` | « Adaptateur jack TRS vers XLR mâle »    | `jack635-trs`   | `xlr3`, mâle  | oui        | 1,5 ; 3 ; 6                     |
+| `minijack35-rca`    | « Câble mini-jack vers RCA »             | `minijack35`    | `rca`         | non        | 0,9 ; 1,5 ; 3 ; 6               |
+
+### 7.3 Plan `small-venue`, « Petite salle »
+
+Largeur 16 m, profondeur 12 m.
+
+| Zone       | Libellé | Genre      | xM  | yM  | Largeur | Profondeur |
+| ---------- | ------- | ---------- | --- | --- | ------- | ---------- |
+| `stage`    | Scène   | `stage`    | 3   | 0   | 10      | 4          |
+| `audience` | Salle   | `audience` | 0   | 4   | 16      | 8          |
+| `control`  | Régie   | `control`  | 6,5 | 10  | 3       | 2          |
+
+### 7.4 Réglages du moteur
+
+`impedanceFaultRatio` : 1. `maxAimDistanceM` : 10. `gridM` : 0,25. `minLoadToSourceRatio` reste à 5 ; sa note dit maintenant qu'il s'agit du seuil de l'avertissement « source chargée ».
+
+### 7.5 Valeurs attendues de la chaîne du critère
+
+À 0,001 dB près, avec les valeurs du lot L1 et de la partie 7.1. Installation : voix chantée au niveau fort, visée à 0,05 m par `mic-dynamic-vocal`, relié à une `input-mic` de gain 29,6 dB ; guitare électrique passive au niveau moyen, `di-passive`, seconde `input-mic` de gain 36,4 dB ; chaque `input-mic` vers une entrée de `amp-2ch`, atténuateurs à 0 dB ; chaque sortie vers une `speaker-passive`.
+
+Le testeur calcule les niveaux attendus dans ses tests à partir des formules du lot L1 (pont diviseur, gain) ; repères : la crête aux bornes de chaque enceinte vaut la crête en sortie de l'entrée micro, moins 0,043 dB (charge de 20 kΩ sur 100 Ω), plus 32 dB, moins 0,043 dB (charge de 8 Ω sur 0,04 Ω). Aucun défaut, aucun avertissement ; état `ok` sur les deux enceintes. Avec le gain de la première entrée porté à 33 dB, la sortie `out-1` de l'ampli est à l'état `clipping`.
+
+### 7.6 Valeur par défaut de l'interface
+
+Quand l'utilisateur choisit la source visée par un micro, l'inspecteur propose une distance de 0,10 m, qu'il peut changer. HYPOTHÈSE DE L'INTERFACE, à signaler dans le Mémo.

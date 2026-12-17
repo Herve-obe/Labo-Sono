@@ -1,6 +1,6 @@
 # Lot L2 : valeurs et hypothèses du simulateur
 
-**Statut** : proposition du 17/12/2026, soumise à Hervé. Aucune donnée n'est écrite avant sa validation.
+**Statut** : validé par Hervé le 17/12/2026 (D-042), sans correction. Les six points de la partie 12 sont acceptés.
 
 Ce document propose les valeurs des équipements ajoutés au lot L2 (D-041), les longueurs des câbles, le plan par défaut et trois réglages du moteur. Il s'appuie sur `docs/lots/L2-recherche-valeurs.md` (recherche du 16/12/2026) ; les repères S1, S7, etc. renvoient à la liste de ses sources. Aucun nom de marque n'apparaîtra dans l'application ni dans les données (D-030).
 
