@@ -1,0 +1,235 @@
+// Tests d'acceptation du lot L2 : règle de longueur (contrat du lot L2, partie 2.4).
+//
+// La distance à couvrir est la distance en ligne droite entre les deux appareils. Un câble convient
+// si sa longueur est supérieure ou égale à cette distance, à 1e-9 m près. Sinon : refus
+// « cable-too-short », à la pose, au changement de longueur et au déplacement.
+//
+// Les distances sont posées à la main, sur la grille de 0,25 m :
+//   (2 ; 2) vers (5 ; 6)   : racine(3² + 4²)     = 5 m exactement
+//   (2 ; 2) vers (3 ; 3)   : racine(1² + 1²)     = 1,41421356237 m
+//   (2 ; 2) vers (8 ; 10)  : racine(6² + 8²)     = 10 m exactement
+import { describe, expect, it } from 'vitest';
+import { applyAction } from '@labo-sono/engine';
+import type { Action, Catalog, ProjectDocument } from '@labo-sono/engine';
+import {
+  LONG_DASHES,
+  accepted,
+  at,
+  baseDocument,
+  emptyDocument,
+  l2Catalog,
+  refuse,
+  run,
+  stateOf,
+} from './support/l2-fixtures';
+import { expectLevel, portOf } from './support/l1-fixtures';
+
+// Micro d1 en « from », préampli d2 en « to », sans câble.
+function pair(catalog: Catalog, from: [number, number], to: [number, number]): ProjectDocument {
+  return run(catalog, emptyDocument(), [
+    { type: 'add-device', def: 'mic', at: at(...from) },
+    { type: 'add-device', def: 'pre', at: at(...to) },
+  ]);
+}
+
+function xlr(def: string, lengthM: number): Action {
+  return {
+    type: 'add-cable',
+    def,
+    lengthM,
+    ends: [
+      { device: 'd1', port: 'out' },
+      { device: 'd2', port: 'in' },
+    ],
+  };
+}
+
+describe('à la pose', () => {
+  it('un câble plus long que la distance est accepté', () => {
+    const catalog = l2Catalog();
+    expect(applyAction(catalog, pair(catalog, [2, 2], [5, 6]), xlr('xlr', 10)).ok).toBe(true);
+  });
+
+  it('un câble de la longueur exacte de la distance est accepté : 5 m pour 5 m', () => {
+    const catalog = l2Catalog();
+    expect(applyAction(catalog, pair(catalog, [2, 2], [5, 6]), xlr('xlr', 5)).ok).toBe(true);
+  });
+
+  it('un câble plus court est refusé : 2,5 m pour 5 m, « cable-too-short »', () => {
+    const catalog = l2Catalog();
+    refuse(catalog, pair(catalog, [2, 2], [5, 6]), xlr('xlr', 2.5), 'cable-too-short');
+  });
+
+  // Marge d'arrondi de 1e-9 m. Distance : racine de 2 = 1,41421356237 m.
+  it('marge de 1e-9 m : 1,4142135623 m (7,3e-11 m de moins que la distance) est accepté', () => {
+    const catalog = l2Catalog();
+    expect(
+      applyAction(catalog, pair(catalog, [2, 2], [3, 3]), xlr('xlr-odd', 1.4142135623)).ok,
+    ).toBe(true);
+  });
+
+  it('hors de la marge : 1,414213 m (5,6e-7 m de moins que la distance) est refusé', () => {
+    const catalog = l2Catalog();
+    refuse(catalog, pair(catalog, [2, 2], [3, 3]), xlr('xlr-odd', 1.414213), 'cable-too-short');
+  });
+
+  it('deux appareils au même endroit : la distance est nulle, le plus court des câbles convient', () => {
+    const catalog = l2Catalog();
+    expect(applyAction(catalog, pair(catalog, [2, 2], [2, 2]), xlr('xlr', 1)).ok).toBe(true);
+  });
+
+  it('la distance se mesure après le retour à la grille', () => {
+    const catalog = l2Catalog();
+    // (4,95 ; 6,05) retombe sur (5 ; 6) : la distance est de 5 m, pas de 5,02 m.
+    expect(applyAction(catalog, pair(catalog, [2, 2], [4.95, 6.05]), xlr('xlr', 5)).ok).toBe(true);
+  });
+});
+
+describe('au changement de longueur', () => {
+  it('raccourcir un câble sous la distance est refusé ; le câble garde sa longueur', () => {
+    const catalog = l2Catalog();
+    const before = run(catalog, pair(catalog, [2, 2], [5, 6]), [xlr('xlr', 10)]);
+    refuse(
+      catalog,
+      before,
+      { type: 'set-cable-length', cable: 'c3', lengthM: 2.5 },
+      'cable-too-short',
+    );
+    refuse(
+      catalog,
+      before,
+      { type: 'set-cable-length', cable: 'c3', lengthM: 1 },
+      'cable-too-short',
+    );
+  });
+
+  it('raccourcir jusqu’à la distance exacte est accepté', () => {
+    const catalog = l2Catalog();
+    const before = run(catalog, pair(catalog, [2, 2], [5, 6]), [xlr('xlr', 10)]);
+    const after = accepted(
+      applyAction(catalog, before, { type: 'set-cable-length', cable: 'c3', lengthM: 5 }),
+    );
+    expect(after.installation.cables[0]?.lengthM).toBe(5);
+  });
+});
+
+describe('au déplacement', () => {
+  // Plateau de base : c6, XLR de 5 m, relie d1 en (2 ; 2) à d2 en (5 ; 6), à 5 m exactement.
+  it('éloigner un appareil au-delà de la longueur de son câble est refusé', () => {
+    const catalog = l2Catalog();
+    // (5 ; 6,25) : racine(3² + 4,25²) = 5,202 m, pour un câble de 5 m.
+    refuse(
+      catalog,
+      baseDocument(catalog),
+      { type: 'move-device', device: 'd2', part: 'main', to: at(5, 6.25) },
+      'cable-too-short',
+    );
+    // L'autre bout du câble compte autant : d1 en (1,75 ; 2), racine(3,25² + 4²) = 5,154 m.
+    refuse(
+      catalog,
+      baseDocument(catalog),
+      { type: 'move-device', device: 'd1', part: 'main', to: at(1.75, 2) },
+      'cable-too-short',
+    );
+  });
+
+  it('le message du refus nomme le câble et sa longueur', () => {
+    const catalog = l2Catalog();
+    // c6 est rallongé à 10 m puis d2 part en (19 ; 11) : racine(17² + 9²) = 19,235 m.
+    const before = run(catalog, baseDocument(catalog), [
+      { type: 'set-cable-length', cable: 'c6', lengthM: 10 },
+    ]);
+    const message = refuse(
+      catalog,
+      before,
+      { type: 'move-device', device: 'd2', part: 'main', to: at(19, 11) },
+      'cable-too-short',
+    );
+    // La longueur du câble : « 10 m ».
+    expect(message).toMatch(/\b10(?:[.,]0+)?\s*m\b/);
+    // Le câble : son identifiant dans le document, ou le libellé de son modèle. Le contrat ne dit
+    // pas lequel (ambiguïté signalée).
+    expect(
+      message.includes('c6') ||
+        message.includes('Câble XLR de test') ||
+        /câble xlr de test/i.test(message),
+    ).toBe(true);
+    expect(message).not.toMatch(LONG_DASHES);
+  });
+
+  it('rapprocher un appareil, ou le déplacer à distance égale, est accepté', () => {
+    const catalog = l2Catalog();
+    // d2 en (2 ; 7) : à 5 m de d1 en (2 ; 2).
+    expect(
+      applyAction(catalog, baseDocument(catalog), {
+        type: 'move-device',
+        device: 'd2',
+        part: 'main',
+        to: at(2, 7),
+      }).ok,
+    ).toBe(true);
+    expect(
+      applyAction(catalog, baseDocument(catalog), {
+        type: 'move-device',
+        device: 'd2',
+        part: 'main',
+        to: at(3, 3),
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('un appareil sans câble se déplace partout dans le plan', () => {
+    const catalog = l2Catalog();
+    const before = run(catalog, baseDocument(catalog), [
+      { type: 'add-device', def: 'spk', at: at(1, 1) },
+    ]);
+    expect(
+      applyAction(catalog, before, {
+        type: 'move-device',
+        device: 'd8',
+        part: 'main',
+        to: at(19.5, 11.5),
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('après un câble plus long, le déplacement refusé devient possible', () => {
+    const catalog = l2Catalog();
+    const after = run(catalog, baseDocument(catalog), [
+      { type: 'set-cable-length', cable: 'c6', lengthM: 10 },
+      { type: 'move-device', device: 'd2', part: 'main', to: at(8, 10) },
+    ]);
+    // (2 ; 2) vers (8 ; 10) : 10 m exactement.
+    expect(after.layout.devices.d2?.main).toEqual({ xM: 8, yM: 10 });
+  });
+
+  it('déplacer une source ne dépend d’aucun câble', () => {
+    const catalog = l2Catalog();
+    expect(
+      applyAction(catalog, baseDocument(catalog), {
+        type: 'move-source',
+        source: 's3',
+        to: at(19, 11),
+      }).ok,
+    ).toBe(true);
+  });
+});
+
+describe('la longueur ne change aucun niveau', () => {
+  // PRD, section 4. Micro de 2 mV/Pa et 200 Ω, voix de 94 dB SPL à 1 m (1 Pa), visée à 1 m, sur
+  // une entrée de 2 kΩ :
+  //   à vide : 20 log(0,002 / 0,775) = -51,766 dBu ;
+  //   pont diviseur : 20 log(2000 / 2200) = -0,828 dB ; à l'entrée : -52,594 dBu.
+  const expectedDbu = 20 * Math.log10(0.002 / 0.775) + 20 * Math.log10(2000 / 2200);
+
+  it.each([5, 10, 20])('câble de %s m : -52,594 dBu à l’entrée du préampli', (lengthM) => {
+    const catalog = l2Catalog();
+    const document = run(catalog, pair(catalog, [2, 2], [5, 6]), [
+      xlr('xlr', lengthM),
+      { type: 'add-source', profile: 'voice', effort: 'medium', at: at(2, 1) },
+      { type: 'aim-microphone', microphone: 'd1', source: 's4', distanceM: 1 },
+    ]);
+    expect(expectedDbu).toBeCloseTo(-52.594, 3);
+    expectLevel(portOf(stateOf(catalog, document), 'd2.in').peak, expectedDbu, 'd2.in');
+  });
+});

@@ -1063,10 +1063,12 @@ describe('origine et chemin des signaux (contrat, partie 2.4)', () => {
     ]);
   });
 
-  it('chaque signal porte crête, niveau moyen, polarité et écrêtage ; rien de plus', () => {
+  // Lot L2 (contrat du lot L2, partie 2.2) : le signal porte aussi « amplified ».
+  it('chaque signal porte crête, niveau moyen, polarité, écrêtage et amplification ; rien de plus', () => {
     const state = evaluate(MIC_CATALOG, micChain({ gain: 30 }));
     const signal = signalOf(portOf(state, 'pre-1.out'), 'voice-1');
     expect(Object.keys(signal).sort()).toEqual([
+      'amplified',
       'clipped',
       'mean',
       'origin',

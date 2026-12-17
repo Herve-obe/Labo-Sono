@@ -99,7 +99,10 @@ describe('48 V requis (micro statique)', () => {
     expect(portOf(state, 'pre.out').phantom).toBe(false);
   });
 
-  it('un micro statique que rien ne relie à une alimentation porte aussi le défaut', () => {
+  // Lot L2 (D-041, contrat du lot L2, partie 2.7) : le défaut n'est levé que si le réseau de la
+  // sortie contient une entrée d'un autre appareil. Un micro que rien ne relie ne signale plus rien ;
+  // il ne produit toujours aucun signal. Avant le lot L2, ce test attendait ['phantom-missing'].
+  it('un micro statique que rien ne relie ne signale rien et reste muet', () => {
     const state = evaluate(
       CATALOG,
       installationOf({
@@ -108,7 +111,8 @@ describe('48 V requis (micro statique)', () => {
         placements: [placement('voice-1', 'mic-1', 1)],
       }),
     );
-    expect(portOf(state, 'mic-1.out').faults).toEqual(['phantom-missing']);
+    expect(portOf(state, 'mic-1.out').faults).toEqual([]);
+    expect(state.faults.map((fault) => fault.code)).not.toContain('phantom-missing');
     expectSilent(state, 'mic-1.out');
   });
 

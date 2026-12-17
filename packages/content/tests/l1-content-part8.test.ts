@@ -992,19 +992,27 @@ describe('point 37 : de bout en bout, catalogue réel et moteur', () => {
 
     // D-035, « conséquence à montrer à Hervé » : la sortie du clavier est désormais jugée comme un
     // point de niveau ligne. À l'effort moyen, chargée, sa crête (-0,0864 dBu) correspond à moins
-    // de -18 dBFS : elle est « trop faible », comme l'entrée ligne qui la reçoit.
-    it('à l’effort moyen, la sortie du clavier chargée est « trop faible »', () => {
+    // de -18 dBFS : elle était « trop faible », comme l'entrée ligne qui la reçoit.
+    // Lot L2 (D-041, réponse 4 ; contrat du lot L2, partie 2.7) : « low » ne vaut que pour un signal
+    // qui a traversé un chemin actif. La sortie d'une source et l'entrée qu'elle alimente ne sont
+    // plus jamais « trop faibles » ; la sortie de l'entrée ligne, au gain nul, l'est. Avant le lot
+    // L2, ce test attendait « low » sur src.out et sur line.in.
+    it('à l’effort moyen, ni la sortie du clavier ni l’entrée qu’elle alimente ne sont « trop faibles »', () => {
       const state = evaluate(catalog, direct);
-      expect(portOf(state, 'src.out').status).toBe('low');
-      expect(portOf(state, 'line.in').status).toBe('low');
+      expect(portOf(state, 'src.out').status).toBe('ok');
+      expect(portOf(state, 'line.in').status).toBe('ok');
+      expect(portOf(state, 'line.out').status).toBe('low');
     });
   });
 
   // Guitare passive (10 kΩ, crête de -10 dBu à vide) sur l'entrée ligne de 10 kΩ :
   //   20 log(10 000 / 20 000) = -6,0206 dB, soit -16,0206 dBu.
-  // Deux défauts, dans l'ordre de FAULT_CODES : la nature « instrument » n'est pas admise par une
-  // entrée ligne ; la charge (10 kΩ) est inférieure à 5 × 10 kΩ.
-  it('guitare passive sur l’entrée ligne : « niveau inadapté » et défaut d’impédance', () => {
+  // La nature « instrument » n'est pas admise par une entrée ligne : défaut « niveau inadapté ». La
+  // charge (10 kΩ) est inférieure à 5 × 10 kΩ, sans être inférieure à 10 kΩ (rapport de 1).
+  // Lot L2 (D-041, contrat du lot L2, partie 2.7) : ce rapport lève l'avertissement « source
+  // chargée » et non plus le défaut d'impédance. Avant le lot L2, ce test attendait
+  // ['level-mismatch', 'impedance'].
+  it('guitare passive sur l’entrée ligne : « niveau inadapté » et avertissement « source chargée »', () => {
     const state = evaluate(
       catalog,
       installationOf(
@@ -1012,8 +1020,10 @@ describe('point 37 : de bout en bout, catalogue réel et moteur', () => {
         [cable('c1', 'jack635-ts', 'src.out', 'line.in')],
       ),
     );
-    expect(codesOf(state)).toEqual(['level-mismatch', 'impedance']);
+    expect(codesOf(state)).toEqual(['level-mismatch']);
     expect(portOf(state, 'line.in').faults).toContain('level-mismatch');
+    expect(portOf(state, 'src.out').warnings).toContain('loaded-source');
+    expect(portOf(state, 'line.in').warnings).toContain('loaded-source');
     expectPeak(state, 'line.in', -16.0206);
   });
 });

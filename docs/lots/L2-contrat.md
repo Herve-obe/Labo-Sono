@@ -337,8 +337,8 @@ Un boîtier de scène et son multipaire forment un seul appareil en deux parties
 | `splitter-active`  | Splitter actif                                                              | `transport`   |
 | `amp-2ch`          | Amplificateur 2 canaux                                                      | `loudspeaker` |
 | `speaker-passive`  | Enceinte passive                                                            | `loudspeaker` |
-| `speaker-active`   | Enceinte active                                                             | `loudspeaker` |
 | `monitor-passive`  | Retour de scène passif                                                      | `loudspeaker` |
+| `speaker-active`   | Enceinte active                                                             | `loudspeaker` |
 
 Les familles sont celles de la liste `EQUIPMENT_FAMILIES` du moteur. Au lot L2, l'ampli et les enceintes ont des ports, des niveaux et un écrêtage ; la charge minimale, le SPL au point d'écoute et le mode pont viennent au lot L5.
 
@@ -584,3 +584,37 @@ Le testeur calcule les niveaux attendus dans ses tests à partir des formules du
 ### 7.6 Valeur par défaut de l'interface
 
 Quand l'utilisateur choisit la source visée par un micro, l'inspecteur propose une distance de 0,10 m, qu'il peut changer. HYPOTHÈSE DE L'INTERFACE, à signaler dans le Mémo.
+
+---
+
+## 8. Précisions du 17/12/2026 (après l'écriture des tests du moteur et du contenu)
+
+Le testeur a relevé dix-huit points que le contrat laissait ouverts. Ils sont tranchés ici ; en cas d'écart avec une partie précédente, cette partie l'emporte.
+
+### 8.1 Moteur
+
+1. **Entrée d'un chemin passif avec sa propre impédance.** Modifie la dernière phrase du point 35 du contrat du lot L1. Le port d'entrée d'un chemin passif peut déclarer une impédance : elle se met en parallèle avec la charge ramenée par le chemin. Sans impédance déclarée, rien ne change. Cas visé : l'enceinte active (10 kΩ, avec un renvoi en parallèle), et au lot L5 l'embase de renvoi d'une enceinte passive. Le schéma du contenu ne refuse plus ce cas.
+2. **Compteur `seq`.** Un document neuf a `seq` à 0. `seq` est le dernier numéro attribué : il est supérieur ou égal au numéro de tout identifiant du document. Un identifiant qui ne suit pas la forme `d<n>`, `c<n>`, `s<n>`, `p<n>` (lettre selon le genre d'objet, n entier d'au moins 1, sans zéro de tête) rend le document invalide.
+3. **Motif `invalid-document`**, ajouté à la fin de `ACTION_REJECTIONS`. `validateDocument` le rend pour : format ou version inattendus, position manquante ou sans objet, identifiant en double ou mal formé, `seq` trop bas. Les autres invariants gardent leur motif propre : `unknown-reference` (plan, modèle, port, câble, source ou profil introuvable), `out-of-plan`, `invalid-value` (réglage hors bornes ou du mauvais genre, distance de visée hors bornes, longueur de câble hors liste, niveau de jeu inconnu), `connector-mismatch`, `gender-mismatch`, `port-occupied`, `cable-too-short`, `link-too-short`, `not-a-microphone`. Ordre des contrôles : forme du document, références, valeurs, positions, branchements, longueurs ; le premier invariant rompu donne le motif.
+4. **`add-device`.** `params` vaut `{}` : les valeurs par défaut de la description s'appliquent, comme au lot L1. La partie de rang k (à partir de 0) est posée à `at` décalé de k mètres vers la droite, puis ramenée à la grille, puis ramenée dans le plan si elle en sort. `at` lui-même hors du plan : `out-of-plan`.
+5. **Positions.** Une position est d'abord ramenée à la grille (arrondi au plus proche multiple de `gridM`, la moitié vers le haut), puis contrôlée. Le plan inclut ses bords : 0 ≤ xM ≤ largeur, 0 ≤ yM ≤ profondeur.
+6. **Références inconnues.** Partie, réglage, sonde, câble, source, appareil, modèle, plan introuvables : `unknown-reference`. `add-source` avec un profil qui n'est pas acoustique : `unknown-reference`.
+7. **Longueur d'un câble.** `lengthM` doit figurer dans la liste `lengthsM` de son modèle, à la pose, au changement de longueur et dans un document importé ; sinon `invalid-value`.
+8. **Messages.** Un message qui « nomme le câble » donne le libellé du modèle et la longueur, par exemple « Câble XLR 3 points de 5 m ». Les longueurs s'écrivent avec une virgule décimale. Aucun identifiant interne dans un message.
+9. **Historique.** `commit` d'un document égal au présent rend l'historique reçu, sans changement. `undo` et `redo` remettent `mergeKey` à `null`. `future[0]` est le prochain document rétabli. Deux documents sont égaux quand leur écriture JSON est la même.
+10. **`reduceSession`.** Les requêtes du lot L1 (`ping`, `evaluate`, `check-connection`) sont traitées comme par `handleRequest` et laissent la session telle quelle. `open-session` avec un plan inconnu : réponse `error`, session inchangée.
+11. **`phantom-missing`.** « Une entrée d'un autre appareil » : tout port de sens `in` ou `bidir` d'un autre appareil, relié par des câbles à la sortie. L'entrée d'un splitter passif compte.
+12. **`loaded-source`.** Même portée que le défaut `impedance` du lot L1 : réseau à une seule source ; la charge est la charge totale vue par la sortie, entrées passives comprises. Les avertissements d'un port suivent l'ordre de `WARNING_CODES`. Au rapport 1 exactement : avertissement, pas défaut. Au rapport 5 exactement : rien.
+13. **`unbalanced-long`.** L'exception ne vaut que si les deux ports du câble sont de nature `speaker`. Un câble entre un port `speaker` et un port d'une autre nature reste jugé.
+14. **Sondes.** `phantom` est vrai si le 48 V est présent sur l'un des deux ports. Sans signal, `unit` est celle du port de l'extrémité 0 (elle peut être `null`), `peak` et `mean` sont `null`. Si les deux extrémités portent un signal, la lecture est celle de l'extrémité 0.
+
+### 8.2 Contenu
+
+15. **Règle D-012, grandeur visée (O-18).** Un rattachement vers une valeur chiffrée porte `quantity`, la clé (`key`) d'une grandeur de la valeur de référence. Chaque grandeur de `reference-values.json` peut porter `fields`, la liste des fins de chemin qu'elle admet (`nominalLevel`, `mean.medium`). Le schéma vérifie que la grandeur existe, que la valeur et l'unité du champ lui sont égales, et que le chemin du rattachement finit par l'une de ses `fields` ; une grandeur sans `fields` n'admet aucun rattachement chiffré. Un rattachement vers un champ sans nombre (`phantomSupplies.<rang>`) ne porte pas `quantity`. Données : `line-levels.professional` admet `nominalLevel` ; `line-levels.consumer` admet `nominalLevel` et `mean.medium`. Les rattachements du lot L1 reçoivent leur `quantity`. Le point 33 du contrat du lot L1 est modifié d'autant : un niveau maximal de +4 dBu ne se rattache plus à `line-levels`.
+16. **Parties.** `parts`, quand il existe, compte au moins deux parties d'identifiants distincts ; chaque port de l'équipement appartient à une partie et une seule ; `linkLengthM` est alors obligatoire et strictement positif. Sans `parts`, `linkLengthM` est refusé. `linkLengthM` est une valeur chiffrée : elle est couverte par une hypothèse de chemin `linkLengthM`. Les ports de l'éclaté portent les mêmes libellés que ceux du boîtier (« Départ 1 », « Retour A »).
+17. **Réglages et ordre.** Les trois réglages ajoutés ont la provenance `hypothese`. L'ordre des équipements est celui de la partie 7.1 (le tableau de la partie 3 est corrigé). Les atténuateurs de l'ampli ont l'unité `dB`. Dans le schéma du document, `seq` est un entier positif ou nul.
+18. **Tests du lot L1 sur le catalogue.** Le catalogue passe à 29 équipements, 21 profils, 10 réglages, et gagne `plans` : les tests du lot L1 qui comptent ces éléments sont mis à jour par le testeur.
+
+### 8.3 Deux tests ajoutés au moteur (O-18)
+
+Le testeur ajoute un test pour chacun des deux cas restés sans preuve au lot L1 : l'alignement dans la conversion d'un niveau maximal écrit dans l'unité de l'autre domaine, et la polarité d'un chemin passif parcouru à rebours.

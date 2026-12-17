@@ -47,6 +47,10 @@ export const SETTINGS: EngineSettings = {
   unbalancedMaxLengthM: 6, // réponse E
   minLoadToSourceRatio: 5, // réponse F
   minDistanceM: 0.05, // réponse G
+  // Réglages ajoutés au lot L2 (contrat du lot L2, parties 2.2 et 7.4 ; D-041, D-042).
+  impedanceFaultRatio: 1, // sous ce rapport charge/source : défaut « impedance »
+  maxAimDistanceM: 10, // distance maximale d'une visée
+  gridM: 0.25, // pas de la grille du plan
 };
 
 // Mots anglais qui trahissent un message non traduit (même garde-fou qu'au lot L0).
@@ -688,6 +692,10 @@ export function withAccepts(
 // Câbles
 // ---------------------------------------------------------------------------------------------
 
+// Longueurs proposées (lot L2, contrat, partie 2.2). Le moteur de signal ne les lit pas : seules
+// les actions du plateau s'en servent. Les tests du lot L1 posent leurs câbles à la longueur voulue.
+const TEST_LENGTHS_M = [1, 3, 6, 10, 20];
+
 function xlrCable(id: string, extra: Partial<CableDef> = {}): CableDef {
   return {
     id,
@@ -698,6 +706,7 @@ function xlrCable(id: string, extra: Partial<CableDef> = {}): CableDef {
       { connector: 'xlr3', gender: 'male' },
     ],
     balanced: true,
+    lengthsM: TEST_LENGTHS_M,
     ...extra,
   };
 }
@@ -712,6 +721,7 @@ export const JACK_TS: CableDef = {
   label: 'Câble jack asymétrique de test',
   ends: [{ connector: 'jack635-ts' }, { connector: 'jack635-ts' }],
   balanced: false,
+  lengthsM: TEST_LENGTHS_M,
 };
 // Câble symétrique XLR femelle vers jack TRS : une de ses extrémités n'est pas un XLR.
 export const XLR_TO_TRS: CableDef = {
@@ -719,18 +729,21 @@ export const XLR_TO_TRS: CableDef = {
   label: 'Câble XLR vers jack symétrique de test',
   ends: [{ connector: 'xlr3', gender: 'female' }, { connector: 'jack635-trs' }],
   balanced: true,
+  lengthsM: TEST_LENGTHS_M,
 };
 export const BNC: CableDef = {
   id: 'bnc',
   label: 'Câble coaxial de test',
   ends: [{ connector: 'bnc' }, { connector: 'bnc' }],
   balanced: false,
+  lengthsM: TEST_LENGTHS_M,
 };
 export const RJ45: CableDef = {
   id: 'rj45',
   label: 'Câble réseau de test',
   ends: [{ connector: 'rj45' }, { connector: 'rj45' }],
   balanced: false,
+  lengthsM: TEST_LENGTHS_M,
 };
 
 // Câble d'enceinte : deux conducteurs, asymétrique par nature.
@@ -739,6 +752,7 @@ export const SPEAKER_CABLE: CableDef = {
   label: "Câble d'enceinte de test",
   ends: [{ connector: 'speakon-nl4' }, { connector: 'speakon-nl4' }],
   balanced: false,
+  lengthsM: TEST_LENGTHS_M,
 };
 
 export const TEST_CABLES: CableDef[] = [
@@ -761,7 +775,8 @@ export function catalogOf(
   sourceProfiles: SourceProfile[] = [],
   cables: CableDef[] = TEST_CABLES,
 ): Catalog {
-  return { equipment, cables, sourceProfiles, settings: SETTINGS };
+  // « plans » : ajouté au catalogue par le lot L2 ; le moteur de signal ne le lit pas.
+  return { equipment, cables, sourceProfiles, settings: SETTINGS, plans: [] };
 }
 
 // Copie d'un catalogue dont certains réglages du moteur diffèrent de SETTINGS : sert à prouver que
@@ -884,14 +899,21 @@ export const JACK_TS_CROSSED: CableDef = {
   ends: [{ connector: 'jack635-ts' }, { connector: 'jack635-ts' }],
   balanced: false,
   invertsPolarity: true,
+  lengthsM: TEST_LENGTHS_M,
 };
 
 // Installation qui réunit les sept défauts du contrat (partie 2.6) et une chaîne saine. Elle sert
 // aux tests d'ordre, de cohérence et de déterminisme.
 //
-//   gtr (instrument, 10 kΩ, asymétrique) -- jack croisé de 10 m --> stage-1.in (ligne, 10 kΩ)
+//   gtr (instrument, 10 kΩ, asymétrique) -- jack croisé de 10 m --> stage-1.in (ligne, 2 kΩ)
 //       stage-1.in : level-mismatch, impedance, unbalanced-long, polarity-inverted
-//   cond-1 (statique, 48 V requis), rien de branché : phantom-missing
+//   cond-1 (statique, 48 V requis) --> pre-3.in, sans 48 V : phantom-missing
+//
+// Lot L2 (D-041, contrat du lot L2, partie 2.7) : le défaut « impedance » demande une charge
+// inférieure à l'impédance de la source, et « phantom-missing » un micro relié à une entrée.
+// L'entrée de stage-1 passe donc de 10 kΩ à 2 kΩ (rapport de 0,2) et cond-1 est branché sur un
+// préampli sans 48 V. Les sept défauts sont réunis avec les règles du lot L1 comme avec celles du
+// lot L2.
 //   rib-1 (ruban, 48 V dangereux) --> pre-1.in, 48 V enclenché : phantom-danger
 //   src-a et src-b (sorties ligne de 100 Ω) --> y --> stage-2.in : outputs-in-parallel
 //   dyn-1 (dynamique) --> pre-2 (gain de 40 dB) --> ad-1 : chaîne saine
@@ -907,6 +929,7 @@ export function messyRig(): { catalog: Catalog; installation: Installation } {
       }),
       electricSource({ id: 'line-out', profile: 'tone', impedanceOhm: 100 }),
       activeStage({ id: 'line-stage' }),
+      activeStage({ id: 'line-stage-2k', impedanceOhm: 2000 }),
       preamp({ id: 'preamp' }),
       microphone({ id: 'condenser', sensitivityMvPa: 10, phantom: 'required' }),
       microphone({ id: 'ribbon', sensitivityMvPa: 1, phantom: 'danger' }),
@@ -920,8 +943,9 @@ export function messyRig(): { catalog: Catalog; installation: Installation } {
   const installation = installationOf({
     devices: [
       device('gtr', 'guitar'),
-      device('stage-1', 'line-stage'),
+      device('stage-1', 'line-stage-2k'),
       device('cond-1', 'condenser'),
+      device('pre-3', 'preamp'),
       device('rib-1', 'ribbon'),
       device('pre-1', 'preamp', { phantom: true }),
       device('src-a', 'line-out'),
@@ -940,6 +964,7 @@ export function messyRig(): { catalog: Catalog; installation: Installation } {
       link('c5', XLR, 'y.out', 'stage-2.in'),
       link('c6', XLR, 'dyn-1.out', 'pre-2.in'),
       link('c7', XLR, 'pre-2.out', 'ad-1.in'),
+      link('c8', XLR, 'cond-1.out', 'pre-3.in'),
     ],
     acousticSources: [
       acousticSource('voice-1', 'voice'),

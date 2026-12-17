@@ -93,8 +93,9 @@ describe('listes de constantes du lot L1 (contrat, partie 2.1)', () => {
     ]);
   });
 
-  it("WARNING_CODES ne contient que l'avertissement « marge réduite » (réponse B)", () => {
-    expect(WARNING_CODES).toEqual(['reduced-headroom']);
+  // Lot L2 (contrat du lot L2, partie 2.1) : « loaded-source » s'ajoute à la fin de la liste.
+  it('WARNING_CODES : « marge réduite » (réponse B), puis « source chargée » (lot L2)', () => {
+    expect(WARNING_CODES).toEqual(['reduced-headroom', 'loaded-source']);
   });
 
   it('EFFORTS, PHANTOM_NEEDS, SOURCE_KINDS et COUPLINGS ont les valeurs du contrat', () => {

@@ -351,12 +351,17 @@ describe('seuils exacts des états et des avertissements', () => {
   });
 
   // En analogique, le seuil de -18 dBFS correspond à 0 dBu (réponse C).
-  it('ligne analogique à 0 dBu exactement : pas « trop faible » ; à -0,01 dBu : « trop faible »', () => {
+  // Lot L2 (D-041, contrat du lot L2, partie 2.7) : « low » ne vaut que pour un signal qui a traversé
+  // un chemin actif. La sortie de la source et l'entrée qu'elle alimente restent « ok » sous 0 dBu ;
+  // le seuil se lit toujours sur la sortie du convertisseur (test précédent). Avant le lot L2, ce
+  // test attendait « low » sur ces deux ports à -0,01 dBu.
+  it('ligne analogique alimentée par la source : « ok » à 0 dBu comme à -0,01 dBu', () => {
     expectLevel(portOf(stateAt(0), 'ad.in').peak, 0, 'entrée ligne');
     expect(portOf(stateAt(0), 'ad.in').status).toBe('ok');
     expect(portOf(stateAt(0), 'src.out').status).toBe('ok');
-    expect(portOf(stateAt(-0.01), 'ad.in').status).toBe('low');
-    expect(portOf(stateAt(-0.01), 'src.out').status).toBe('low');
+    expect(portOf(stateAt(-0.01), 'ad.in').status).toBe('ok');
+    expect(portOf(stateAt(-0.01), 'src.out').status).toBe('ok');
+    expect(portOf(stateAt(-0.01), 'ad.out').status).toBe('low');
   });
 
   // Fenêtre analogique (réponse A) : haut à +9 dBu.
@@ -488,11 +493,14 @@ describe('état « low » : jamais sur un port de nature « speaker »', () => {
     expect(portOf(state, 'box-1.in').status).toBe('ok');
   });
 
-  it('témoin : en amont, les ports ligne à -50,83 dBu sont bien « trop faibles »', () => {
+  // Lot L2 (D-041, contrat du lot L2, partie 2.7) : ces deux ports ligne ne sont plus « low », leur
+  // signal n'a traversé aucun chemin actif. Avant le lot L2, ce test était le témoin inverse (« low »
+  // sur les ports ligne, « ok » sur les ports d'enceinte).
+  it('en amont, les ports ligne à -50,83 dBu, alimentés par la source, sont « ok » eux aussi', () => {
     const state = evaluate(CATALOG, INSTALLATION);
     expectLevel(portOf(state, 'amp-1.in').peak, -50.8279, "entrée de l'amplificateur");
-    expect(portOf(state, 'src.out').status).toBe('low');
-    expect(portOf(state, 'amp-1.in').status).toBe('low');
+    expect(portOf(state, 'src.out').status).toBe('ok');
+    expect(portOf(state, 'amp-1.in').status).toBe('ok');
   });
 
   it("une sortie d'enceinte à vide n'est pas « trop faible » non plus", () => {

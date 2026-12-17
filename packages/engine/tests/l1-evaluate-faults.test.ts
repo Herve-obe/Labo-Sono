@@ -153,11 +153,15 @@ describe('défaut « level-mismatch » : niveau inadapté', () => {
     expect(faultsOf(state, 'src.out')).toEqual([]);
   });
 
-  // Instrument dans une entrée ligne (exemple du contrat). La guitare de 10 kΩ sur 10 kΩ porte
-  // aussi le défaut d'impédance : les deux codes sortent dans l'ordre de FAULT_CODES.
+  // Instrument dans une entrée ligne (exemple du contrat). La guitare de 10 kΩ sur 10 kΩ est aussi
+  // une source chargée (rapport de 1, sous le seuil de 5).
+  // Lot L2 (D-041, contrat du lot L2, partie 2.7) : un rapport de 1 n'est plus un défaut
+  // « impedance » (il le faut inférieur à 1), c'est l'avertissement « loaded-source ». Avant le lot
+  // L2, ce test attendait ['level-mismatch', 'impedance'].
   it('positif : un instrument dans une entrée ligne', () => {
     const state = evaluate(CATALOG, pair('guitar', 'line-stage'));
-    expect(faultsOf(state, 'dut.in')).toEqual(['level-mismatch', 'impedance']);
+    expect(faultsOf(state, 'dut.in')).toEqual(['level-mismatch']);
+    expect(portOf(state, 'dut.in').warnings).toContain('loaded-source');
   });
 
   it('négatif : une sortie ligne dans une entrée ligne, un micro dans une entrée micro', () => {
@@ -226,14 +230,22 @@ describe('défaut « level-mismatch » : niveau inadapté', () => {
   });
 });
 
-describe('défaut « impedance » (réponse F : charge inférieure à 5 fois la source)', () => {
-  // Source ligne de 10 kΩ sur une entrée de 10 kΩ : 10 000 < 5 × 10 000.
-  it('positif : source de 10 kΩ sur une entrée de 10 kΩ, porté par la sortie et par l’entrée', () => {
+// Lot L2 (D-041, contrat du lot L2, partie 2.7) : une charge inférieure à 5 fois la source lève
+// l'avertissement « loaded-source » ; le défaut « impedance » demande une charge inférieure à
+// l'impédance de la source (impedanceFaultRatio : 1). Les tests de ce bloc marqués « lot L2 »
+// attendaient le défaut avant le lot L2.
+describe('charge et impédance de la source (réponse F ; lot L2 : avertissement sous 5, défaut sous 1)', () => {
+  // Source ligne de 10 kΩ sur une entrée de 10 kΩ : 10 000 < 5 × 10 000, rapport de 1 exactement.
+  // Lot L2 : avertissement sur la sortie et sur l'entrée, plus de défaut (avant : ['impedance']).
+  it('lot L2 : source de 10 kΩ sur une entrée de 10 kΩ, avertissement porté par la sortie et par l’entrée', () => {
     const state = evaluate(CATALOG, pair('line-10k', 'line-stage'));
-    expect(faultsOf(state, 'src.out')).toEqual(['impedance']);
-    expect(faultsOf(state, 'dut.in')).toEqual(['impedance']);
-    // En aval du chemin actif, c'est un autre réseau : pas de défaut.
+    expect(faultsOf(state, 'src.out')).toEqual([]);
+    expect(faultsOf(state, 'dut.in')).toEqual([]);
+    expect(portOf(state, 'src.out').warnings).toContain('loaded-source');
+    expect(portOf(state, 'dut.in').warnings).toContain('loaded-source');
+    // En aval du chemin actif, c'est un autre réseau : rien n'est signalé.
     expect(faultsOf(state, 'dut.out')).toEqual([]);
+    expect(portOf(state, 'dut.out').warnings).not.toContain('loaded-source');
   });
 
   // Source de 1 kΩ sur 10 kΩ : 10 000 ≥ 5 × 1 000.
@@ -255,8 +267,9 @@ describe('défaut « impedance » (réponse F : charge inférieure à 5 fois la 
   });
 
   // Exemple de L1-hypotheses.md (question F) : micro de 150 Ω sur trois entrées de 2 kΩ.
-  //   charge : 2000 / 3 = 666,67 Ω ; seuil : 5 × 150 = 750 Ω ; 666,67 < 750 : défaut
-  it('positif : micro de 150 Ω sur trois entrées de 2 kΩ en parallèle', () => {
+  //   charge : 2000 / 3 = 666,67 Ω ; seuil : 5 × 150 = 750 Ω ; 666,67 < 750 : source chargée
+  // Lot L2 : rapport de 4,44, avertissement « loaded-source » (avant : défaut ['impedance']).
+  it('lot L2 : micro de 150 Ω sur trois entrées de 2 kΩ en parallèle, avertissement', () => {
     const state = evaluate(
       CATALOG,
       micInto(
@@ -276,9 +289,11 @@ describe('défaut « impedance » (réponse F : charge inférieure à 5 fois la 
       ),
     );
     expect(portOf(state, 'mic-1.out').loadOhm).toBeCloseTo(666.667, 2);
-    expect(faultsOf(state, 'mic-1.out')).toEqual(['impedance']);
+    expect(faultsOf(state, 'mic-1.out')).toEqual([]);
+    expect(portOf(state, 'mic-1.out').warnings).toContain('loaded-source');
     for (const text of ['pre-a.in', 'pre-b.in', 'pre-c.in']) {
-      expect(faultsOf(state, text), text).toEqual(['impedance']);
+      expect(faultsOf(state, text), text).toEqual([]);
+      expect(portOf(state, text).warnings, text).toContain('loaded-source');
     }
   });
 
@@ -320,9 +335,13 @@ describe('défaut « impedance » (réponse F : charge inférieure à 5 fois la 
 
   // Source du côté secondaire (partie 7, point 11 ; contrat, partie 1.2). Boîte de direct prise à
   // l'envers : source ligne de 100 Ω sur « out », entrée de 10 kΩ sur « in ».
-  //   seuil : 5 × 100 Ω = 500 Ω de charge vue par la source
-  //   DI 10:1 : 10000 / 10² = 100 Ω ; 100 Ω < 500 Ω : défaut
-  //   DI 2:1  : 10000 / 2² = 2500 Ω ; pas de défaut
+  //   seuil de l'avertissement : 5 × 100 Ω = 500 Ω de charge vue par la source ; défaut sous 100 Ω
+  //   DI 12:1 : 10000 / 12² = 69,4 Ω ; rapport de 0,69 : défaut « impedance »
+  //   DI 10:1 : 10000 / 10² = 100 Ω ; rapport de 1, à la frontière : signalé d'une des deux façons
+  //   DI 2:1  : 10000 / 2² = 2500 Ω ; rien
+  // Lot L2 (D-041) : avant, la DI 10:1 (rapport de 1) levait le défaut. Le rapport tombe ici sur
+  // le seuil exact, à travers un transformateur : le test demande que la source soit signalée, par
+  // le défaut ou par l'avertissement, jamais par les deux. La DI 12:1 porte le cas de défaut.
   // Même jugement vu du primaire : la source y vaut 100 × n² (10 kΩ, puis 400 Ω) pour une charge
   // de 10 kΩ, soit un rapport de 1, puis de 25.
   it('la source placée au secondaire est jugée avec la charge ramenée de son côté', () => {
@@ -334,10 +353,18 @@ describe('défaut « impedance » (réponse F : charge inférieure à 5 fois la 
           cables: [link('c1', XLR, 'src.out', 'di.out'), link('c2', JACK_TS, 'di.in', 'load.in')],
         }),
       );
-    expect(faultsOf(reversed('di-10'), 'src.out')).toEqual(['impedance']);
-    expect(faultsOf(reversed('di-10'), 'load.in')).toEqual(['impedance']);
+    expect(faultsOf(reversed('di-12'), 'src.out')).toEqual(['impedance']);
+    expect(faultsOf(reversed('di-12'), 'load.in')).toEqual(['impedance']);
+    expect(portOf(reversed('di-12'), 'src.out').warnings).not.toContain('loaded-source');
+    for (const text of ['src.out', 'load.in']) {
+      const port = portOf(reversed('di-10'), text);
+      const fault = port.faults.includes('impedance');
+      const warning = port.warnings.includes('loaded-source');
+      expect(fault !== warning, `${text} : défaut ou avertissement, pas les deux`).toBe(true);
+    }
     expect(faultsOf(reversed('di-2'), 'src.out')).toEqual([]);
     expect(faultsOf(reversed('di-2'), 'load.in')).toEqual([]);
+    expect(portOf(reversed('di-2'), 'src.out').warnings).not.toContain('loaded-source');
   });
 
   it("négatif : une sortie où rien n'est branché", () => {

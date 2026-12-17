@@ -160,11 +160,14 @@ describe('état « ok »', () => {
 describe('état « low » (réponse C)', () => {
   // Source à l'effort faible : -6 dBu à vide ; sur 10 kΩ : -6 - 0,8279 = -6,8279 dBu.
   // Par l'alignement : -6,8279 - 18 = -24,83 dBFS, sous le seuil de -18 dBFS (0 dBu).
-  it('une ligne dont la crête est sous 0 dBu est « trop faible », en sortie comme en entrée', () => {
+  it('une ligne sous 0 dBu est « trop faible » après un chemin actif, pas à la sortie de la source', () => {
     const state = evaluate(CATALOG, chain('line-source', 'line-stage', { effort: 'low' }));
     expectLevel(portOf(state, 'dut.in').peak, -6.8279, 'entrée ligne');
-    expect(statusOf(state, 'src.out')).toBe('low');
-    expect(statusOf(state, 'dut.in')).toBe('low');
+    // Lot L2 (D-041, contrat du lot L2, partie 2.7) : « low » ne vaut que pour un signal qui a
+    // traversé un chemin actif. La sortie de la source et l'entrée qu'elle alimente restent « ok » ;
+    // la sortie de l'étage, au même niveau, est « low ».
+    expect(statusOf(state, 'src.out')).toBe('ok');
+    expect(statusOf(state, 'dut.in')).toBe('ok');
     expect(statusOf(state, 'dut.out')).toBe('low');
   });
 
@@ -182,7 +185,9 @@ describe('état « low » (réponse C)', () => {
       CATALOG,
       chain('line-source', 'preamp', { effort: 'low' }, { gain: 10 }),
     );
-    expect(statusOf(state, 'dut.in')).toBe('low');
+    // Lot L2 (D-041, contrat du lot L2, partie 2.7) : l'entrée alimentée par la source n'est jamais
+    // « low », son signal n'a traversé aucun chemin actif.
+    expect(statusOf(state, 'dut.in')).toBe('ok');
     expectLevel(portOf(state, 'dut.out').peak, 3.1721, 'sortie après le gain');
     expect(statusOf(state, 'dut.out')).toBe('ok');
   });
@@ -587,7 +592,8 @@ describe('priorité entre états : cut, puis clipping, puis low', () => {
       CATALOG,
       chain('line-source', 'preamp', { effort: 'low' }, { mute: true }),
     );
-    expect(statusOf(state, 'dut.in')).toBe('low');
+    // Lot L2 (D-041, contrat du lot L2, partie 2.7) : l'entrée alimentée par la source est « ok ».
+    expect(statusOf(state, 'dut.in')).toBe('ok');
     expect(statusOf(state, 'dut.out')).toBe('cut');
   });
 

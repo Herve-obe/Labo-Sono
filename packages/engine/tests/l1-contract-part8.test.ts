@@ -235,18 +235,21 @@ describe('point 28 : natures de signal admises par une entrée (« accepts »)',
       const state = evaluate(CATALOG, sourceInto('line-source', 'di-accepts', 'low'));
       expectLevel(portOf(state, 'input.in').peak, -6.0087, 'entrée instrument');
       expect(portOf(state, 'input.in').status).toBe('ok');
-      // La sortie de la source, elle, est un port ligne : -6,01 dBu est sous 0 dBu.
-      expect(portOf(state, 'src.out').status).toBe('low');
+      // La sortie de la source est un port ligne à -6,01 dBu, sous 0 dBu. Lot L2 (D-041, contrat du
+      // lot L2, partie 2.7) : la sortie d'une source n'est jamais « low » (signal non amplifié).
+      // Avant le lot L2, ce test attendait « low ».
+      expect(portOf(state, 'src.out').status).toBe('ok');
     });
 
     // Instrument à -20 dBu à vide, 1 kΩ, sur 10 kΩ : -20 - 0,8279 = -20,8279 dBu.
-    // Le port est de nature « line » : sous 0 dBu, il est « trop faible », même si la nature du
-    // signal est admise.
-    it('entrée ligne qui admet et reçoit un instrument à -20,83 dBu : « low », sans défaut', () => {
+    // Le port est de nature « line », sous 0 dBu. Lot L2 (D-041, contrat du lot L2, partie 2.7) :
+    // l'entrée alimentée par une source n'est jamais « low », son signal n'a traversé aucun chemin
+    // actif. Avant le lot L2, ce test attendait « low ».
+    it('entrée ligne qui admet et reçoit un instrument à -20,83 dBu : « ok », sans défaut', () => {
       const state = evaluate(CATALOG, sourceInto('guitar', 'line-accepts'));
       const input = portOf(state, 'input.in');
       expectLevel(input.peak, -20.8279, 'entrée ligne');
-      expect(input.status).toBe('low');
+      expect(input.status).toBe('ok');
       expect(input.faults).not.toContain('level-mismatch');
       // La sortie de l'instrument, de nature « instrument », n'est jamais « trop faible ».
       expect(portOf(state, 'src.out').status).toBe('ok');

@@ -1,0 +1,353 @@
+// Tests d'acceptation du lot L2 : sondes (contrat du lot L2, partie 2.8).
+//
+// « Un câble est sans perte : ses deux bouts sont sur le même réseau. La lecture est celle du port
+// de l'extrémité 0. Si le câble relie deux domaines, la lecture est celle de l'extrémité qui porte
+// un signal, sinon absent. Défauts et avertissements : réunion de ceux des deux ports, dans l'ordre
+// des listes. »
+import { describe, expect, it } from 'vitest';
+import { FAULT_CODES, WARNING_CODES, readProbes } from '@labo-sono/engine';
+import type {
+  Action,
+  Catalog,
+  InstallationState,
+  PortState,
+  ProbeReading,
+  ProjectDocument,
+} from '@labo-sono/engine';
+import { deepFreeze, expectLevel, portOf } from './support/l1-fixtures';
+import { at, baseDocument, emptyDocument, l2Catalog, run, stateOf } from './support/l2-fixtures';
+
+const READING_KEYS = [
+  'cable',
+  'faults',
+  'mean',
+  'peak',
+  'phantom',
+  'probe',
+  'signals',
+  'status',
+  'unit',
+  'warnings',
+];
+
+function read(
+  catalog: Catalog,
+  document: ProjectDocument,
+): { state: InstallationState; readings: ProbeReading[] } {
+  const state = stateOf(catalog, document);
+  return { state, readings: readProbes(document, state) };
+}
+
+function single(readings: ProbeReading[]): ProbeReading {
+  expect(readings).toHaveLength(1);
+  const reading = readings[0];
+  if (reading === undefined) {
+    throw new Error('une lecture est attendue');
+  }
+  return reading;
+}
+
+// La lecture reprend le niveau, l'état, les signaux et le 48 V du port.
+function expectReadingOfPort(reading: ProbeReading, port: PortState): void {
+  expect(reading.unit).toBe(port.unit);
+  expect(reading.peak).toBe(port.peak);
+  expect(reading.mean).toBe(port.mean);
+  expect(reading.status).toBe(port.status);
+  expect(reading.signals).toEqual(port.signals);
+  expect(reading.phantom).toBe(port.phantom);
+}
+
+// Réunion de deux listes de codes, dans l'ordre de la liste de référence.
+function union<T extends string>(
+  order: readonly T[],
+  first: readonly T[],
+  second: readonly T[],
+): T[] {
+  return order.filter((code) => first.includes(code) || second.includes(code));
+}
+
+function xlr(def: string, from: [string, string], to: [string, string], lengthM = 1): Action {
+  return {
+    type: 'add-cable',
+    def,
+    lengthM,
+    ends: [
+      { device: from[0], port: from[1] },
+      { device: to[0], port: to[1] },
+    ],
+  };
+}
+
+describe('lecture d’une sonde', () => {
+  // Plateau de base : voix de 94 dB SPL à 1 m, visée à 0,1 m (+20 dB), micro de 2 mV/Pa et 200 Ω
+  // sur une entrée de 2 kΩ :
+  //   à vide : 20 log(0,002 / 0,775) + 20 = -31,766 dBu ;
+  //   pont diviseur : 20 log(2000 / 2200) = -0,828 dB ; sur le câble c6 : -32,594 dBu.
+  const expectedDbu = 20 * Math.log10(0.002 / 0.775) + 20 + 20 * Math.log10(2000 / 2200);
+
+  it('rend le niveau du câble, avec son unité, son état, l’origine et le trajet du signal', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, baseDocument(catalog), [{ type: 'add-probe', cable: 'c6' }]);
+    const { state, readings } = read(catalog, document);
+    const reading = single(readings);
+    expect(Object.keys(reading).sort()).toEqual(READING_KEYS);
+    expect(reading.probe).toBe('p8');
+    expect(reading.cable).toBe('c6');
+    expect(reading.unit).toBe('dBu');
+    expect(expectedDbu).toBeCloseTo(-32.594, 3);
+    expectLevel(reading.peak, expectedDbu, 'crête lue par la sonde');
+    expectLevel(reading.mean, expectedDbu, 'niveau moyen lu par la sonde');
+    expect(reading.status).toBe('ok');
+    expect(reading.signals.map((signal) => signal.origin)).toEqual(['s3']);
+    expect(reading.signals[0]?.path[0]).toEqual({ device: 'd1', port: 'out' });
+    expect(reading.faults).toEqual([]);
+    expect(reading.warnings).toEqual([]);
+    expect(reading.phantom).toBe(false);
+    // C'est la lecture du port de l'extrémité 0 du câble : la sortie du micro.
+    expectReadingOfPort(reading, portOf(state, 'd1.out'));
+  });
+
+  it('rend une lecture par sonde, dans l’ordre des sondes du document', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, baseDocument(catalog), [
+      { type: 'add-probe', cable: 'c7' },
+      { type: 'add-probe', cable: 'c6' },
+      { type: 'add-probe', cable: 'c7' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    expect(readings.map((reading) => `${reading.probe}:${reading.cable}`)).toEqual([
+      'p8:c7',
+      'p9:c6',
+      'p10:c7',
+    ]);
+    // c7 : guitare d4 vers boîte de direct d5 ; extrémité 0 sur la sortie de la guitare.
+    const guitar = readings[0];
+    if (guitar === undefined) {
+      throw new Error('lecture attendue');
+    }
+    expectReadingOfPort(guitar, portOf(state, 'd4.out'));
+    expect(guitar.signals.map((signal) => signal.origin)).toEqual(['d4']);
+    expect(readings[2]).toEqual({ ...guitar, probe: 'p10' });
+  });
+
+  it('sans sonde : liste vide', () => {
+    const catalog = l2Catalog();
+    expect(read(catalog, baseDocument(catalog)).readings).toEqual([]);
+    expect(read(catalog, emptyDocument()).readings).toEqual([]);
+  });
+
+  it('câble sans signal : « absent », sans niveau ni signal', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, baseDocument(catalog), [
+      { type: 'unaim-microphone', microphone: 'd1' },
+      { type: 'add-probe', cable: 'c6' },
+    ]);
+    const reading = single(read(catalog, document).readings);
+    expect(reading.status).toBe('absent');
+    expect(reading.peak).toBeNull();
+    expect(reading.mean).toBeNull();
+    expect(reading.signals).toEqual([]);
+  });
+
+  it('le 48 V présent sur le câble se lit sur la sonde', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, baseDocument(catalog), [
+      { type: 'set-param', device: 'd2', param: 'phantom', value: true },
+      { type: 'add-probe', cable: 'c6' },
+    ]);
+    expect(single(read(catalog, document).readings).phantom).toBe(true);
+  });
+
+  it('la lecture suit le document : gain changé en amont, niveau changé sur la sonde en aval', () => {
+    const catalog = l2Catalog();
+    // d8 : étage ligne en (5 ; 7), à 1 m du préampli d2 en (5 ; 6).
+    const rig = run(catalog, baseDocument(catalog), [
+      { type: 'add-device', def: 'stage', at: at(5, 7) },
+      xlr('xlr', ['d2', 'out'], ['d8', 'in']),
+      { type: 'add-probe', cable: 'c9' },
+    ]);
+    const quiet = single(read(catalog, rig).readings);
+    const loud = single(
+      read(
+        catalog,
+        run(catalog, rig, [{ type: 'set-param', device: 'd2', param: 'gain', value: 40 }]),
+      ).readings,
+    );
+    // Sortie du préampli (100 Ω) chargée par 10 kΩ : -32,594 + gain + 20 log(10000 / 10100).
+    const loaded = expectedDbu + 20 * Math.log10(10000 / 10100);
+    expectLevel(quiet.peak, loaded, 'gain nul');
+    expectLevel(loud.peak, loaded + 40, 'gain de 40 dB');
+    // -32,68 dBu après un chemin actif : « trop faible » ; +7,32 dBu : correct.
+    expect(quiet.status).toBe('low');
+    expect(loud.status).toBe('ok');
+    expect(loud.signals.map((signal) => signal.amplified)).toEqual([true]);
+  });
+});
+
+describe('défauts et avertissements : réunion des deux ports', () => {
+  it('câble croisé : la sonde porte « polarity-inverted », quel que soit le bout qui le signale', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'mic', at: at(2, 2) },
+      { type: 'add-device', def: 'pre', at: at(2, 3) },
+      { type: 'add-source', profile: 'voice', effort: 'medium', at: at(2, 1) },
+      { type: 'aim-microphone', microphone: 'd1', source: 's3', distanceM: 0.1 },
+      xlr('xlr-crossed', ['d1', 'out'], ['d2', 'in']),
+      { type: 'add-probe', cable: 'c4' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    const reading = single(readings);
+    expect(reading.faults).toContain('polarity-inverted');
+    expect(reading.faults).toEqual(
+      union(FAULT_CODES, portOf(state, 'd1.out').faults, portOf(state, 'd2.in').faults),
+    );
+  });
+
+  // Guitare (jack asymétrique) sur 9 m de câble, au-delà des 6 m admis.
+  it('jack de 9 m : la sonde porte « unbalanced-long »', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'gtr', at: at(10, 2) },
+      { type: 'add-device', def: 'di', at: at(10, 3) },
+      {
+        type: 'add-cable',
+        def: 'jack-ts',
+        lengthM: 9,
+        ends: [
+          { device: 'd2', port: 'in' },
+          { device: 'd1', port: 'out' },
+        ],
+      },
+      { type: 'add-probe', cable: 'c3' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    const reading = single(readings);
+    expect(reading.faults).toContain('unbalanced-long');
+    expect(reading.faults).toEqual(
+      union(FAULT_CODES, portOf(state, 'd2.in').faults, portOf(state, 'd1.out').faults),
+    );
+    // Extrémité 0 sur l'entrée de la boîte de direct : même réseau, même niveau que la guitare.
+    expect(reading.peak).toBe(portOf(state, 'd2.in').peak);
+    expectLevel(reading.peak, -10, 'guitare à vide, boîte de direct non chargée');
+  });
+
+  // Source ligne à l'effort fort : +14 dBu à vide, 14 + 20 log(10000 / 10100) = 13,91 dBu sur une
+  // entrée de 10 kΩ, au-dessus de la fenêtre cible (+9 dBu).
+  it('avertissements : la sonde porte « reduced-headroom » d’une ligne trop chaude', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'line', at: at(2, 2) },
+      { type: 'add-device', def: 'stage', at: at(2, 3) },
+      { type: 'set-param', device: 'd1', param: 'effort', value: 'high' },
+      xlr('xlr', ['d1', 'out'], ['d2', 'in']),
+      { type: 'add-probe', cable: 'c3' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    const reading = single(readings);
+    expectLevel(reading.peak, 14 + 20 * Math.log10(10000 / 10100), 'ligne à l’effort fort');
+    expect(reading.warnings).toContain('reduced-headroom');
+    expect(reading.warnings).toEqual(
+      union(WARNING_CODES, portOf(state, 'd1.out').warnings, portOf(state, 'd2.in').warnings),
+    );
+  });
+});
+
+describe('câble qui relie deux domaines', () => {
+  // d1 : source ligne (+4 dBu, 100 Ω) ; d2 : convertisseur A/N (entrée 10 kΩ) ; d3 : entrée ligne
+  // analogique sur embase coaxiale. Le câble coaxial relie la sortie numérique de d2 à l'entrée
+  // analogique de d3 : aucun signal ne passe (lot L1).
+  //   sortie numérique : 4 + 20 log(10000 / 10100) - 18 = -14,086 dBFS.
+  function rig(
+    catalog: Catalog,
+    ends: [[string, string], [string, string]],
+    withSource: boolean,
+  ): ProjectDocument {
+    const actions: Action[] = [
+      { type: 'add-device', def: 'line', at: at(1, 1) },
+      { type: 'add-device', def: 'adc', at: at(2, 1) },
+      { type: 'add-device', def: 'coax', at: at(3, 1) },
+    ];
+    if (withSource) {
+      actions.push(xlr('xlr', ['d1', 'out'], ['d2', 'in']));
+    }
+    actions.push(xlr('bnc', ends[0], ends[1]), {
+      type: 'add-probe',
+      cable: withSource ? 'c5' : 'c4',
+    });
+    return run(catalog, emptyDocument(), actions);
+  }
+
+  it('extrémité 0 sans signal, extrémité 1 qui en porte un : la lecture est celle de l’extrémité 1', () => {
+    const catalog = l2Catalog();
+    const { state, readings } = read(
+      catalog,
+      rig(
+        catalog,
+        [
+          ['d3', 'in'],
+          ['d2', 'out'],
+        ],
+        true,
+      ),
+    );
+    const reading = single(readings);
+    expect(portOf(state, 'd3.in').status).toBe('absent');
+    expect(reading.unit).toBe('dBFS');
+    expectLevel(reading.peak, 4 + 20 * Math.log10(10000 / 10100) - 18, 'sortie numérique');
+    expectReadingOfPort(reading, portOf(state, 'd2.out'));
+  });
+
+  it('extrémité 0 qui porte le signal : la lecture est la sienne', () => {
+    const catalog = l2Catalog();
+    const { state, readings } = read(
+      catalog,
+      rig(
+        catalog,
+        [
+          ['d2', 'out'],
+          ['d3', 'in'],
+        ],
+        true,
+      ),
+    );
+    const reading = single(readings);
+    expect(reading.unit).toBe('dBFS');
+    expectReadingOfPort(reading, portOf(state, 'd2.out'));
+  });
+
+  it('aucun des deux bouts ne porte de signal : « absent »', () => {
+    const catalog = l2Catalog();
+    const reading = single(
+      read(
+        catalog,
+        rig(
+          catalog,
+          [
+            ['d3', 'in'],
+            ['d2', 'out'],
+          ],
+          false,
+        ),
+      ).readings,
+    );
+    expect(reading.status).toBe('absent');
+    expect(reading.peak).toBeNull();
+    expect(reading.mean).toBeNull();
+    expect(reading.signals).toEqual([]);
+  });
+});
+
+describe('pureté de readProbes', () => {
+  it('ne modifie ni le document ni l’état, même gelés ; deux appels rendent la même lecture', () => {
+    const catalog = l2Catalog();
+    const document = deepFreeze(
+      run(catalog, baseDocument(catalog), [{ type: 'add-probe', cable: 'c6' }]),
+    );
+    const state = deepFreeze(stateOf(catalog, document));
+    const before = JSON.stringify([document, state]);
+    const first = readProbes(document, state);
+    const second = readProbes(document, state);
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    expect(JSON.stringify([document, state])).toBe(before);
+  });
+});

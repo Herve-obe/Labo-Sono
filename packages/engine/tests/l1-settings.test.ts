@@ -86,7 +86,8 @@ function micAt(distanceM: number): Installation {
 }
 
 describe('les réglages de test sont ceux du contrat', () => {
-  it('SETTINGS porte les sept réglages de la partie 2.2', () => {
+  // Lot L2 (contrat du lot L2, parties 2.2 et 7.4) : trois réglages s'ajoutent aux sept du lot L1.
+  it('SETTINGS porte les sept réglages de la partie 2.2 et les trois réglages du lot L2', () => {
     expect(SETTINGS).toEqual({
       alignmentDbuAt0Dbfs: 18,
       targetPeakDbfs: { min: -18, max: -6 },
@@ -95,6 +96,9 @@ describe('les réglages de test sont ceux du contrat', () => {
       unbalancedMaxLengthM: 6,
       minLoadToSourceRatio: 5,
       minDistanceM: 0.05,
+      impedanceFaultRatio: 1,
+      maxAimDistanceM: 10,
+      gridM: 0.25,
     });
   });
 
@@ -132,7 +136,9 @@ describe('réglage « alignmentDbuAt0Dbfs »', () => {
     const other = evaluate(changed({ alignmentDbuAt0Dbfs: 24 }), digitalChain());
     expect(portOf(base, 'ad.in').status).toBe('ok');
     expect(portOf(base, 'ad.out').status).toBe('ok');
-    expect(portOf(other, 'ad.in').status).toBe('low');
+    // Lot L2 (D-041, contrat du lot L2, partie 2.7) : l'entrée alimentée par la source n'a traversé
+    // aucun chemin actif, elle n'est plus « low » ; la sortie du convertisseur le reste.
+    expect(portOf(other, 'ad.in').status).toBe('ok');
     expect(portOf(other, 'ad.out').status).toBe('low');
   });
 
@@ -163,24 +169,29 @@ describe('réglage « alignmentDbuAt0Dbfs »', () => {
 
 describe('réglage « minLoadToSourceRatio »', () => {
   // Source de 1 kΩ sur une entrée de 8 kΩ : la charge vaut 8 fois l'impédance de la source.
-  //   rapport minimal de 5  : 8 n'est pas inférieur à 5, pas de défaut
-  //   rapport minimal de 10 : 8 est inférieur à 10, défaut « impedance »
-  it('rapport minimal de 10 : une charge de 8 fois la source devient un défaut', () => {
+  //   rapport minimal de 5  : 8 n'est pas inférieur à 5, rien n'est signalé
+  //   rapport minimal de 10 : 8 est inférieur à 10, avertissement « loaded-source »
+  // Lot L2 (D-041, contrat du lot L2, partie 2.7) : ce réglage est le seuil de l'avertissement
+  // « source chargée » ; le défaut « impedance » n'est levé que sous impedanceFaultRatio (1).
+  it('rapport minimal de 10 : une charge de 8 fois la source lève l’avertissement « loaded-source »', () => {
     const base = evaluate(CATALOG, lineChain('stage-8k'));
     const other = evaluate(changed({ minLoadToSourceRatio: 10 }), lineChain('stage-8k'));
+    expect(portOf(base, 'src.out').warnings).not.toContain('loaded-source');
     expect(portOf(base, 'src.out').faults).not.toContain('impedance');
-    expect(portOf(other, 'src.out').faults).toContain('impedance');
-    expect(portOf(other, 'stage.in').faults).toContain('impedance');
-    expect(other.faults.map((fault) => fault.code)).toContain('impedance');
+    expect(portOf(other, 'src.out').warnings).toContain('loaded-source');
+    expect(portOf(other, 'stage.in').warnings).toContain('loaded-source');
+    expect(other.faults.map((fault) => fault.code)).not.toContain('impedance');
   });
 
   // Source de 1 kΩ sur une entrée de 4 kΩ : la charge vaut 4 fois l'impédance de la source.
-  //   rapport minimal de 5 : défaut ; rapport minimal de 2 : pas de défaut
-  it('rapport minimal de 2 : une charge de 4 fois la source n’est plus un défaut', () => {
+  //   rapport minimal de 5 : avertissement ; rapport minimal de 2 : rien
+  // Lot L2 (D-041) : avertissement « loaded-source » au lieu du défaut « impedance ».
+  it('rapport minimal de 2 : une charge de 4 fois la source n’est plus signalée', () => {
     const base = evaluate(CATALOG, lineChain('stage-4k'));
     const other = evaluate(changed({ minLoadToSourceRatio: 2 }), lineChain('stage-4k'));
-    expect(portOf(base, 'src.out').faults).toContain('impedance');
-    expect(portOf(other, 'src.out').faults).not.toContain('impedance');
+    expect(portOf(base, 'src.out').warnings).toContain('loaded-source');
+    expect(portOf(base, 'src.out').faults).not.toContain('impedance');
+    expect(portOf(other, 'src.out').warnings).not.toContain('loaded-source');
     expect(other.faults.map((fault) => fault.code)).not.toContain('impedance');
   });
 
@@ -248,8 +259,16 @@ describe('réglage « lowPeakBelowDbfs »', () => {
   it('seuil de -10 dBFS : une ligne à -14,83 dBFS devient « trop faible »', () => {
     const base = evaluate(CATALOG, digitalChain());
     const other = evaluate(changed({ lowPeakBelowDbfs: -10 }), digitalChain());
+    // Lot L2 (D-041, contrat du lot L2, partie 2.7) : seuls les ports atteints après un chemin actif
+    // (ici la conversion) deviennent « low » ; la sortie de la source et l'entrée qu'elle alimente
+    // restent « ok ».
     for (const text of ['src.out', 'ad.in', 'ad.out', 'da.in']) {
       expect(portOf(base, text).status, text).toBe('ok');
+    }
+    for (const text of ['src.out', 'ad.in']) {
+      expect(portOf(other, text).status, text).toBe('ok');
+    }
+    for (const text of ['ad.out', 'da.in']) {
       expect(portOf(other, text).status, text).toBe('low');
     }
   });
@@ -259,8 +278,11 @@ describe('réglage « lowPeakBelowDbfs »', () => {
   it('seuil de -30 dBFS : une ligne à -24,83 dBFS n’est plus « trop faible »', () => {
     const base = evaluate(CATALOG, digitalChain('low'));
     const other = evaluate(changed({ lowPeakBelowDbfs: -30 }), digitalChain('low'));
+    // Lot L2 (D-041, contrat du lot L2, partie 2.7) : l'entrée alimentée par la source n'est jamais
+    // « low » ; le seuil se lit sur la sortie du convertisseur.
+    expect(portOf(base, 'ad.in').status).toBe('ok');
+    expect(portOf(base, 'ad.out').status).toBe('low');
     for (const text of ['ad.in', 'ad.out']) {
-      expect(portOf(base, text).status, text).toBe('low');
       expect(portOf(other, text).status, text).toBe('ok');
     }
   });
@@ -346,7 +368,9 @@ describe('bas des fenêtres cibles', () => {
       targetPeakDbu: { min: -22, max: 9 },
     });
     const state = evaluate(lowered, digitalChain('low'));
-    expect(portOf(state, 'ad.in').status).toBe('low');
+    // Lot L2 (D-041, contrat du lot L2, partie 2.7) : l'entrée alimentée par la source n'est plus
+    // « low » ; l'état « low » se lit sur la sortie du convertisseur, après un chemin actif.
+    expect(portOf(state, 'ad.in').status).toBe('ok');
     expect(portOf(state, 'ad.out').status).toBe('low');
   });
 

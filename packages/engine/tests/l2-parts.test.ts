@@ -1,0 +1,314 @@
+// Tests d'acceptation du lot L2 : appareil en plusieurs parties (contrat du lot L2, parties 2.2,
+// 2.4 et 2.10).
+//
+// Boîtier de scène de test « box » : partie « box » (box-send-1, box-send-2, box-return-a) et partie
+// « fan » (fan-send-1, fan-send-2, fan-return-a), reliées par une liaison de 10 m. Chemins passifs
+// transparents : box-send-n vers fan-send-n, fan-return-a vers box-return-a.
+import { describe, expect, it } from 'vitest';
+import { applyAction, listCables, validateDocument } from '@labo-sono/engine';
+import type { Action, Catalog, ProjectDocument } from '@labo-sono/engine';
+import { expectLevel, portOf } from './support/l1-fixtures';
+import {
+  accepted,
+  at,
+  clone,
+  emptyDocument,
+  expectFrenchSentence,
+  expectPoint,
+  l2Catalog,
+  partPosition,
+  refuse,
+  run,
+  stageBox,
+  stateOf,
+} from './support/l2-fixtures';
+
+function cable(def: string, lengthM: number, from: [string, string], to: [string, string]): Action {
+  return {
+    type: 'add-cable',
+    def,
+    lengthM,
+    ends: [
+      { device: from[0], port: from[1] },
+      { device: to[0], port: to[1] },
+    ],
+  };
+}
+
+const move = (part: string, xM: number, yM: number): Action => ({
+  type: 'move-device',
+  device: 'd1',
+  part,
+  to: at(xM, yM),
+});
+
+// Boîtier d1 : partie « box » en (4 ; 2), partie « fan » en (12 ; 2), à 8 m.
+function spread(catalog: Catalog): ProjectDocument {
+  return run(catalog, emptyDocument(), [
+    { type: 'add-device', def: 'box', at: at(4, 2) },
+    move('box', 4, 2),
+    move('fan', 12, 2),
+  ]);
+}
+
+// Boîtier écarté, micro d2 en (4 ; 3) à 1 m du boîtier, préampli d3 en (12 ; 3) à 1 m de l'éclaté,
+// voix s4 visée à 1 m ; c5 : micro vers box-send-1 ; c6 : fan-send-1 vers le préampli.
+function wired(catalog: Catalog, microphone = 'mic'): ProjectDocument {
+  return run(catalog, spread(catalog), [
+    { type: 'add-device', def: microphone, at: at(4, 3) },
+    { type: 'add-device', def: 'pre', at: at(12, 3) },
+    { type: 'add-source', profile: 'voice', effort: 'medium', at: at(4, 4) },
+    cable('xlr', 1, ['d2', 'out'], ['d1', 'box-send-1']),
+    cable('xlr', 1, ['d1', 'fan-send-1'], ['d3', 'in']),
+    { type: 'aim-microphone', microphone: 'd2', source: 's4', distanceM: 1 },
+  ]);
+}
+
+describe('pose et positions', () => {
+  it('« add-device » pose un seul appareil, avec une position par partie', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'box', at: at(4, 2) },
+    ]);
+    expect(document.seq).toBe(1);
+    expect(document.installation.devices.map((d) => `${d.id}:${d.def}`)).toEqual(['d1:box']);
+    expect(Object.keys(document.layout.devices.d1 ?? {}).sort()).toEqual(['box', 'fan']);
+  });
+
+  it('les parties sont posées côte à côte à partir de la position donnée', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'box', at: at(4.1, 2.1) },
+    ]);
+    // La première partie de la description est à la position donnée, ramenée à la grille.
+    expectPoint(partPosition(document, 'd1', 'box'), 4, 2, 'partie « box »');
+    const fan = partPosition(document, 'd1', 'fan');
+    // La seconde est à côté : ailleurs, sur la grille, dans le plan, à portée de la liaison. Le
+    // contrat ne fixe pas l'écart (ambiguïté signalée).
+    expect(fan.xM !== 4 || fan.yM !== 2).toBe(true);
+    for (const value of [fan.xM, fan.yM]) {
+      expect(Math.abs(value / 0.25 - Math.round(value / 0.25))).toBeLessThan(1e-9);
+    }
+    expect(fan.xM).toBeGreaterThanOrEqual(0);
+    expect(fan.xM).toBeLessThanOrEqual(20);
+    expect(fan.yM).toBeGreaterThanOrEqual(0);
+    expect(fan.yM).toBeLessThanOrEqual(12);
+    expect(Math.hypot(fan.xM - 4, fan.yM - 2)).toBeLessThanOrEqual(10);
+    expect(validateDocument(catalog, document).ok).toBe(true);
+  });
+
+  it('un appareil sans « parts » n’a qu’une partie, « main »', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'pre', at: at(4, 2) },
+    ]);
+    expect(Object.keys(document.layout.devices.d1 ?? {})).toEqual(['main']);
+    refuse(catalog, document, move('box', 5, 2), 'unknown-reference');
+  });
+
+  it('« move-device » déplace une partie sans toucher à l’autre', () => {
+    const catalog = l2Catalog();
+    const before = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'box', at: at(4, 2) },
+      move('box', 4, 2),
+    ]);
+    const after = accepted(applyAction(catalog, before, move('fan', 12, 2)));
+    const expected = clone(before);
+    expected.layout.devices.d1 = { box: partPosition(before, 'd1', 'box'), fan: { xM: 12, yM: 2 } };
+    expect(after.layout.devices.d1).toEqual(expected.layout.devices.d1);
+    expect({ ...after, layout: null }).toEqual({ ...before, layout: null });
+    refuse(catalog, after, move('main', 5, 5), 'unknown-reference');
+  });
+
+  it('« remove-device » retire les deux parties et les câbles des deux parties', () => {
+    const catalog = l2Catalog();
+    const after = accepted(
+      applyAction(catalog, wired(catalog), { type: 'remove-device', device: 'd1' }),
+    );
+    expect(after.installation.devices.map((d) => d.id)).toEqual(['d2', 'd3']);
+    expect(after.installation.cables).toEqual([]);
+    expect(Object.keys(after.layout.devices).sort()).toEqual(['d2', 'd3']);
+    // La visée du micro d2 ne dépend pas du boîtier : elle reste.
+    expect(after.installation.placements).toHaveLength(1);
+  });
+});
+
+describe('liaison entre les parties : « link-too-short »', () => {
+  it('les parties s’écartent jusqu’à la longueur de la liaison, 10 m compris', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, spread(catalog), [move('fan', 14, 2)]);
+    expectPoint(partPosition(document, 'd1', 'fan'), 14, 2, 'partie « fan »');
+  });
+
+  it('éloigner l’éclaté au-delà de la liaison est refusé', () => {
+    const catalog = l2Catalog();
+    // (14,25 ; 2) : 10,25 m du boîtier en (4 ; 2).
+    const message = refuse(catalog, spread(catalog), move('fan', 14.25, 2), 'link-too-short');
+    expectFrenchSentence(message, 'link-too-short');
+    // (12 ; 8) : racine(8² + 6²) = 10 m exactement, accepté ; (12 ; 8,25) : 10,15 m, refusé.
+    expect(applyAction(catalog, spread(catalog), move('fan', 12, 8)).ok).toBe(true);
+    refuse(catalog, spread(catalog), move('fan', 12, 8.25), 'link-too-short');
+  });
+
+  it('éloigner le boîtier au-delà de la liaison est refusé aussi', () => {
+    const catalog = l2Catalog();
+    // Éclaté en (12 ; 2) ; boîtier en (1,75 ; 2) : 10,25 m.
+    refuse(catalog, spread(catalog), move('box', 1.75, 2), 'link-too-short');
+    expect(applyAction(catalog, spread(catalog), move('box', 2, 2)).ok).toBe(true);
+  });
+
+  it('la longueur de la liaison est lue dans la description de l’appareil', () => {
+    const base = l2Catalog();
+    const catalog: Catalog = {
+      ...base,
+      equipment: base.equipment.map((def) => (def.id === 'box' ? stageBox('box', 15) : def)),
+    };
+    // 14,25 - 4 = 10,25 m : refusé avec une liaison de 10 m, accepté avec 15 m.
+    expect(applyAction(catalog, spread(catalog), move('fan', 14.25, 2)).ok).toBe(true);
+    // (19,25 ; 2) : 15,25 m.
+    refuse(catalog, spread(catalog), move('fan', 19.25, 2), 'link-too-short');
+  });
+
+  it('validateDocument refuse un document dont les parties sont trop éloignées', () => {
+    const catalog = l2Catalog();
+    const document = clone(spread(catalog));
+    document.layout.devices.d1 = { box: { xM: 1, yM: 2 }, fan: { xM: 19, yM: 2 } };
+    const result = validateDocument(catalog, document);
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error('refus attendu');
+    }
+    expect(result.code).toBe('link-too-short');
+    expectFrenchSentence(result.message, 'validateDocument');
+  });
+
+  it('validateDocument refuse un appareil dont une partie n’a pas de position', () => {
+    const catalog = l2Catalog();
+    const document = clone(spread(catalog));
+    document.layout.devices.d1 = { box: { xM: 4, yM: 2 } };
+    expect(validateDocument(catalog, document).ok).toBe(false);
+  });
+});
+
+describe('règle de longueur : la distance part de la partie qui porte le port', () => {
+  it('un câble de 1 m relie le micro au boîtier, l’éclaté étant à 8 m', () => {
+    const catalog = l2Catalog();
+    const document = wired(catalog);
+    expect(document.installation.cables.map((c) => c.id)).toEqual(['c5', 'c6']);
+  });
+
+  it('un port de l’éclaté se mesure depuis l’éclaté, même si le boîtier est tout près', () => {
+    const catalog = l2Catalog();
+    // d7 : second préampli en (4,25 ; 2), à 0,25 m du boîtier et à 7,75 m de l'éclaté.
+    const before = run(catalog, wired(catalog), [
+      { type: 'add-device', def: 'pre', at: at(4.25, 2) },
+    ]);
+    refuse(catalog, before, cable('xlr', 1, ['d1', 'fan-send-2'], ['d7', 'in']), 'cable-too-short');
+    refuse(catalog, before, cable('xlr', 5, ['d1', 'fan-send-2'], ['d7', 'in']), 'cable-too-short');
+    expect(
+      applyAction(catalog, before, cable('xlr', 10, ['d1', 'fan-send-2'], ['d7', 'in'])).ok,
+    ).toBe(true);
+  });
+
+  it('listCables suggère la longueur d’après la partie qui porte le port', () => {
+    const catalog = l2Catalog();
+    const before = run(catalog, wired(catalog), [
+      { type: 'add-device', def: 'pre', at: at(4.25, 2) },
+    ]);
+    const choice = listCables(
+      catalog,
+      before,
+      { device: 'd1', port: 'fan-send-2' },
+      { device: 'd7', port: 'in' },
+    );
+    // 7,75 m à couvrir : le XLR de 10 m.
+    expect(choice.options[0]?.def).toBe('xlr');
+    expect(choice.options[0]?.suggestedLengthM).toBe(10);
+  });
+
+  it('déplacer une partie ne contrôle que les câbles de cette partie', () => {
+    const catalog = l2Catalog();
+    const document = wired(catalog);
+    // Le boîtier s'éloigne du micro d2 en (4 ; 3) : 2 m pour un câble de 1 m.
+    refuse(catalog, document, move('box', 4, 1), 'cable-too-short');
+    // L'éclaté s'éloigne du préampli d3 en (12 ; 3) : 2 m pour un câble de 1 m.
+    refuse(catalog, document, move('fan', 12, 1), 'cable-too-short');
+    // L'éclaté en (11 ; 3) : à 1 m du préampli, à 7,07 m du boîtier ; le câble du micro n'est pas
+    // concerné.
+    expect(applyAction(catalog, document, move('fan', 11, 3)).ok).toBe(true);
+  });
+});
+
+describe('signal et 48 V à travers le multipaire', () => {
+  // Micro de 2 mV/Pa et 200 Ω, voix de 94 dB SPL visée à 1 m, entrée de 2 kΩ au bout du multipaire :
+  //   20 log(0,002 / 0,775) + 20 log(2000 / 2200) = -51,766 - 0,828 = -52,594 dBu.
+  // Le boîtier est transparent : mêmes valeurs qu'un branchement direct, sur tout le trajet.
+  const expectedDbu = 20 * Math.log10(0.002 / 0.775) + 20 * Math.log10(2000 / 2200);
+
+  it('le signal du micro traverse le boîtier et l’éclaté sans perte', () => {
+    const catalog = l2Catalog();
+    const state = stateOf(catalog, wired(catalog));
+    for (const name of ['d2.out', 'd1.box-send-1', 'd1.fan-send-1', 'd3.in']) {
+      expectLevel(portOf(state, name).peak, expectedDbu, name);
+      expect(portOf(state, name).status, name).toBe('ok');
+    }
+    expect(portOf(state, 'd3.in').signals.map((signal) => signal.origin)).toEqual(['s4']);
+    expect(portOf(state, 'd3.in').signals[0]?.amplified).toBe(false);
+    // Les autres voies ne portent rien.
+    expect(portOf(state, 'd1.fan-send-2').status).toBe('absent');
+    expect(state.faults).toEqual([]);
+  });
+
+  it('l’état liste les ports du boîtier dans l’ordre de sa description', () => {
+    const catalog = l2Catalog();
+    const state = stateOf(catalog, spread(catalog));
+    expect(state.ports.map((port) => `${port.device}.${port.port}`)).toEqual([
+      'd1.box-send-1',
+      'd1.box-send-2',
+      'd1.box-return-a',
+      'd1.fan-send-1',
+      'd1.fan-send-2',
+      'd1.fan-return-a',
+    ]);
+  });
+
+  it('le 48 V du préampli remonte le multipaire jusqu’au micro statique', () => {
+    const catalog = l2Catalog();
+    const on = run(catalog, wired(catalog, 'cond'), [
+      { type: 'set-param', device: 'd3', param: 'phantom', value: true },
+    ]);
+    const state = stateOf(catalog, on);
+    expect(portOf(state, 'd2.out').phantom).toBe(true);
+    expect(portOf(state, 'd1.box-send-1').phantom).toBe(true);
+    expect(state.faults.map((fault) => fault.code)).not.toContain('phantom-missing');
+    // Micro de 10 mV/Pa et 200 Ω : 20 log(0,010 / 0,775) + 20 log(2000 / 2200) = -38,614 dBu.
+    expectLevel(
+      portOf(state, 'd3.in').peak,
+      20 * Math.log10(0.01 / 0.775) + 20 * Math.log10(2000 / 2200),
+      'd3.in',
+    );
+  });
+
+  it('sans 48 V, le micro statique relié par le multipaire signale « phantom-missing » et reste muet', () => {
+    const catalog = l2Catalog();
+    const state = stateOf(catalog, wired(catalog, 'cond'));
+    expect(portOf(state, 'd2.out').faults).toContain('phantom-missing');
+    expect(portOf(state, 'd3.in').status).toBe('absent');
+  });
+
+  it('un retour ligne descend de l’éclaté vers le boîtier', () => {
+    const catalog = l2Catalog();
+    // d2 : source ligne (+4 dBu, 100 Ω) en (12 ; 3), près de l'éclaté ; d3 : étage ligne (10 kΩ)
+    // en (4 ; 3), près du boîtier.
+    const document = run(catalog, spread(catalog), [
+      { type: 'add-device', def: 'line', at: at(12, 3) },
+      { type: 'add-device', def: 'stage', at: at(4, 3) },
+      cable('xlr', 1, ['d2', 'out'], ['d1', 'fan-return-a']),
+      cable('xlr', 1, ['d1', 'box-return-a'], ['d3', 'in']),
+    ]);
+    const state = stateOf(catalog, document);
+    // 4 + 20 log(10000 / 10100) = 3,914 dBu.
+    expectLevel(portOf(state, 'd3.in').peak, 4 + 20 * Math.log10(10000 / 10100), 'd3.in');
+    expect(portOf(state, 'd1.box-return-a').status).toBe('ok');
+  });
+});
