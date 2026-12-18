@@ -362,6 +362,26 @@ Les testeurs ont relevé les points que le contrat laissait ouverts ; ils sont t
 | Banc d'essai du lot L1    | Parcours et captures retirés (D-025) ; les 50 cas restent prouvés par les tests du contenu                                                                                                                                                                                             |
 | Liaison d'enceinte longue | Aucune règle ajoutée : le défaut de liaison asymétrique ne concernait déjà que les niveaux micro, ligne et instrument (lot L1). La mention contraire de D-042 est corrigée                                                                                                             |
 
+### D-044 : simplifications et lectures du moteur au lot L2
+
+Le moteur traite ainsi les cas que le contrat ne détaillait pas. Les trois premières lignes portent la marque `HYPOTHÈSE DU SIMULATEUR` dans le code et seront reprises dans le Mémo (lot L8).
+
+| Cas                                        | Traitement                                                                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Distance à couvrir par un câble            | Ligne droite entre les parties qui portent les deux ports ; ni cheminement, ni mou                                                                                       |
+| Distance entre un micro et sa source       | Saisie, indépendante des positions sur le plan                                                                                                                           |
+| Pose d'un appareil en plusieurs parties    | Si le retour à la grille éloignait une partie au-delà de la liaison, elle est posée sur la première                                                                      |
+| Marge d'arrondi de 1e-9 m                  | Appliquée aussi aux bords du plan et au retour à la grille ; sans effet avec le pas de 0,25 m                                                                            |
+| Distance écrite dans un message            | Arrondie au centimètre supérieur, pour ne jamais écrire qu'un câble de 5 m est trop court pour « 5 m »                                                                   |
+| Ordre des contrôles de `add-cable`         | Références, longueur dans la liste du modèle, branchement, distance                                                                                                      |
+| Messages                                   | Aucun identifiant : un appareil est nommé par le libellé de son modèle, un port et un réglage par leur libellé, un câble par son libellé et sa longueur                  |
+| Document importé                           | Un nombre illisible donne `invalid-value`, un objet manquant ou mal typé `invalid-document` ; les champs en trop sont ignorés ; des positions hors grille sont acceptées |
+| `aim-microphone`                           | La visée est remplacée à sa place ; contrôles dans l'ordre : micro et source introuvables, appareil sans capsule, distance                                               |
+| `unaim-microphone` sans visée              | Accepté, sans effet                                                                                                                                                      |
+| Action ou requête illisible                | Refus `invalid-value` ou réponse `error`, jamais d'exception                                                                                                             |
+| Erreur du calcul après une action acceptée | Réponse `error`, session inchangée                                                                                                                                       |
+| `phantom-missing`                          | « Relié » se lit sur le réseau électrique de la sortie, chemins passifs compris ; un câble entre deux domaines ne compte pas                                             |
+
 ## Points ouverts pour les lots suivants
 
 | #    | Point                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Lot concerné         |

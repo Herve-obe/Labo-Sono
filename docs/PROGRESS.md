@@ -97,7 +97,7 @@ Diffusion par GitHub seulement, avec une version locale (D-020, D-026) ; valeurs
 
 **Critère d'acceptation du PRD** : une chaîne micro, DI, ampli, enceinte se câble à la souris en moins de 2 min.
 
-**État** : valeurs validées par Hervé le 17/12/2026 (D-042), contrat ferme. Tests d'acceptation écrits avant le code (18/12/2026) : 14 fichiers pour le moteur et le contenu, 790 parcours listés et 32 tests du client pour l'interface ; ils échouent tant que le code n'est pas écrit. Contenu livré (1000 tests du paquet au vert, les autres attendent le moteur). Moteur et interface en cours d'écriture.
+**État** : valeurs validées par Hervé le 17/12/2026 (D-042), contrat ferme. Tests d'acceptation écrits avant le code (18/12/2026) : 14 fichiers pour le moteur et le contenu, 790 parcours listés et 32 tests du client pour l'interface ; ils échouent tant que le code n'est pas écrit. Contenu livré (1000 tests du paquet au vert, les autres attendent le moteur). Moteur livré (1157 tests sur 1173 ; les 16 restants sont des erreurs de test en cours de correction). Interface en cours d'écriture.
 
 ### Périmètre
 
@@ -119,16 +119,16 @@ Reporté aux lots qui le portent dans le PRD : surfaces de console (L3, L4), vue
 
 ### Découpage
 
-| #   | Tâche                                                                                                                         | Agent                 | Critère d'acceptation                                                                                            | État     |
-| --- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- | -------- |
-| 1   | Contrat du lot (`docs/lots/L2-contrat.md`) : document d'installation, positions, sauvegarde, historique, identifiants de test | chef-de-projet        | Chaque agent peut travailler seul à partir du contrat                                                            | fait     |
-| 2   | Valeurs des équipements ajoutés (`docs/lots/L2-hypotheses.md`) : ampli, enceintes, entrées, transport                         | chef-de-projet, Hervé | Hervé a validé les valeurs avant l'écriture des données                                                          | fait     |
-| 3   | Tests d'acceptation écrits avant le code                                                                                      | testeur               | Parcours du critère du PRD chronométré, câblage, sondes, annuler, export et import ; tous en échec avant le code | fait     |
-| 4   | Moteur : règles d'état revues (O-15), faisabilité des longueurs, actions sur le document, historique                          | moteur                | Tests de la tâche 3 au vert ; moteur toujours déterministe                                                       | en cours |
-| 5   | Contenu : catalogue du lot, gabarit de plan, règle D-012 resserrée (O-18)                                                     | contenu               | Tout fichier validé par son schéma                                                                               | fait     |
-| 6   | Interface : vue Plateau, palette, câblage, inspecteur, sondes, annuler, export et import                                      | interface             | Tests de la tâche 3 au vert ; captures à 1280 × 720 et 1920 × 1080                                               | en cours |
-| 7   | Relecture de la branche entière, puis corrections                                                                             | relecteur             | Fusion validée                                                                                                   | à faire  |
-| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                     | chef-de-projet        | Hervé valide la version déployée                                                                                 | à faire  |
+| #   | Tâche                                                                                                                         | Agent                 | Critère d'acceptation                                                                                            | État                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| 1   | Contrat du lot (`docs/lots/L2-contrat.md`) : document d'installation, positions, sauvegarde, historique, identifiants de test | chef-de-projet        | Chaque agent peut travailler seul à partir du contrat                                                            | fait                    |
+| 2   | Valeurs des équipements ajoutés (`docs/lots/L2-hypotheses.md`) : ampli, enceintes, entrées, transport                         | chef-de-projet, Hervé | Hervé a validé les valeurs avant l'écriture des données                                                          | fait                    |
+| 3   | Tests d'acceptation écrits avant le code                                                                                      | testeur               | Parcours du critère du PRD chronométré, câblage, sondes, annuler, export et import ; tous en échec avant le code | fait                    |
+| 4   | Moteur : règles d'état revues (O-15), faisabilité des longueurs, actions sur le document, historique                          | moteur                | Tests de la tâche 3 au vert ; moteur toujours déterministe                                                       | fait, relecture à venir |
+| 5   | Contenu : catalogue du lot, gabarit de plan, règle D-012 resserrée (O-18)                                                     | contenu               | Tout fichier validé par son schéma                                                                               | fait                    |
+| 6   | Interface : vue Plateau, palette, câblage, inspecteur, sondes, annuler, export et import                                      | interface             | Tests de la tâche 3 au vert ; captures à 1280 × 720 et 1920 × 1080                                               | en cours                |
+| 7   | Relecture de la branche entière, puis corrections                                                                             | relecteur             | Fusion validée                                                                                                   | à faire                 |
+| 8   | Livraison : résumé, écarts avec le PRD, procédure de test                                                                     | chef-de-projet        | Hervé valide la version déployée                                                                                 | à faire                 |
 
 ### Réponses d'Hervé (16/12/2026, D-041)
 
