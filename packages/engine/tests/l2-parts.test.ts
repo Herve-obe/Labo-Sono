@@ -147,6 +147,36 @@ describe('pose et positions', () => {
     expectPoint(partPosition(document, 'd1', 'c'), 9, 3, 'partie « c »');
   });
 
+  // Partie 8, point 24 : « le décalage entre deux parties est de 1 m, ou de linkLengthM s'il est
+  // plus petit ». Liaison de 0,5 m : la seconde partie est posée à 0,5 m, pas à 1 m (elle serait
+  // plus loin que la liaison ne le permet).
+  it('liaison de 0,5 m : la seconde partie est posée à 0,5 m de la première', () => {
+    const base = l2Catalog();
+    const catalog: Catalog = { ...base, equipment: [...base.equipment, stageBox('short', 0.5)] };
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'short', at: at(4.1, 2.1) },
+    ]);
+    expectPoint(partPosition(document, 'd1', 'box'), 4, 2, 'partie « box »');
+    expectPoint(partPosition(document, 'd1', 'fan'), 4.5, 2, 'partie « fan »');
+    // Le document rendu respecte la liaison.
+    expect(validateDocument(catalog, document).ok).toBe(true);
+  });
+
+  // Liaison de 1 m exactement, puis de 3 m : le décalage reste de 1 m.
+  it.each([1, 3])('liaison de %d m : la seconde partie est posée à 1 m', (linkLengthM) => {
+    const base = l2Catalog();
+    const catalog: Catalog = {
+      ...base,
+      equipment: [...base.equipment, stageBox('other', linkLengthM)],
+    };
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'other', at: at(4, 2) },
+    ]);
+    expectPoint(partPosition(document, 'd1', 'box'), 4, 2, 'partie « box »');
+    expectPoint(partPosition(document, 'd1', 'fan'), 5, 2, 'partie « fan »');
+    expect(validateDocument(catalog, document).ok).toBe(true);
+  });
+
   // Plan de 20 m de large. Une partie qui sort du plan y est ramenée : sur le bord droit.
   //   « at » en (19,5 ; 6) : rang 1 en 20,5 m, ramené à 20 m.
   //   « at » en (20 ; 6), sur le bord : rang 1 en 21 m, ramené à 20 m.

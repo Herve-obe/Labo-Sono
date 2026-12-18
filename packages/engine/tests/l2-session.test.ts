@@ -121,6 +121,36 @@ describe('« open-session »', () => {
     expect(response.state.ports.length).toBeGreaterThan(0);
   });
 
+  // Partie 8, point 22 : « le plan n'est lu que s'il faut créer un document neuf. Avec un document
+  // valide, un plan inconnu est sans effet. »
+  it('avec un document valide et un plan inconnu : la session s’ouvre sur le document, sans erreur', () => {
+    const catalog = l2Catalog();
+    const document = baseDocument(catalog);
+    const { session, response } = open(catalog, document, 'stadium');
+    expect(response.document).toEqual(document);
+    expect(response.document.plan).toBe('hall');
+    expect(response.rejection).toBeNull();
+    expect(response.canUndo).toBe(false);
+    expect(session.history.present).toEqual(document);
+    expectConsistent(catalog, response);
+  });
+
+  // Le plan sert quand il faut un document neuf : document invalide et plan inconnu, aucun document
+  // ne peut être ouvert (partie 8, point 10).
+  it('avec un document invalide et un plan inconnu : réponse « error », aucune session', () => {
+    const catalog = l2Catalog();
+    const document = { ...baseDocument(catalog), seq: 0 };
+    const result = reduceSession(null, {
+      id: 6,
+      type: 'open-session',
+      catalog,
+      document,
+      plan: 'stadium',
+    });
+    expect(result.response.type).toBe('error');
+    expect(result.session).toBeNull();
+  });
+
   it('avec un document invalide : document neuf du plan demandé, et le refus dit pourquoi', () => {
     const catalog = l2Catalog();
     const invalid = clone(baseDocument(catalog));
@@ -372,6 +402,37 @@ describe('« undo » et « redo »', () => {
     const redone = send(start.session, { id: 4, type: 'redo' });
     expect(redone.response.document).toEqual(emptyDocument());
     expect(redone.response.canRedo).toBe(false);
+  });
+
+  // Partie 8, point 23 : un « annuler » ou un « rétablir » sans effet rend l'historique tel quel,
+  // clé de fusion comprise. Un « rétablir » sans effet au milieu d'un geste continu ne le coupe pas.
+  it('« redo » sans effet : la session reste telle quelle, le geste en cours continue de fusionner', () => {
+    const catalog = l2Catalog();
+    const before = played(catalog);
+    const gain = (value: number): Action => ({
+      type: 'set-param',
+      device: 'd2',
+      param: 'gain',
+      value,
+    });
+    const first = dispatch(before, gain(10), 'gain:d2');
+    expect(first.session.history.mergeKey).toBe('gain:d2');
+    const redone = send(first.session, { id: 4, type: 'redo' });
+    expect(redone.session).toEqual(first.session);
+    expect(redone.session.history.mergeKey).toBe('gain:d2');
+    const second = dispatch(redone, gain(11), 'gain:d2');
+    expect(second.session.history.past).toHaveLength(before.session.history.past.length + 1);
+    expect(send(second.session, { id: 5, type: 'undo' }).response.document).toEqual(
+      before.response.document,
+    );
+  });
+
+  it('« undo » sans effet : la session reste telle quelle', () => {
+    const catalog = l2Catalog();
+    const start = open(catalog);
+    const undone = send(start.session, { id: 3, type: 'undo' });
+    expect(undone.session).toEqual(start.session);
+    expect(JSON.stringify(undone.session)).toBe(JSON.stringify(start.session));
   });
 
   it('« new-document » et « replace-document » s’annulent comme les autres actions', () => {

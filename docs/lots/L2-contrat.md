@@ -624,9 +624,9 @@ Le testeur ajoute un test pour chacun des deux cas restés sans preuve au lot L1
 19. **Règle D-012, portée du point 15.** Seules les deux grandeurs de `line-levels` reçoivent des `fields` au lot L2. Tout autre rattachement chiffré est refusé tant que sa grandeur n'en porte pas ; on en ajoutera quand une donnée réelle en aura besoin. Un rattachement vers `phantomSupplies.<rang>` qui porte `quantity` est refusé.
 20. **Position non finie** (ni nombre fini) : `invalid-value`.
 21. **Ordre des contrôles de `validateDocument`**, plus précis que le point 3 : (a) forme : format, version, `seq` entier positif ou nul, forme et unicité des identifiants, position manquante ou sans objet (`invalid-document`) ; (b) références : plan, modèles, ports, réglages, parties, sources, profils (un profil non acoustique compte comme introuvable), câbles des sondes (`unknown-reference`), puis micro visé sans capsule (`not-a-microphone`) ; (c) valeurs (`invalid-value`) ; (d) positions (`out-of-plan`) ; (e) branchements, dans l'ordre de `checkConnection` du lot L1 ; (f) longueurs : `link-too-short`, puis `cable-too-short`. Les tests ne combinent pas deux ruptures de la même étape.
-22. **`open-session`.** Le plan n'est lu que s'il faut créer un document neuf. Avec un document valide, un plan inconnu est sans effet.
+22. **`open-session`.** Le plan n'est lu que s'il faut créer un document neuf. Avec un document valide, un plan inconnu est sans effet. Avec un document absent ou invalide et un plan inconnu : réponse `error`, aucune session.
 23. **`undo` et `redo` sans effet** (passé ou futur vide) : l'historique est rendu tel quel, `mergeKey` comprise.
-24. **Pose des parties.** Le décalage entre deux parties est de 1 m, ou de `linkLengthM` s'il est plus petit.
+24. **Pose des parties.** Le décalage entre deux parties est de 1 m, ou de `linkLengthM` s'il est plus petit. La liaison se mesure entre chaque partie et la première ; au lot L2, aucun appareil n'a plus de deux parties.
 25. **Entrée passive qui déclare son impédance.** Elle porte les défauts et les avertissements de son réseau comme toute autre entrée. Une impédance déclarée sur la sortie d'un chemin passif garde le traitement du lot L1.
 26. **Parties.** Une partie qui cite un port inconnu, ou un port cité deux fois, est refusée par le schéma.
 

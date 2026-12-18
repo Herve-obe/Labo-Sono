@@ -526,6 +526,35 @@ describe('equipmentSchema : « parts » et « linkLengthM »', () => {
       expect(accepts(equipmentSchema, { ...TWO_PARTS, parts })).toBe(false);
     });
 
+    // Partie 8, point 26 : « une partie qui cite un port inconnu, ou un port cité deux fois, est
+    // refusée par le schéma ».
+    it.each<[string, unknown]>([
+      [
+        'une partie qui cite un port inconnu, en plus des siens',
+        [
+          { id: 'box', label: 'Boîtier', ports: ['box-send-1', 'box-send-9'] },
+          { id: 'fan', label: 'Éclaté', ports: ['fan-send-1'] },
+        ],
+      ],
+      [
+        'une partie qui cite un port inconnu à la place du sien',
+        [
+          { id: 'box', label: 'Boîtier', ports: ['box-send-1'] },
+          { id: 'fan', label: 'Éclaté', ports: ['fan-send-9'] },
+        ],
+      ],
+      [
+        'un port cité deux fois dans la même partie',
+        [
+          { id: 'box', label: 'Boîtier', ports: ['box-send-1', 'box-send-1'] },
+          { id: 'fan', label: 'Éclaté', ports: ['fan-send-1'] },
+        ],
+      ],
+    ])('refuse %s', (_what, parts) => {
+      expect(accepts(equipmentSchema, TWO_PARTS)).toBe(true);
+      expect(accepts(equipmentSchema, { ...TWO_PARTS, parts })).toBe(false);
+    });
+
     it('refuse un port qui n’appartient à aucune partie', () => {
       expect(accepts(equipmentSchema, THREE_PORTS)).toBe(true);
       expect(
@@ -833,10 +862,11 @@ describe('règle D-012 resserrée : un rattachement nomme la grandeur visée', (
       ]);
     });
 
-    // Lecture la plus littérale du point 15 : il ne donne de « fields » qu'à ces deux grandeurs.
-    // Les tests de refus ci-dessous (« une grandeur sans fields ») s'appuient sur des grandeurs qui
-    // n'en portent pas : « alignment-level.analog », « reference-pressure.splAtOnePascal »,
-    // « phantom-power.nominal ». Signalé au chef de projet.
+    // Partie 8, point 19 : « seules les deux grandeurs de line-levels reçoivent des fields au lot
+    // L2. Tout autre rattachement chiffré est refusé tant que sa grandeur n'en porte pas. » Les
+    // tests de refus ci-dessous (« une grandeur sans fields ») s'appuient sur des grandeurs qui n'en
+    // portent pas : « alignment-level.analog », « reference-pressure.splAtOnePascal »,
+    // « phantom-power.nominal ».
     it('données : aucune autre grandeur ne porte de « fields »', () => {
       const carriers = listOf(readJson('reference-values.json')).flatMap((value) =>
         listOf(value.quantities)
@@ -1009,8 +1039,8 @@ describe('règle D-012 resserrée : un rattachement nomme la grandeur visée', (
       ).toBe(true);
     });
 
-    // « Un rattachement vers un champ sans nombre ne porte pas quantity » : lu comme une règle,
-    // pendant de « un rattachement vers une valeur chiffrée porte quantity ». Signalé.
+    // Partie 8, point 19 : « un rattachement vers phantomSupplies.<rang> qui porte quantity est
+    // refusé ».
     it('« phantomSupplies.0 » ne porte pas de grandeur : avec « quantity », il est refusé', () => {
       expect(
         accepts(

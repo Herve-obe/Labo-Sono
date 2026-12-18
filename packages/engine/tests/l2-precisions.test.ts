@@ -304,6 +304,72 @@ describe('entrée d’un chemin passif qui déclare son impédance (partie 8, po
     expect(portOf(shorted, 'src.out').warnings).not.toContain('loaded-source');
   });
 
+  // Partie 8, point 25 : « elle porte les défauts et les avertissements de son réseau comme toute
+  // autre entrée ». Source de 200 Ω :
+  //   entrée passive de 800 Ω seule : rapport de 4, avertissement « loaded-source » sur la sortie
+  //   et sur l'entrée ;
+  //   entrée passive de 100 Ω seule : rapport de 0,5, défaut « impedance » sur la sortie et sur
+  //   l'entrée ;
+  //   entrée passive de 10 kΩ seule : rapport de 50, ni l'un ni l'autre.
+  describe('l’entrée passive qui déclare son impédance porte les défauts et avertissements de son réseau', () => {
+    const alone = (inOhm: number): InstallationState =>
+      evaluate(
+        catalogWith([
+          electricSource({ id: 'source-200', profile: 'tone', impedanceOhm: 200 }),
+          activeSpeaker('box', inOhm),
+        ]),
+        installationOf({
+          devices: [device('src', 'source-200'), device('b', 'box')],
+          cables: [link('c1', XLR, 'src.out', 'b.in')],
+        }),
+      );
+
+    it('rapport de 4 : avertissement « loaded-source » sur la sortie et sur l’entrée passive', () => {
+      const state = alone(800);
+      expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(800, 6);
+      expect(portOf(state, 'src.out').warnings).toContain('loaded-source');
+      expect(portOf(state, 'b.in').warnings).toContain('loaded-source');
+      expect(portOf(state, 'b.in').faults).not.toContain('impedance');
+      expect(codesOf(state)).not.toContain('impedance');
+    });
+
+    it('rapport de 0,5 : défaut « impedance » sur la sortie et sur l’entrée passive', () => {
+      const state = alone(100);
+      expect(portOf(state, 'src.out').faults).toContain('impedance');
+      expect(portOf(state, 'b.in').faults).toContain('impedance');
+      expect(portOf(state, 'b.in').warnings).not.toContain('loaded-source');
+      const report = state.faults.find((fault) => fault.code === 'impedance');
+      expect(report?.ports).toContainEqual({ device: 'src', port: 'out' });
+      expect(report?.ports).toContainEqual({ device: 'b', port: 'in' });
+    });
+
+    it('rapport de 50 : ni défaut ni avertissement sur l’entrée passive', () => {
+      const state = alone(10000);
+      expect(portOf(state, 'b.in').faults).toEqual([]);
+      expect(portOf(state, 'b.in').warnings).toEqual([]);
+      expect(state.faults).toEqual([]);
+    });
+
+    // Deux enceintes de 1 kΩ chaînées : 500 Ω, rapport de 2,5. Les deux entrées sont sur le même
+    // réseau électrique (le renvoi est un fil) : toutes deux portent l'avertissement.
+    it('deux entrées passives chaînées : l’avertissement est porté par les deux', () => {
+      const state = evaluate(
+        catalogWith([
+          electricSource({ id: 'source-200', profile: 'tone', impedanceOhm: 200 }),
+          activeSpeaker('box', 1000),
+        ]),
+        installationOf({
+          devices: [device('src', 'source-200'), device('b1', 'box'), device('b2', 'box')],
+          cables: [link('c1', XLR, 'src.out', 'b1.in'), link('c2', XLR, 'b1.thru', 'b2.in')],
+        }),
+      );
+      expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(500, 6);
+      expect(portOf(state, 'src.out').warnings).toContain('loaded-source');
+      expect(portOf(state, 'b1.in').warnings).toContain('loaded-source');
+      expect(portOf(state, 'b2.in').warnings).toContain('loaded-source');
+    });
+  });
+
   it('la description n’est pas refusée : aucune exception pour une entrée passive de 10 kΩ', () => {
     expect(() => chain(['spk', 'bare', 'spk'])).not.toThrow();
   });

@@ -611,30 +611,28 @@ describe('liaison d’enceinte et port de nature « speaker »', () => {
     expect(portOf(state, 'sp.in').faults).toEqual([]);
   });
 
-  // Partie 8, point 13 : l'exception ne vaut que si les DEUX ports du câble sont de nature
-  // « speaker ». Un câble entre un port « speaker » et un port d'une autre nature reste jugé.
-  // Erreur plausible : la sortie ligne d'une source branchée droit sur une enceinte passive, par
-  // 10 m de câble. Le port d'enceinte ne déclare pas de symétrie : la liaison est asymétrique
-  // (contrat du lot L1, partie 7, point 7), et plus longue que les 6 m admis.
-  it('câble entre une sortie ligne et un port d’enceinte, 10 m : le défaut « unbalanced-long » est levé', () => {
-    const mixed = (lengthM: number): InstallationState =>
-      evaluate(
-        catalogWith(equipment),
-        installationOf({
-          devices: [device('src', 'tone-source'), device('sp', 'spk')],
-          cables: [link('c1', XLR, 'src.out', 'sp.in', lengthM)],
-        }),
-      );
-    const long = mixed(10);
-    expect(portOf(long, 'src.out').faults).toContain('unbalanced-long');
-    expect(portOf(long, 'sp.in').faults).toContain('unbalanced-long');
-    expect(long.faults.find((fault) => fault.code === 'unbalanced-long')?.ports).toEqual([
-      { device: 'src', port: 'out' },
-      { device: 'sp', port: 'in' },
-    ]);
-    // À 6 m, la limite n'est pas dépassée.
-    expect(codesOf(mixed(6))).not.toContain('unbalanced-long');
-  });
+  // Partie 8, point 13 (rédaction du 18/12/2026) : règle du lot L1 inchangée (contrat L1, partie 7,
+  // point 7). Le défaut ne concerne que les réseaux de nature « mic », « line » ou « instrument » :
+  // un câble dont un bout est de nature « speaker » n'est pas jugé. Ce test attendait le défaut,
+  // d'après la première rédaction du point, retirée parce qu'elle contredisait le lot L1.
+  // Erreur plausible : la sortie ligne d'une source branchée droit sur une enceinte passive.
+  it.each([6, 10, 100])(
+    'câble entre une sortie ligne et un port d’enceinte, %d m : pas de défaut « unbalanced-long »',
+    (lengthM) => {
+      for (const cable of [XLR, XLR_UNBALANCED]) {
+        const state = evaluate(
+          catalogWith(equipment),
+          installationOf({
+            devices: [device('src', 'tone-source'), device('sp', 'spk')],
+            cables: [link('c1', cable, 'src.out', 'sp.in', lengthM)],
+          }),
+        );
+        expect(codesOf(state), cable).not.toContain('unbalanced-long');
+        expect(portOf(state, 'src.out').faults).not.toContain('unbalanced-long');
+        expect(portOf(state, 'sp.in').faults).not.toContain('unbalanced-long');
+      }
+    },
+  );
 
   it('une liaison d’enceinte de 20 m à côté d’une liaison ligne asymétrique de 10 m : seule la liaison ligne porte le défaut', () => {
     const state = evaluate(

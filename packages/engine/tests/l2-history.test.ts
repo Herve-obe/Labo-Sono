@@ -205,6 +205,40 @@ describe('undo et redo', () => {
     expect(redo(history)).toEqual(history);
   });
 
+  // Partie 8, point 23 : « undo et redo sans effet (passé ou futur vide) : l'historique est rendu
+  // tel quel, mergeKey comprise ». La remise à null (point 9) ne vaut que pour un undo ou un redo
+  // qui change le présent.
+  it('undo sans effet garde la clé de fusion', () => {
+    // Historique écrit à la main : rien à annuler, une clé en cours.
+    const history: History = { past: [], present: doc(0), future: [], mergeKey: 'gain:d2' };
+    expect(undo(history)).toEqual(history);
+    expect(undo(history).mergeKey).toBe('gain:d2');
+    // Avec un avenir : rien à annuler non plus, l'avenir reste.
+    const withFuture: History = { past: [], present: doc(0), future: [doc(1)], mergeKey: 'a' };
+    expect(undo(withFuture)).toEqual(withFuture);
+  });
+
+  it('redo sans effet garde la clé de fusion : le geste en cours continue de fusionner', () => {
+    const keyed = commit(commit(createHistory(doc(0)), doc(1)), doc(2), 'gain:d2');
+    expect(shape(keyed)).toEqual({ past: [0, 1], present: 2, future: [] });
+    const same = redo(keyed);
+    expect(same).toEqual(keyed);
+    expect(same.mergeKey).toBe('gain:d2');
+    // La clé est restée : l'enregistrement suivant de même clé remplace le présent.
+    expect(shape(commit(same, doc(3), 'gain:d2'))).toEqual({
+      past: [0, 1],
+      present: 3,
+      future: [],
+    });
+  });
+
+  it('undo et redo sans effet ne modifient pas l’historique reçu, même gelé en profondeur', () => {
+    const empty = deepFreeze<History>({ past: [], present: doc(0), future: [], mergeKey: 'a' });
+    expect(() => undo(empty)).not.toThrow();
+    expect(() => redo(empty)).not.toThrow();
+    expect(redo(empty)).toEqual(empty);
+  });
+
   it('les documents rendus sont ceux qui ont été enregistrés', () => {
     const history = filled(2);
     expect(undo(history).present).toEqual(doc(1));

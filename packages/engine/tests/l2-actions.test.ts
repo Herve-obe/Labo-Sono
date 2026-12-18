@@ -10,12 +10,7 @@
 // out-of-plan, invalid-value, not-a-microphone, invalid-document. Les autres : cable-too-short
 // (l2-cable-length), link-too-short (l2-parts), no-cable-fits (l2-list-cables).
 import { describe, expect, it } from 'vitest';
-import {
-  ACTION_REJECTIONS,
-  applyAction,
-  createDocument,
-  validateDocument,
-} from '@labo-sono/engine';
+import { applyAction, createDocument, validateDocument } from '@labo-sono/engine';
 import type { Action, ActionRejection, Catalog, Effort, ProjectDocument } from '@labo-sono/engine';
 import { ENGLISH_WORDS, deepFreeze } from './support/l1-fixtures';
 import {
@@ -25,7 +20,6 @@ import {
   baseDocument,
   clone,
   emptyDocument,
-  expectFrenchSentence,
   expectPoint,
   expectRejected,
   l2Catalog,
@@ -52,21 +46,6 @@ function cable(
 // Paires « identifiant, modèle » des appareils, dans l'ordre du document.
 function devicesOf(document: ProjectDocument): string[] {
   return document.installation.devices.map((device) => `${device.id}:${device.def}`);
-}
-
-// Refus dont le contrat ne fixe pas le motif : le document ne change pas, le motif est dans la
-// liste, la phrase est en français.
-function refuseWithSomeCode(catalog: Catalog, document: ProjectDocument, action: Action): string {
-  const before = JSON.stringify(document);
-  const result = applyAction(catalog, document, action);
-  expect(result.ok, `${action.type} : un refus est attendu`).toBe(false);
-  if (result.ok) {
-    throw new Error('refus attendu');
-  }
-  expect(ACTION_REJECTIONS).toContain(result.code);
-  expectFrenchSentence(result.message, action.type);
-  expect(JSON.stringify(document)).toBe(before);
-  return result.code;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -274,17 +253,28 @@ describe('« add-device »', () => {
     );
   });
 
-  // Ni le contrat ni sa partie 8 ne nomment le motif d'une position qui n'est pas un nombre : les
-  // deux motifs se défendent. Point laissé ouvert, signalé au chef de projet.
-  it('position qui n’est pas un nombre fini : refus, document inchangé', () => {
-    const catalog = l2Catalog();
-    const code = refuseWithSomeCode(catalog, emptyDocument(), {
-      type: 'add-device',
-      def: 'mic',
-      at: at(Number.NaN, 2),
-    });
-    expect(['out-of-plan', 'invalid-value']).toContain(code);
-  });
+  // Partie 8, point 20 : « position non finie (ni nombre fini) : invalid-value ».
+  it.each([
+    ['xM qui n’est pas un nombre', Number.NaN, 2],
+    ['yM qui n’est pas un nombre', 2, Number.NaN],
+    ['xM infini', Number.POSITIVE_INFINITY, 2],
+    ['yM infini négatif', 2, Number.NEGATIVE_INFINITY],
+  ])(
+    'position non finie (%s) : refus « invalid-value », quelle que soit l’action',
+    (_what, xM, yM) => {
+      const catalog = l2Catalog();
+      const document = baseDocument(catalog);
+      const actions: Action[] = [
+        { type: 'add-device', def: 'mic', at: at(xM, yM) },
+        { type: 'move-device', device: 'd4', part: 'main', to: at(xM, yM) },
+        { type: 'add-source', profile: 'voice', effort: 'medium', at: at(xM, yM) },
+        { type: 'move-source', source: 's3', to: at(xM, yM) },
+      ];
+      for (const action of actions) {
+        refuse(catalog, document, action, 'invalid-value');
+      }
+    },
+  );
 });
 
 describe('« move-device »', () => {
@@ -1364,12 +1354,18 @@ const DAMAGE = {
   format: (d) => void Object.assign(d, { format: 'autre-format' }),
   version: (d) => void Object.assign(d, { version: 2 }),
   seqTooLow: (d) => void (d.seq = 8),
+  seqNotInteger: (d) => void (d.seq = 9.5),
+  missingPosition: (d) => void delete d.layout.devices.d2,
   // Références.
   unknownPlan: (d) => void (d.plan = 'stadium'),
   unknownModel: (d) => void (deviceOf(d, 'd8').def = 'theremin'),
+  // Micro visé sans capsule : d8 est une entrée micro, sans câble ni autre dégât possible.
+  aimedWithoutCapsule: (d) =>
+    void (d.installation.placements = [{ source: 's3', microphone: 'd8', distanceM: 0.1 }]),
   // Valeurs.
   gainTooHigh: (d) => void (deviceOf(d, 'd2').params = { gain: 500 }),
   lengthOffList: (d) => void (cableOf(d, 'c6').lengthM = 7),
+  sourcePositionNotFinite: (d) => void (d.layout.sources.s3 = { xM: Number.NaN, yM: 1 }),
   // Positions.
   deviceOutOfPlan: (d) => void (d.layout.devices.d8 = { main: { xM: 30, yM: 6 } }),
   // Branchements.
@@ -1435,6 +1431,9 @@ const BROKEN: [string, Damage, ActionRejection][] = [
   // Le plus grand numéro employé est 9 (sonde p9) : un compteur à 8 est trop bas.
   ['compteur inférieur au plus grand numéro employé', DAMAGE.seqTooLow, 'invalid-document'],
   ['compteur à zéro sur un plateau garni', (d) => void (d.seq = 0), 'invalid-document'],
+  // Partie 8, point 21 (a) : « seq entier positif ou nul ».
+  ['compteur non entier (9,5)', DAMAGE.seqNotInteger, 'invalid-document'],
+  ['compteur négatif', (d) => void (d.seq = -1), 'invalid-document'],
   // Forme des identifiants (partie 8, point 2) : lettre du genre d'objet, puis un entier d'au moins
   // 1, sans zéro de tête.
   [
@@ -1537,7 +1536,15 @@ const BROKEN: [string, Damage, ActionRejection][] = [
     (d) => void (d.installation.placements = [{ source: 's3', microphone: 'd99', distanceM: 0.1 }]),
     'unknown-reference',
   ],
-  // Partie 8, point 6 : un réglage introuvable est une référence inconnue.
+  // Partie 8, point 21 (b) : « un profil non acoustique compte comme introuvable ». Le profil
+  // « tone » du catalogue de test est électrique.
+  [
+    'source de profil non acoustique',
+    (d) =>
+      void (d.installation.acousticSources = [{ id: 's3', profile: 'tone', effort: 'medium' }]),
+    'unknown-reference',
+  ],
+  // Partie 8, points 6 et 21 (b) : un réglage introuvable est une référence inconnue.
   [
     'réglage que le modèle n’a pas',
     (d) => void (deviceOf(d, 'd2').params = { tilt: 3 }),
@@ -1579,6 +1586,20 @@ const BROKEN: [string, Damage, ActionRejection][] = [
     'invalid-value',
   ],
 
+  // Partie 8, point 20 : une position non finie est une valeur invalide, pas une position hors du
+  // plan.
+  [
+    'position d’appareil qui n’est pas un nombre',
+    (d) => void (d.layout.devices.d8 = { main: { xM: Number.NaN, yM: 6 } }),
+    'invalid-value',
+  ],
+  [
+    'position d’appareil infinie',
+    (d) => void (d.layout.devices.d8 = { main: { xM: 10, yM: Number.POSITIVE_INFINITY } }),
+    'invalid-value',
+  ],
+  ['position de source qui n’est pas un nombre', DAMAGE.sourcePositionNotFinite, 'invalid-value'],
+
   // --- Positions.
   ['appareil hors du plan', DAMAGE.deviceOutOfPlan, 'out-of-plan'],
   ['source hors du plan', (d) => void (d.layout.sources.s3 = { xM: 2, yM: -4 }), 'out-of-plan'],
@@ -1615,10 +1636,12 @@ const BROKEN: [string, Damage, ActionRejection][] = [
     (d) => void (d.installation.placements = [{ source: 's3', microphone: 'd2', distanceM: 0.1 }]),
     'not-a-microphone',
   ],
+  ['visée par une entrée micro sans câble', DAMAGE.aimedWithoutCapsule, 'not-a-microphone'],
 ];
 
-// Ordre des contrôles (partie 8, point 3) : forme du document, références, valeurs, positions,
-// branchements, longueurs. Deux dégâts à la fois : le motif est celui du premier contrôle.
+// Ordre des contrôles (partie 8, points 3 et 21) : (a) forme du document, (b) références, puis
+// micro visé sans capsule, (c) valeurs, (d) positions, (e) branchements, (f) longueurs. Deux dégâts
+// à la fois, jamais de la même étape : le motif est celui du premier contrôle.
 const BROKEN_TWICE: [string, Damage, Damage, ActionRejection][] = [
   ['forme avant références', DAMAGE.version, DAMAGE.unknownPlan, 'invalid-document'],
   ['forme avant valeurs', DAMAGE.seqTooLow, DAMAGE.gainTooHigh, 'invalid-document'],
@@ -1630,6 +1653,52 @@ const BROKEN_TWICE: [string, Damage, Damage, ActionRejection][] = [
   ['positions avant branchements', DAMAGE.deviceOutOfPlan, DAMAGE.reversedXlr, 'out-of-plan'],
   ['positions avant longueurs', DAMAGE.deviceOutOfPlan, DAMAGE.tooShort, 'out-of-plan'],
   ['branchements avant longueurs', DAMAGE.reversedXlr, DAMAGE.tooShort, 'gender-mismatch'],
+  // Partie 8, point 21.
+  [
+    'forme (position manquante) avant références',
+    DAMAGE.missingPosition,
+    DAMAGE.unknownModel,
+    'invalid-document',
+  ],
+  [
+    'forme (compteur non entier) avant valeurs',
+    DAMAGE.seqNotInteger,
+    DAMAGE.gainTooHigh,
+    'invalid-document',
+  ],
+  [
+    'forme (position manquante) avant positions',
+    DAMAGE.missingPosition,
+    DAMAGE.deviceOutOfPlan,
+    'invalid-document',
+  ],
+  ['références avant branchements', DAMAGE.unknownModel, DAMAGE.reversedXlr, 'unknown-reference'],
+  ['références avant longueurs', DAMAGE.unknownModel, DAMAGE.tooShort, 'unknown-reference'],
+  [
+    'micro sans capsule avant valeurs',
+    DAMAGE.aimedWithoutCapsule,
+    DAMAGE.gainTooHigh,
+    'not-a-microphone',
+  ],
+  [
+    'micro sans capsule avant positions',
+    DAMAGE.aimedWithoutCapsule,
+    DAMAGE.deviceOutOfPlan,
+    'not-a-microphone',
+  ],
+  [
+    'micro sans capsule avant branchements',
+    DAMAGE.aimedWithoutCapsule,
+    DAMAGE.reversedXlr,
+    'not-a-microphone',
+  ],
+  [
+    'valeurs (position non finie) avant positions',
+    DAMAGE.sourcePositionNotFinite,
+    DAMAGE.deviceOutOfPlan,
+    'invalid-value',
+  ],
+  ['valeurs avant longueurs', DAMAGE.gainTooHigh, DAMAGE.tooShort, 'invalid-value'],
 ];
 
 describe('validateDocument', () => {
