@@ -367,6 +367,11 @@ describe('réglages du moteur (engine-settings.json)', () => {
   //   liaison asymétrique signalée au-delà de 6 m (réponse E)
   //   charge inférieure à 5 fois l'impédance de source (réponse F)
   //   loi en 1/r jusqu'à 0,05 m (réponse G)
+  //
+  // Lot L2 (contrat du lot L2, parties 7.4 et 8, point 18 ; D-042) : trois réglages s'ajoutent.
+  //   défaut d'impédance quand la charge est inférieure à 1 fois l'impédance de la source
+  //   visée d'un micro jusqu'à 10 m
+  //   grille du plan de 0,25 m
   const EXPECTED: EngineSettings = {
     alignmentDbuAt0Dbfs: 18,
     targetPeakDbfs: { min: -18, max: -6 },
@@ -375,9 +380,12 @@ describe('réglages du moteur (engine-settings.json)', () => {
     unbalancedMaxLengthM: 6,
     minLoadToSourceRatio: 5,
     minDistanceM: 0.05,
+    impedanceFaultRatio: 1,
+    maxAimDistanceM: 10,
+    gridM: 0.25,
   };
 
-  it('engineSettings porte les sept réglages du contrat, avec leurs valeurs', () => {
+  it('engineSettings porte les dix réglages du contrat, avec leurs valeurs', () => {
     const typed: EngineSettings = engineSettings;
     expect(typed).toStrictEqual(EXPECTED);
   });
@@ -446,7 +454,7 @@ describe('réglages du moteur (engine-settings.json)', () => {
       return entries;
     }
 
-    it('le fichier est un objet dont les clés sont exactement les sept réglages', () => {
+    it('le fichier est un objet dont les clés sont exactement les dix réglages', () => {
       expect(Object.keys(rawSettings()).sort()).toEqual(SETTING_KEYS);
     });
 
@@ -535,10 +543,13 @@ describe('réglages du moteur (engine-settings.json)', () => {
 // ---------------------------------------------------------------------------------------------
 
 describe('catalogue assemblé (export « catalog »)', () => {
-  it('réunit les équipements, les câbles, les profils et les réglages du paquet', () => {
+  // Lot L2 (contrat du lot L2, partie 3, point 7, et partie 8, point 18) : le catalogue gagne
+  // « plans ». Son contenu est contrôlé par l2-schemas.test.ts et l2-catalog-values.test.ts.
+  it('réunit les équipements, les câbles, les profils, les réglages et les plans du paquet', () => {
     expect(Object.keys(catalog).sort()).toEqual([
       'cables',
       'equipment',
+      'plans',
       'settings',
       'sourceProfiles',
     ]);
@@ -1432,9 +1443,18 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
       ...extra,
     };
   }
-  const reference = (path: string, referenceValue: string): JsonObject => ({
+  // Lot L2 (contrat du lot L2, partie 8, point 15) : un rattachement vers une valeur chiffrée nomme
+  // la grandeur visée. Le niveau nominal de +4 dBu vise la grandeur « professional » de
+  // « line-levels ».
+  const PROFESSIONAL = 'professional';
+  const reference = (
+    path: string,
+    referenceValue: string,
+    quantity: string = PROFESSIONAL,
+  ): JsonObject => ({
     path,
     referenceValue,
+    quantity,
   });
 
   it('les identifiants utilisés par ces tests existent dans les valeurs de référence', () => {
@@ -1520,14 +1540,32 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
   });
 
   it.each([
-    ['sans identifiant', { path: 'ports.out.nominalLevel' }],
-    ['sans chemin', { referenceValue: 'line-levels' }],
-    ['avec un identifiant vide', { path: 'ports.out.nominalLevel', referenceValue: '' }],
+    ['sans identifiant', { path: 'ports.out.nominalLevel', quantity: 'professional' }],
+    ['sans chemin', { referenceValue: 'line-levels', quantity: 'professional' }],
+    [
+      'avec un identifiant vide',
+      { path: 'ports.out.nominalLevel', referenceValue: '', quantity: 'professional' },
+    ],
     [
       'avec une clé inconnue',
-      { path: 'ports.out.nominalLevel', referenceValue: 'line-levels', page: 12 },
+      {
+        path: 'ports.out.nominalLevel',
+        referenceValue: 'line-levels',
+        quantity: 'professional',
+        page: 12,
+      },
     ],
   ])('une référence %s est refusée', (_description, entry) => {
+    // Témoin : la même référence, bien formée, est acceptée.
+    expect(
+      accepts(
+        equipmentSchema,
+        lineStage({
+          assumptions: [],
+          references: [reference('ports.out.nominalLevel', LINE_LEVELS)],
+        }),
+      ),
+    ).toBe(true);
     expect(accepts(equipmentSchema, lineStage({ assumptions: [], references: [entry] }))).toBe(
       false,
     );
@@ -1539,15 +1577,20 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
   });
 
   describe('dans un profil de source', () => {
-    // Source électrique de test dont le niveau moyen à l'effort moyen est le niveau ligne
-    // professionnel du PRD (+4 dBu) ; les deux autres plages et le facteur de crête restent des
+    // Source électrique de test dont le niveau moyen à l'effort moyen est le niveau ligne grand
+    // public du PRD (-10 dBV) ; les deux autres plages et le facteur de crête restent des
     // hypothèses.
+    //
+    // Lot L2 (contrat du lot L2, partie 8, point 15) : ce profil était écrit à +4 dBu, rattaché à
+    // « line-levels ». La grandeur « professional » n'admet plus que « nominalLevel » ; seule
+    // « consumer » (-10 dBV) admet « mean.medium ». Le profil de test est donc passé à -10 dBV.
+    const CONSUMER = 'consumer';
     const profile = (extra: JsonObject): JsonObject => ({
       id: 'test-player',
       label: 'Lecteur de test',
       kind: 'electric',
-      unit: 'dBu',
-      mean: { low: -6, medium: 4, high: 14 },
+      unit: 'dBV',
+      mean: { low: -20, medium: -10, high: 0 },
       crestDb: 12,
       assumptions: [
         { path: 'mean.low', note: 'Valeur de test.' },
@@ -1563,12 +1606,12 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
 
     // Lecture resserrée (contrat, partie 8, point 33) : le rattachement désigne la plage, valeur
     // feuille (« mean.medium »), et non le groupe « mean ». Ce test rattachait les trois plages
-    // d'un coup, dont deux (-6 et +14 dBu) ne sont pas des grandeurs de la valeur de référence.
+    // d'un coup, dont deux ne sont pas des grandeurs de la valeur de référence.
     it('une référence existante sur « mean.medium » couvre cette plage', () => {
       expect(
         accepts(
           sourceProfileSchema,
-          profile({ references: [reference('mean.medium', LINE_LEVELS)] }),
+          profile({ references: [reference('mean.medium', LINE_LEVELS, CONSUMER)] }),
         ),
       ).toBe(true);
     });
@@ -1579,7 +1622,7 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
           sourceProfileSchema,
           profile({
             assumptions: [{ path: 'crestDb', note: 'Valeur de test.' }],
-            references: [reference('mean', LINE_LEVELS)],
+            references: [reference('mean', LINE_LEVELS, CONSUMER)],
           }),
         ),
       ).toBe(false);
@@ -1587,7 +1630,10 @@ describe('règle D-012 : valeur rattachée à une valeur de référence (partie 
 
     it('une référence vers un identifiant inconnu est refusée', () => {
       expect(
-        accepts(sourceProfileSchema, profile({ references: [reference('mean.medium', UNKNOWN)] })),
+        accepts(
+          sourceProfileSchema,
+          profile({ references: [reference('mean.medium', UNKNOWN, CONSUMER)] }),
+        ),
       ).toBe(false);
     });
   });

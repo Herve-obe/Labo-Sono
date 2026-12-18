@@ -1,4 +1,5 @@
-// Tests d'acceptation du lot L2 : règles d'état modifiées par D-041 (contrat du lot L2, partie 2.7).
+// Tests d'acceptation du lot L2 : règles d'état modifiées par D-041 (contrat du lot L2, partie 2.7,
+// et partie 8, points 11 à 13).
 //
 // Ces règles remplacent les lignes correspondantes des parties 2.5 et 2.6 du contrat du lot L1 :
 //   - « low » : seulement si le signal le plus fort du port a traversé un chemin actif ;
@@ -13,7 +14,7 @@
 // efforts faible et fort) ; « soft », -10 dBu à l'effort moyen. Facteur de crête nul : la crête vaut
 // le niveau moyen. Seuil « trop faible » d'un port ligne : -18 dBFS, soit 0 dBu par l'alignement.
 import { describe, expect, it } from 'vitest';
-import { evaluate } from '@labo-sono/engine';
+import { WARNING_CODES, evaluate } from '@labo-sono/engine';
 import type {
   Catalog,
   EngineSettings,
@@ -55,6 +56,32 @@ const PROFILES = [
 
 function catalogWith(equipment: EquipmentDef[], overrides: Partial<EngineSettings> = {}): Catalog {
   return withSettings(catalogOf(equipment, PROFILES), overrides);
+}
+
+// Boîtier de test à un seul port, bidirectionnel, de niveau micro, sans chemin interne.
+function bidirBox(id: string): EquipmentDef {
+  return {
+    id,
+    family: 'transport',
+    label: `Boîtier bidirectionnel de test ${id}`,
+    ports: [
+      {
+        id: 'io',
+        label: 'Accès',
+        connector: 'xlr3',
+        gender: 'female',
+        direction: 'bidir',
+        signal: 'mic',
+        balanced: true,
+      },
+    ],
+    params: [],
+    behavior: 'test-bidir',
+    paths: [],
+    generators: [],
+    phantomSupplies: [],
+    assumptions: [],
+  };
 }
 
 function codesOf(state: InstallationState): string[] {
@@ -262,8 +289,12 @@ describe('avertissement « loaded-source » et défaut « impedance »', () => {
     expect(portOf(state, 'dut.in').warnings).toEqual(['loaded-source']);
   });
 
+  // Partie 8, point 12 : au rapport 5 exactement, rien.
   it('rapport de 5 exactement (1 kΩ) : ni avertissement ni défaut', () => {
-    expectNeither(loadedBy(1000));
+    const state = loadedBy(1000);
+    expectNeither(state);
+    expect(portOf(state, 'src.out').warnings).toEqual([]);
+    expect(portOf(state, 'dut.in').warnings).toEqual([]);
   });
 
   it('rapport de 4,995 (999 Ω) : avertissement', () => {
@@ -274,8 +305,20 @@ describe('avertissement « loaded-source » et défaut « impedance »', () => {
     expectNeither(loadedBy(10000));
   });
 
+  // Partie 8, point 12 : au rapport 1 exactement, avertissement, pas défaut.
   it('rapport de 1 exactement (200 Ω) : encore l’avertissement, pas le défaut', () => {
-    expectLoadedSource(loadedBy(200));
+    const state = loadedBy(200);
+    expectLoadedSource(state);
+    expect(state.faults).toEqual([]);
+    // 4 + 20 log(200 / 400) = -2,021 dBu.
+    expectLevel(portOf(state, 'dut.in').peak, 4 + 20 * Math.log10(200 / 400), 'dut.in');
+  });
+
+  it('les seuils déplacés gardent leurs bornes : rapport égal au seuil du défaut, avertissement ; égal au seuil de l’avertissement, rien', () => {
+    // 300 Ω sur 200 Ω : rapport de 1,5. Seuil du défaut à 1,5 : pas de défaut, avertissement.
+    expectLoadedSource(loadedBy(300, { impedanceFaultRatio: 1.5 }));
+    // Seuil de l'avertissement à 1,5 : rien.
+    expectNeither(loadedBy(300, { minLoadToSourceRatio: 1.5 }));
   });
 
   it('rapport de 0,995 (199 Ω) : défaut « impedance », et plus d’avertissement', () => {
@@ -351,10 +394,75 @@ describe('avertissement « loaded-source » et défaut « impedance »', () => {
         cables: [link('c1', XLR, 'src.out', 'dut.in')],
       }),
     );
-    expect([...portOf(state, 'dut.in').warnings].sort()).toEqual([
-      'loaded-source',
-      'reduced-headroom',
-    ]);
+    // Partie 8, point 12 : les avertissements d'un port suivent l'ordre de WARNING_CODES.
+    expect(WARNING_CODES).toEqual(['reduced-headroom', 'loaded-source']);
+    expect(portOf(state, 'dut.in').warnings).toEqual(['reduced-headroom', 'loaded-source']);
+    expect(portOf(state, 'src.out').warnings).toEqual(['reduced-headroom', 'loaded-source']);
+  });
+
+  // Partie 8, point 12 : même portée que le défaut « impedance » du lot L1, un réseau à une seule
+  // source. Deux sources de 200 Ω sur une entrée de 800 Ω : chacune voit 800 Ω en parallèle avec les
+  // 200 Ω de l'autre, soit 160 Ω (rapport de 0,8), mais le critère ne vaut pas pour ce réseau.
+  it('réseau à deux sources : ni « loaded-source » ni « impedance », le défaut est « outputs-in-parallel »', () => {
+    const state = evaluate(
+      catalogWith([
+        electricSource({ id: 'source-200', profile: 'tone', impedanceOhm: 200 }),
+        activeStage({ id: 'input', impedanceOhm: 800 }),
+        passiveHub('y', ['a', 'b'], ['out']),
+      ]),
+      installationOf({
+        devices: [
+          device('src-a', 'source-200'),
+          device('src-b', 'source-200'),
+          device('y-1', 'y'),
+          device('dut', 'input'),
+        ],
+        cables: [
+          link('c1', XLR, 'src-a.out', 'y-1.a'),
+          link('c2', XLR, 'src-b.out', 'y-1.b'),
+          link('c3', XLR, 'y-1.out', 'dut.in'),
+        ],
+      }),
+    );
+    expect(codesOf(state)).toEqual(['outputs-in-parallel']);
+    for (const name of ['src-a.out', 'src-b.out', 'dut.in']) {
+      expect(portOf(state, name).warnings, name).not.toContain('loaded-source');
+      expect(portOf(state, name).faults, name).not.toContain('impedance');
+    }
+  });
+
+  // La charge est la charge totale vue par la sortie, à travers les chemins passifs. Transformateur
+  // 2:1 (impédances multipliées par 4 vues du primaire), entrée de 200 Ω au secondaire :
+  //   charge ramenée : 200 × 2² = 800 Ω, soit 4 fois les 200 Ω de la source : avertissement ;
+  //   entrée de 250 Ω : 1000 Ω, rapport de 5 exactement : rien ;
+  //   entrée de 40 Ω : 160 Ω, rapport de 0,8 : défaut.
+  it('à travers un transformateur, le rapport se lit sur la charge ramenée à la sortie de la source', () => {
+    const through = (loadOhm: number): InstallationState =>
+      evaluate(
+        catalogWith([
+          electricSource({ id: 'source-200', profile: 'tone', impedanceOhm: 200 }),
+          passiveBox({
+            id: 'transformer',
+            inSignal: 'line',
+            transparent: true,
+            stages: [{ kind: 'transformer', ratio: 2 }],
+          }),
+          activeStage({ id: 'input', impedanceOhm: loadOhm }),
+        ]),
+        installationOf({
+          devices: [
+            device('src', 'source-200'),
+            device('t', 'transformer'),
+            device('dut', 'input'),
+          ],
+          cables: [link('c1', XLR, 'src.out', 't.in'), link('c2', XLR, 't.out', 'dut.in')],
+        }),
+      );
+    const warned = through(200);
+    expect(portOf(warned, 'src.out').loadOhm).toBeCloseTo(800, 6);
+    expectLoadedSource(warned);
+    expectNeither(through(250));
+    expectImpedanceFault(through(40));
   });
 });
 
@@ -402,12 +510,48 @@ describe('défaut « phantom-missing » : seulement pour un micro relié', () =>
     expect(portOf(state, 'm.out').status).not.toBe('absent');
   });
 
-  // Lecture littérale du contrat : « le réseau de cette sortie contient au moins une entrée d'un
-  // autre appareil ». L'entrée d'un splitter passif est une entrée d'un autre appareil, même si
-  // rien n'est branché derrière. Ambiguïté signalée au chef de projet.
+  // Partie 8, point 11 : « une entrée d'un autre appareil » est tout port de sens « in » ou
+  // « bidir » d'un autre appareil, relié par des câbles à la sortie. L'entrée d'un splitter passif
+  // compte, même si rien n'est branché derrière.
   it('relié à l’entrée d’un splitter passif, sans 48 V : le défaut est levé', () => {
     const state = rig([link('c1', XLR, 'm.out', 's.in')], false);
     expect(portOf(state, 'm.out').faults).toContain('phantom-missing');
+    expect(codesOf(state)).toEqual(['phantom-missing']);
+  });
+
+  it('relié à un port « bidir » d’un autre appareil, sans 48 V : le défaut est levé', () => {
+    const state = evaluate(
+      catalogWith([...equipment, bidirBox('patch')]),
+      installationOf({
+        devices: [device('m', 'cond'), device('b', 'patch')],
+        cables: [link('c1', XLR, 'm.out', 'b.io')],
+        acousticSources: [acousticSource('v', 'voice')],
+        placements: [placement('v', 'm', 0.3)],
+      }),
+    );
+    expect(portOf(state, 'm.out').faults).toContain('phantom-missing');
+    expect(portOf(state, 'm.out').status).toBe('absent');
+  });
+
+  // Seul un port de sens « in » ou « bidir » compte : la sortie d'un autre appareil n'est pas une
+  // entrée. Le calcul ne refait pas le contrôle mécanique des branchements (lot L1) : le câble est
+  // posé tel quel entre la sortie du micro et la sortie du préampli.
+  it('relié seulement à la sortie d’un autre appareil : le micro ne signale rien', () => {
+    const state = rig([link('c1', XLR, 'm.out', 'p.out')], false);
+    expect(portOf(state, 'm.out').faults).not.toContain('phantom-missing');
+    expect(codesOf(state)).not.toContain('phantom-missing');
+    expect(portOf(state, 'm.out').status).toBe('absent');
+  });
+
+  // Micro, splitter passif, puis le préampli sur la sortie directe : l'entrée du préampli est reliée
+  // à la sortie du micro par deux câbles et un chemin passif.
+  it('à travers le splitter, relié à une entrée sans 48 V : le défaut est levé', () => {
+    const state = rig(
+      [link('c1', XLR, 'm.out', 's.in'), link('c2', XLR, 's.direct', 'p.in')],
+      false,
+    );
+    expect(portOf(state, 'm.out').faults).toContain('phantom-missing');
+    expect(portOf(state, 'p.in').status).toBe('absent');
   });
 
   it('à travers le splitter, le 48 V du préampli atteint le micro : pas de défaut', () => {
@@ -465,6 +609,68 @@ describe('liaison d’enceinte et port de nature « speaker »', () => {
     expect(codesOf(state)).not.toContain('unbalanced-long');
     expect(portOf(state, 'a.out').faults).toEqual([]);
     expect(portOf(state, 'sp.in').faults).toEqual([]);
+  });
+
+  // Partie 8, point 13 : l'exception ne vaut que si les DEUX ports du câble sont de nature
+  // « speaker ». Un câble entre un port « speaker » et un port d'une autre nature reste jugé.
+  // Erreur plausible : la sortie ligne d'une source branchée droit sur une enceinte passive, par
+  // 10 m de câble. Le port d'enceinte ne déclare pas de symétrie : la liaison est asymétrique
+  // (contrat du lot L1, partie 7, point 7), et plus longue que les 6 m admis.
+  it('câble entre une sortie ligne et un port d’enceinte, 10 m : le défaut « unbalanced-long » est levé', () => {
+    const mixed = (lengthM: number): InstallationState =>
+      evaluate(
+        catalogWith(equipment),
+        installationOf({
+          devices: [device('src', 'tone-source'), device('sp', 'spk')],
+          cables: [link('c1', XLR, 'src.out', 'sp.in', lengthM)],
+        }),
+      );
+    const long = mixed(10);
+    expect(portOf(long, 'src.out').faults).toContain('unbalanced-long');
+    expect(portOf(long, 'sp.in').faults).toContain('unbalanced-long');
+    expect(long.faults.find((fault) => fault.code === 'unbalanced-long')?.ports).toEqual([
+      { device: 'src', port: 'out' },
+      { device: 'sp', port: 'in' },
+    ]);
+    // À 6 m, la limite n'est pas dépassée.
+    expect(codesOf(mixed(6))).not.toContain('unbalanced-long');
+  });
+
+  it('une liaison d’enceinte de 20 m à côté d’une liaison ligne asymétrique de 10 m : seule la liaison ligne porte le défaut', () => {
+    const state = evaluate(
+      catalogWith(equipment),
+      installationOf({
+        devices: [device('src', 'tone-source'), device('a', 'amp'), device('sp', 'spk')],
+        cables: [
+          link('c1', XLR_UNBALANCED, 'src.out', 'a.in', 10),
+          link('c2', SPEAKER_CABLE, 'a.out', 'sp.in', 20),
+        ],
+      }),
+    );
+    const reports = state.faults.filter((fault) => fault.code === 'unbalanced-long');
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.ports).toEqual([
+      { device: 'src', port: 'out' },
+      { device: 'a', port: 'in' },
+    ]);
+    expect(portOf(state, 'a.out').faults).not.toContain('unbalanced-long');
+    expect(portOf(state, 'sp.in').faults).not.toContain('unbalanced-long');
+  });
+
+  it('la longueur d’une liaison d’enceinte n’est jamais jugée : 6,5 m comme 100 m, pas de défaut', () => {
+    for (const lengthM of [6.5, 100]) {
+      const state = evaluate(
+        catalogWith(equipment),
+        installationOf({
+          devices: [device('src', 'tone-source'), device('a', 'amp'), device('sp', 'spk')],
+          cables: [
+            link('c1', XLR, 'src.out', 'a.in'),
+            link('c2', SPEAKER_CABLE, 'a.out', 'sp.in', lengthM),
+          ],
+        }),
+      );
+      expect(codesOf(state), `${lengthM} m`).not.toContain('unbalanced-long');
+    }
   });
 
   it('témoin : 10 m de câble asymétrique sur une liaison ligne lèvent toujours le défaut', () => {

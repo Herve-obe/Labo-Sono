@@ -117,7 +117,10 @@ function withPort(item: JsonObject, portId: string, changes: JsonObject): JsonOb
 
 const NOTE = 'Valeur de test.';
 const assume = (...paths: string[]): JsonObject[] => paths.map((path) => ({ path, note: NOTE }));
-const reference = (path: string, referenceValue: string): JsonObject => ({ path, referenceValue });
+// Lot L2 (contrat du lot L2, partie 8, point 15) : un rattachement vers une valeur chiffrée nomme
+// la grandeur visée (« quantity ») ; un rattachement vers un champ sans nombre n'en porte pas.
+const reference = (path: string, referenceValue: string, quantity?: string): JsonObject =>
+  quantity === undefined ? { path, referenceValue } : { path, referenceValue, quantity };
 
 const ANALOG_IN: JsonObject = {
   id: 'in',
@@ -213,6 +216,15 @@ function testMic(assumptions: JsonObject[], references?: JsonObject[]): JsonObje
 //   alignment-level    : -18 dBFS correspond à 0 dBu ;
 //   reference-pressure : 94 dB SPL pour 1 Pa ;
 //   phantom-power      : 48 V, tolérance 4 V.
+//
+// Lot L2 (contrat du lot L2, partie 8, point 15) : ce point est modifié. Le rattachement nomme la
+// grandeur (« quantity », la clé de la grandeur : « professional », « consumer », « analog »,
+// « splAtOnePascal », « nominal ») ; chaque grandeur dit quelles fins de chemin elle admet
+// (« fields ») ; une grandeur sans « fields » n'admet aucun rattachement chiffré. Seules
+// « line-levels.professional » (« nominalLevel ») et « line-levels.consumer » (« nominalLevel »,
+// « mean.medium ») en portent. Trois cas acceptés au lot L1 sont donc refusés désormais : un
+// niveau maximal de +4 dBu, un niveau nominal de 0 dBu rattaché au niveau d'alignement, un niveau
+// moyen de +4 dBu ou de 94 dB SPL dans un profil. Chacun est signalé à son test.
 describe('point 33 : un rattachement cite une grandeur égale, valeur et unité', () => {
   it('les valeurs de référence citées par ces tests portent les grandeurs du PRD', () => {
     const quantities = (id: string): string[] => {
@@ -231,61 +243,110 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
     expect(quantities('phantom-power')).toEqual(expect.arrayContaining(['48 V']));
   });
 
-  // Étage de test dont la sortie déclare un niveau, rattaché à une valeur de référence.
+  // Étage de test dont la sortie déclare un niveau, rattaché à une grandeur d'une valeur de
+  // référence.
   const levelRig = (
     field: 'nominalLevel' | 'maxLevel',
     level: JsonObject,
     referenceValue: string,
+    quantity: string,
   ): JsonObject =>
     rig({
       ports: [ANALOG_IN, { ...ANALOG_OUT, [field]: level }],
-      references: [reference(`ports.out.${field}`, referenceValue)],
+      references: [reference(`ports.out.${field}`, referenceValue, quantity)],
     });
 
   describe('niveau d’un port', () => {
     it.each([
-      ['+4 dBu, ligne professionnelle', { value: 4, unit: 'dBu' }, 'line-levels'],
-      ['-10 dBV, ligne grand public', { value: -10, unit: 'dBV' }, 'line-levels'],
-      ['0 dBu, niveau d’alignement analogique', { value: 0, unit: 'dBu' }, 'alignment-level'],
-    ])('un niveau nominal de %s est accepté', (_what, level, referenceValue) => {
-      expect(accepts(equipmentSchema, levelRig('nominalLevel', level, referenceValue))).toBe(true);
+      ['+4 dBu, ligne professionnelle', { value: 4, unit: 'dBu' }, 'line-levels', 'professional'],
+      ['-10 dBV, ligne grand public', { value: -10, unit: 'dBV' }, 'line-levels', 'consumer'],
+    ])('un niveau nominal de %s est accepté', (_what, level, referenceValue, quantity) => {
+      expect(
+        accepts(equipmentSchema, levelRig('nominalLevel', level, referenceValue, quantity)),
+      ).toBe(true);
     });
 
-    it('un niveau maximal se rattache de la même façon (« ports.<id>.maxLevel »)', () => {
+    // Lot L2 (partie 8, point 15) : ce cas était accepté au lot L1. La grandeur « analog » du
+    // niveau d'alignement ne porte pas de « fields » : elle n'admet plus aucun rattachement
+    // chiffré, même de valeur et d'unité égales (0 dBu).
+    it('un niveau nominal de 0 dBu ne se rattache plus au niveau d’alignement analogique', () => {
       expect(
-        accepts(equipmentSchema, levelRig('maxLevel', { value: 4, unit: 'dBu' }, 'line-levels')),
+        accepts(
+          equipmentSchema,
+          levelRig('nominalLevel', { value: 0, unit: 'dBu' }, 'alignment-level', 'analog'),
+        ),
+      ).toBe(false);
+    });
+
+    // Lot L2 (partie 8, point 15) : « un niveau maximal de +4 dBu ne se rattache plus à
+    // line-levels ». Ce test attendait l'acceptation ; il vérifie désormais le refus.
+    it('un niveau maximal ne se rattache plus à « line-levels », même à +4 dBu', () => {
+      // Témoin : le niveau nominal de +4 dBu, lui, se rattache.
+      expect(
+        accepts(
+          equipmentSchema,
+          levelRig('nominalLevel', { value: 4, unit: 'dBu' }, 'line-levels', 'professional'),
+        ),
       ).toBe(true);
       expect(
-        accepts(equipmentSchema, levelRig('maxLevel', { value: 22, unit: 'dBu' }, 'line-levels')),
+        accepts(
+          equipmentSchema,
+          levelRig('maxLevel', { value: 4, unit: 'dBu' }, 'line-levels', 'professional'),
+        ),
+      ).toBe(false);
+      expect(
+        accepts(
+          equipmentSchema,
+          levelRig('maxLevel', { value: 22, unit: 'dBu' }, 'line-levels', 'professional'),
+        ),
       ).toBe(false);
     });
 
     it.each([
-      ['17 dBu rattaché aux niveaux ligne', { value: 17, unit: 'dBu' }, 'line-levels'],
-      ['4,5 dBu rattaché aux niveaux ligne', { value: 4.5, unit: 'dBu' }, 'line-levels'],
-      ['-4 dBu rattaché aux niveaux ligne', { value: -4, unit: 'dBu' }, 'line-levels'],
-      ['+4 dBV : la valeur est juste, pas l’unité', { value: 4, unit: 'dBV' }, 'line-levels'],
-      ['-10 dBu : la valeur est juste, pas l’unité', { value: -10, unit: 'dBu' }, 'line-levels'],
+      ['17 dBu rattaché à +4 dBu', { value: 17, unit: 'dBu' }, 'line-levels', 'professional'],
+      ['4,5 dBu rattaché à +4 dBu', { value: 4.5, unit: 'dBu' }, 'line-levels', 'professional'],
+      ['-4 dBu rattaché à +4 dBu', { value: -4, unit: 'dBu' }, 'line-levels', 'professional'],
+      [
+        '+4 dBV : la valeur est juste, pas l’unité',
+        { value: 4, unit: 'dBV' },
+        'line-levels',
+        'professional',
+      ],
+      [
+        '-10 dBu : la valeur est juste, pas l’unité',
+        { value: -10, unit: 'dBu' },
+        'line-levels',
+        'consumer',
+      ],
       [
         '0 dBu rattaché aux niveaux ligne : grandeur d’une autre valeur de référence',
         { value: 0, unit: 'dBu' },
         'line-levels',
+        'analog',
       ],
-      ['+4 dBu rattaché au niveau d’alignement', { value: 4, unit: 'dBu' }, 'alignment-level'],
+      [
+        '+4 dBu rattaché au niveau d’alignement',
+        { value: 4, unit: 'dBu' },
+        'alignment-level',
+        'analog',
+      ],
       [
         '48 dBu rattaché au 48 V : un volt n’est pas un dBu',
         { value: 48, unit: 'dBu' },
         'phantom-power',
+        'nominal',
       ],
-    ])('un niveau nominal de %s est refusé', (_what, level, referenceValue) => {
+    ])('un niveau nominal de %s est refusé', (_what, level, referenceValue, quantity) => {
       // Témoin : la même donnée, au niveau ligne du PRD, est acceptée.
       expect(
         accepts(
           equipmentSchema,
-          levelRig('nominalLevel', { value: 4, unit: 'dBu' }, 'line-levels'),
+          levelRig('nominalLevel', { value: 4, unit: 'dBu' }, 'line-levels', 'professional'),
         ),
       ).toBe(true);
-      expect(accepts(equipmentSchema, levelRig('nominalLevel', level, referenceValue))).toBe(false);
+      expect(
+        accepts(equipmentSchema, levelRig('nominalLevel', level, referenceValue, quantity)),
+      ).toBe(false);
     });
   });
 
@@ -296,6 +357,7 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
       unit: string,
       medium: number,
       referenceValue: string,
+      quantity: string,
     ): JsonObject => ({
       id: 'test-source',
       label: 'Source de test',
@@ -304,35 +366,68 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
       mean: { low: medium - 10, medium, high: medium + 10 },
       crestDb: 10,
       assumptions: assume('mean.low', 'mean.high', 'crestDb'),
-      references: [reference('mean.medium', referenceValue)],
+      references: [reference('mean.medium', referenceValue, quantity)],
     });
 
-    it.each([
-      ['-10 dBV, ligne grand public', 'electric', 'dBV', -10, 'line-levels'],
-      ['+4 dBu, ligne professionnelle', 'electric', 'dBu', 4, 'line-levels'],
-      ['94 dB SPL, pression de référence', 'acoustic', 'dB SPL', 94, 'reference-pressure'],
-    ] as const)('un niveau moyen de %s est accepté', (_what, kind, unit, medium, id) => {
-      expect(accepts(sourceProfileSchema, profile(kind, unit, medium, id))).toBe(true);
+    it('un niveau moyen de -10 dBV, ligne grand public, est accepté', () => {
+      expect(
+        accepts(sourceProfileSchema, profile('electric', 'dBV', -10, 'line-levels', 'consumer')),
+      ).toBe(true);
     });
 
+    // Lot L2 (partie 8, point 15) : ces deux cas étaient acceptés au lot L1. « professional »
+    // n'admet que « nominalLevel », pas « mean.medium » ; « splAtOnePascal » ne porte pas de
+    // « fields ». Valeur et unité restent égales à la grandeur : c'est le champ qui ne convient plus.
     it.each([
-      ['-3 dBV rattaché aux niveaux ligne', 'electric', 'dBV', -3, 'line-levels'],
-      ['-10 dBu : la valeur est juste, pas l’unité', 'electric', 'dBu', -10, 'line-levels'],
-      ['+4 dBV : la valeur est juste, pas l’unité', 'electric', 'dBV', 4, 'line-levels'],
-      ['94 dB SPL rattaché aux niveaux ligne', 'acoustic', 'dB SPL', 94, 'line-levels'],
+      ['+4 dBu, ligne professionnelle', 'electric', 'dBu', 4, 'line-levels', 'professional'],
+      [
+        '94 dB SPL, pression de référence',
+        'acoustic',
+        'dB SPL',
+        94,
+        'reference-pressure',
+        'splAtOnePascal',
+      ],
+    ] as const)(
+      'un niveau moyen de %s ne se rattache plus',
+      (_what, kind, unit, medium, id, quantity) => {
+        expect(accepts(sourceProfileSchema, profile(kind, unit, medium, id, quantity))).toBe(false);
+      },
+    );
+
+    it.each([
+      ['-3 dBV rattaché aux niveaux ligne', 'electric', 'dBV', -3, 'line-levels', 'consumer'],
+      [
+        '-10 dBu : la valeur est juste, pas l’unité',
+        'electric',
+        'dBu',
+        -10,
+        'line-levels',
+        'consumer',
+      ],
+      [
+        '+4 dBV : la valeur est juste, pas l’unité',
+        'electric',
+        'dBV',
+        4,
+        'line-levels',
+        'professional',
+      ],
+      ['94 dB SPL rattaché aux niveaux ligne', 'acoustic', 'dB SPL', 94, 'line-levels', 'consumer'],
       [
         '60 dB SPL rattaché à la pression de référence',
         'acoustic',
         'dB SPL',
         60,
         'reference-pressure',
+        'splAtOnePascal',
       ],
-    ] as const)('un niveau moyen de %s est refusé', (_what, kind, unit, medium, id) => {
+    ] as const)('un niveau moyen de %s est refusé', (_what, kind, unit, medium, id, quantity) => {
       // Témoin : la même forme de profil, à -10 dBV, est acceptée.
-      expect(accepts(sourceProfileSchema, profile('electric', 'dBV', -10, 'line-levels'))).toBe(
-        true,
-      );
-      expect(accepts(sourceProfileSchema, profile(kind, unit, medium, id))).toBe(false);
+      expect(
+        accepts(sourceProfileSchema, profile('electric', 'dBV', -10, 'line-levels', 'consumer')),
+      ).toBe(true);
+      expect(accepts(sourceProfileSchema, profile(kind, unit, medium, id, quantity))).toBe(false);
     });
   });
 
@@ -347,9 +442,14 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
     it.each(['ports', 'ports.out'])('dans un équipement, « %s » est refusé', (path) => {
       // Témoin : le chemin de la valeur feuille est accepté.
       expect(
-        accepts(equipmentSchema, lineOut([reference('ports.out.nominalLevel', 'line-levels')])),
+        accepts(
+          equipmentSchema,
+          lineOut([reference('ports.out.nominalLevel', 'line-levels', 'professional')]),
+        ),
       ).toBe(true);
-      expect(accepts(equipmentSchema, lineOut([reference(path, 'line-levels')]))).toBe(false);
+      expect(
+        accepts(equipmentSchema, lineOut([reference(path, 'line-levels', 'professional')])),
+      ).toBe(false);
     });
 
     it('un groupe est refusé même quand la valeur feuille est déjà rattachée', () => {
@@ -357,8 +457,8 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
         accepts(
           equipmentSchema,
           lineOut([
-            reference('ports.out.nominalLevel', 'line-levels'),
-            reference('ports.in', 'line-levels'),
+            reference('ports.out.nominalLevel', 'line-levels', 'professional'),
+            reference('ports.in', 'line-levels', 'professional'),
           ]),
         ),
       ).toBe(false);
@@ -374,7 +474,7 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
         expect(
           accepts(
             equipmentSchema,
-            testMic(assume(...kept), [reference(path, 'reference-pressure')]),
+            testMic(assume(...kept), [reference(path, 'reference-pressure', 'splAtOnePascal')]),
           ),
         ).toBe(false);
       },
@@ -383,7 +483,8 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
 
   describe('champ sans nombre : alimentation fantôme', () => {
     // « Un rattachement vers une valeur de référence sans grandeur chiffrée (phantom-power) reste
-    // admis pour un champ qui ne porte pas de nombre (phantomSupplies.<rang>). »
+    // admis pour un champ qui ne porte pas de nombre (phantomSupplies.<rang>). » Lot L2 (partie 8,
+    // point 15) : ce rattachement ne porte pas « quantity ».
     it('« phantomSupplies.0 » se rattache à « phantom-power »', () => {
       const supply = rig({
         params: [{ id: 'phantom', label: '48 V', kind: 'boolean', default: false }],
@@ -408,12 +509,14 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
       });
     const RATIO_PATH = 'paths.0.stages.0.ratio';
 
+    // Lot L2 (partie 8, point 15) : chaque rattachement nomme une grandeur de la valeur de référence
+    // (4 : « professional » ; 48 : « nominal » ; 1 : « zeroDbv »). Le refus reste celui du rapport.
     it.each([
-      [4, 'line-levels'],
-      [10, 'line-levels'],
-      [48, 'phantom-power'],
-      [1, 'electrical-levels'],
-    ])('un rapport de %d rattaché à « %s » est refusé', (ratio, referenceValue) => {
+      [4, 'line-levels', 'professional'],
+      [10, 'line-levels', 'professional'],
+      [48, 'phantom-power', 'nominal'],
+      [1, 'electrical-levels', 'zeroDbv'],
+    ])('un rapport de %d rattaché à « %s » est refusé', (ratio, referenceValue, quantity) => {
       expect(referenceValues.map((value) => value.id)).toContain(referenceValue);
       // Témoin : la même donnée, avec une hypothèse sur ce chemin, est acceptée.
       expect(
@@ -422,7 +525,7 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
       expect(
         accepts(
           equipmentSchema,
-          transformer(ratio, { references: [reference(RATIO_PATH, referenceValue)] }),
+          transformer(ratio, { references: [reference(RATIO_PATH, referenceValue, quantity)] }),
         ),
       ).toBe(false);
     });
@@ -433,7 +536,7 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
           equipmentSchema,
           transformer(4, {
             assumptions: assume(RATIO_PATH),
-            references: [reference(RATIO_PATH, 'line-levels')],
+            references: [reference(RATIO_PATH, 'line-levels', 'professional')],
           }),
         ),
       ).toBe(false);
@@ -450,9 +553,11 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
 
     it('entrée micro : un niveau nominal de 17 dBu rattaché aux niveaux ligne est refusé', () => {
       const item = realEquipment('input-mic');
-      // La donnée réelle rattache bien le niveau nominal de la sortie à « line-levels ».
+      // La donnée réelle rattache bien le niveau nominal de la sortie à « line-levels », grandeur
+      // « professional » (lot L2, partie 8, point 15 : « les rattachements du lot L1 reçoivent leur
+      // quantity »).
       expect(listOf(item.references)).toContainEqual(
-        reference('ports.out.nominalLevel', 'line-levels'),
+        reference('ports.out.nominalLevel', 'line-levels', 'professional'),
       );
       expect(accepts(equipmentSchema, item)).toBe(true);
       const forged = withPort(item, 'out', { nominalLevel: { value: 17, unit: 'dBu' } });
@@ -468,7 +573,10 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
 
     it('lecteur : un niveau moyen de -3 dBV rattaché aux niveaux ligne est refusé', () => {
       const item = realProfile('line-player');
-      expect(listOf(item.references)).toContainEqual(reference('mean.medium', 'line-levels'));
+      // Lot L2 (partie 8, point 15) : le rattachement nomme la grandeur « consumer ».
+      expect(listOf(item.references)).toContainEqual(
+        reference('mean.medium', 'line-levels', 'consumer'),
+      );
       expect(accepts(sourceProfileSchema, item)).toBe(true);
       const mean = item.mean as JsonObject;
       const forged = { ...item, mean: { ...mean, medium: -3 } };
@@ -488,8 +596,8 @@ describe('point 33 : un rattachement cite une grandeur égale, valeur et unité'
         ...item,
         assumptions: [],
         references: [
-          reference('ports', 'reference-pressure'),
-          reference('generators', 'reference-pressure'),
+          reference('ports', 'reference-pressure', 'splAtOnePascal'),
+          reference('generators', 'reference-pressure', 'splAtOnePascal'),
         ],
       };
       expect(accepts(equipmentSchema, forged)).toBe(false);
@@ -620,6 +728,11 @@ describe('point 34 : une hypothèse descend au moins jusqu’au port, à l’ét
 // porte exactement un étage adc ; l'inverse, exactement un étage dac ; un chemin entre deux ports
 // du même domaine n'en porte aucun. Un chemin passif ne porte ni adc ni dac. Le port d'entrée d'un
 // chemin passif ne déclare pas d'impédance (elle est celle de la charge, ramenée par le chemin). »
+//
+// Lot L2 (contrat du lot L2, partie 8, point 1) : la dernière phrase est modifiée. « Le port
+// d'entrée d'un chemin passif peut déclarer une impédance : elle se met en parallèle avec la charge
+// ramenée par le chemin. [...] Le schéma du contenu ne refuse plus ce cas. » Les trois tests qui
+// attendaient ce refus sont inversés ou remplacés ci-dessous.
 describe('point 35 : chemins internes et changement de domaine', () => {
   type Domain = 'analog' | 'digital';
   const ADC = { kind: 'adc' };
@@ -705,33 +818,50 @@ describe('point 35 : chemins internes et changement de domaine', () => {
       expect(accepts(equipmentSchema, loaded('active'))).toBe(true);
     });
 
-    it('le port d’entrée d’un chemin passif n’en déclare pas', () => {
-      expect(accepts(equipmentSchema, loaded('active'))).toBe(true);
+    // Lot L2 (partie 8, point 1) : ce test attendait le refus ; il vérifie désormais l'acceptation.
+    it('le port d’entrée d’un chemin passif peut lui aussi déclarer une impédance', () => {
       expect(accepts(equipmentSchema, converter('analog', 'analog', 'passive', []))).toBe(true);
-      expect(accepts(equipmentSchema, loaded('passive'))).toBe(false);
+      expect(accepts(equipmentSchema, loaded('passive'))).toBe(true);
     });
 
-    it('boîte de direct passive du catalogue : une impédance d’entrée déclarée est refusée', () => {
+    // La valeur déclarée reste une valeur chiffrée, soumise à la règle de provenance (D-012).
+    it('cette impédance reste soumise à la règle de provenance : sans hypothèse, elle est refusée', () => {
+      expect(accepts(equipmentSchema, loaded('passive'))).toBe(true);
+      expect(accepts(equipmentSchema, { ...loaded('passive'), assumptions: [] })).toBe(false);
+    });
+
+    // Lot L2 (partie 8, point 1) : ce test attendait le refus d'une impédance d'entrée écrite sur
+    // la boîte de direct passive. Le schéma ne refuse plus ce cas ; la donnée réelle, elle, ne
+    // change pas : l'entrée de la boîte de direct ne déclare rien, son impédance reste celle de la
+    // charge ramenée par le transformateur (10² × 2 kΩ = 200 kΩ sur une entrée micro).
+    it('boîte de direct passive du catalogue : son entrée ne déclare toujours pas d’impédance', () => {
       const item = realEquipment('di-passive');
       expect(accepts(equipmentSchema, item)).toBe(true);
-      // 200 kΩ : valeur calculée du document (10² × 2 kΩ), qui ne doit pas être écrite en donnée.
-      const forged = {
+      expect(portOfItem(item, 'in').impedanceOhm).toBeUndefined();
+      const declared = {
         ...withPort(item, 'in', { impedanceOhm: 200000 }),
         assumptions: [...listOf(item.assumptions), ...assume('ports.in.impedanceOhm')],
       };
-      expect(accepts(equipmentSchema, forged)).toBe(false);
+      expect(accepts(equipmentSchema, declared)).toBe(true);
     });
 
-    it('dans le catalogue, aucun port d’entrée d’un chemin passif ne déclare d’impédance', () => {
+    // Lot L2 (partie 8, point 1, et partie 7.1) : ce test attendait qu'aucun port d'entrée d'un
+    // chemin passif ne déclare d'impédance. L'enceinte active en déclare une (10 kΩ, avec un renvoi
+    // en parallèle) ; c'est le seul cas du catalogue.
+    it('dans le catalogue, seule l’enceinte active déclare une impédance à l’entrée d’un chemin passif', () => {
+      const declared: string[] = [];
       for (const item of equipment) {
         for (const path of item.paths) {
           if (path.coupling !== 'passive') {
             continue;
           }
           const port = item.ports.find((candidate) => candidate.id === path.from);
-          expect(port?.impedanceOhm, `${item.id}.${path.from}`).toBeUndefined();
+          if (port?.impedanceOhm !== undefined) {
+            declared.push(`${item.id}.${path.from} : ${port.impedanceOhm}`);
+          }
         }
       }
+      expect(declared).toEqual(['speaker-active.in : 10000']);
     });
   });
 });

@@ -340,7 +340,7 @@ Hervé a validé sans correction les six points de `docs/lots/L2-hypotheses.md` 
 
 Choix de réalisation ajoutés par le contrat, à reprendre dans le Mémo comme hypothèses du simulateur :
 
-- le défaut « liaison asymétrique longue » ne s'applique pas à une liaison d'enceinte (deux ports de nature `speaker`) ;
+- le défaut « liaison asymétrique longue » ne s'applique pas à une liaison d'enceinte : c'était déjà la règle du lot L1 (il ne concerne que les réseaux de nature micro, ligne ou instrument), rien n'a été ajouté (corrigé le 18/12/2026) ;
 - la distance entre un micro et sa source se saisit dans l'inspecteur et ne dépend pas des positions sur le plan ; l'inspecteur propose 0,10 m ;
 - une liaison stéréo (mini-jack, paire de RCA) est un seul signal par connecteur ;
 - au lot L2, l'ampli écrête sur sa tension de sortie, quelle que soit la charge ; charge minimale, puissance sous 4 Ω, mode pont, position « fermé » de l'atténuateur et embase de renvoi des enceintes passives viennent au lot L5.

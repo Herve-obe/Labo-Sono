@@ -117,6 +117,9 @@ async function dashPattern(cable: Locator): Promise<string> {
   });
 }
 
+// Plusieurs états à faire défiler, une image à chaque fois : ces parcours sont plus longs.
+test.describe.configure({ timeout: 60_000 });
+
 test.describe('ports', () => {
   test("le nom accessible d'un port dit son libellé et son état, en toutes lettres", async ({
     page,

@@ -241,7 +241,7 @@ Elles remplacent les lignes correspondantes des parties 2.5 et 2.6 du contrat du
 | Défaut `impedance`                                                       | Rapport sous `minLoadToSourceRatio`                                | Rapport sous `impedanceFaultRatio` (1 ; à 0, le défaut n'est jamais levé). Quand il est levé, l'avertissement ne l'est pas.                                                                                            |
 | Défaut `phantom-missing`                                                 | Sortie `phantom: 'required'` sans 48 V                             | La même condition, et le réseau de cette sortie contient au moins une entrée d'un autre appareil. Un appareil non relié ne signale rien ; il ne produit toujours aucun signal.                                         |
 
-Règle ajoutée au défaut `unbalanced-long` : il ne s'applique pas à un câble dont les deux ports sont de nature `speaker`. Une liaison d'enceinte est une liaison de puissance à très basse impédance ; sa longueur n'est pas jugée par cette règle. HYPOTHÈSE DU SIMULATEUR, à signaler dans le Mémo.
+Rappel sur le défaut `unbalanced-long` : depuis le lot L1 (contrat L1, partie 7, point 7), il ne concerne que les réseaux de nature `mic`, `line` ou `instrument`. Une liaison d'enceinte, même longue, ne le lève donc pas. Rien ne change au lot L2.
 
 Un port de nature `speaker` suit les règles d'état du lot L1 : jamais `low`, `clipping` quand la crête atteint son `maxLevel`, pas d'avertissement `reduced-headroom`.
 
@@ -605,7 +605,7 @@ Le testeur a relevé dix-huit points que le contrat laissait ouverts. Ils sont t
 10. **`reduceSession`.** Les requêtes du lot L1 (`ping`, `evaluate`, `check-connection`) sont traitées comme par `handleRequest` et laissent la session telle quelle. `open-session` avec un plan inconnu : réponse `error`, session inchangée.
 11. **`phantom-missing`.** « Une entrée d'un autre appareil » : tout port de sens `in` ou `bidir` d'un autre appareil, relié par des câbles à la sortie. L'entrée d'un splitter passif compte.
 12. **`loaded-source`.** Même portée que le défaut `impedance` du lot L1 : réseau à une seule source ; la charge est la charge totale vue par la sortie, entrées passives comprises. Les avertissements d'un port suivent l'ordre de `WARNING_CODES`. Au rapport 1 exactement : avertissement, pas défaut. Au rapport 5 exactement : rien.
-13. **`unbalanced-long`.** L'exception ne vaut que si les deux ports du câble sont de nature `speaker`. Un câble entre un port `speaker` et un port d'une autre nature reste jugé.
+13. **`unbalanced-long`.** Règle du lot L1 inchangée (contrat L1, partie 7, point 7) : le défaut ne concerne que les réseaux de nature `mic`, `line` ou `instrument`. Un câble dont un bout est de nature `speaker` n'est pas jugé. La première rédaction de ce point, qui jugeait un câble mixte, est retirée : elle contredisait le lot L1.
 14. **Sondes.** `phantom` est vrai si le 48 V est présent sur l'un des deux ports. Sans signal, `unit` est celle du port de l'extrémité 0 (elle peut être `null`), `peak` et `mean` sont `null`. Si les deux extrémités portent un signal, la lecture est celle de l'extrémité 0.
 
 ### 8.2 Contenu
@@ -618,3 +618,14 @@ Le testeur a relevé dix-huit points que le contrat laissait ouverts. Ils sont t
 ### 8.3 Deux tests ajoutés au moteur (O-18)
 
 Le testeur ajoute un test pour chacun des deux cas restés sans preuve au lot L1 : l'alignement dans la conversion d'un niveau maximal écrit dans l'unité de l'autre domaine, et la polarité d'un chemin passif parcouru à rebours.
+
+### 8.4 Précisions du 18/12/2026 (après l'alignement des tests)
+
+19. **Règle D-012, portée du point 15.** Seules les deux grandeurs de `line-levels` reçoivent des `fields` au lot L2. Tout autre rattachement chiffré est refusé tant que sa grandeur n'en porte pas ; on en ajoutera quand une donnée réelle en aura besoin. Un rattachement vers `phantomSupplies.<rang>` qui porte `quantity` est refusé.
+20. **Position non finie** (ni nombre fini) : `invalid-value`.
+21. **Ordre des contrôles de `validateDocument`**, plus précis que le point 3 : (a) forme : format, version, `seq` entier positif ou nul, forme et unicité des identifiants, position manquante ou sans objet (`invalid-document`) ; (b) références : plan, modèles, ports, réglages, parties, sources, profils (un profil non acoustique compte comme introuvable), câbles des sondes (`unknown-reference`), puis micro visé sans capsule (`not-a-microphone`) ; (c) valeurs (`invalid-value`) ; (d) positions (`out-of-plan`) ; (e) branchements, dans l'ordre de `checkConnection` du lot L1 ; (f) longueurs : `link-too-short`, puis `cable-too-short`. Les tests ne combinent pas deux ruptures de la même étape.
+22. **`open-session`.** Le plan n'est lu que s'il faut créer un document neuf. Avec un document valide, un plan inconnu est sans effet.
+23. **`undo` et `redo` sans effet** (passé ou futur vide) : l'historique est rendu tel quel, `mergeKey` comprise.
+24. **Pose des parties.** Le décalage entre deux parties est de 1 m, ou de `linkLengthM` s'il est plus petit.
+25. **Entrée passive qui déclare son impédance.** Elle porte les défauts et les avertissements de son réseau comme toute autre entrée. Une impédance déclarée sur la sortie d'un chemin passif garde le traitement du lot L1.
+26. **Parties.** Une partie qui cite un port inconnu, ou un port cité deux fois, est refusée par le schéma.

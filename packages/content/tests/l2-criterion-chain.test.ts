@@ -399,6 +399,71 @@ describe('erreurs plausibles et avertissements câblés avec le catalogue réel'
     const result = applyAction(catalog, before, cable('xlr3-mf', 5, ['d1', 'out'], ['d3', 'in']));
     expect(result.ok).toBe(false);
     expect(result.ok ? null : result.code).toBe('cable-too-short');
+    // Contrat, partie 8, point 8 : le message donne le libellé du modèle et la longueur, « Câble XLR
+    // 3 points de 5 m », sans identifiant interne.
+    const message = result.ok ? '' : result.message;
+    expect(message).toContain('Câble XLR 3 points de 5 m');
+    expect(message).not.toMatch(/xlr3-mf|\bd[13]\b/);
+  });
+
+  // Contrat, partie 8, point 7 : une longueur doit figurer dans la liste du modèle. Le XLR existe
+  // en 1 ; 2,5 ; 5 ; 10 ; 15 ; 20 et 30 m (partie 7.2) : pas en 9 m, même si 9 m suffiraient.
+  it('longueur absente de la liste du modèle : refus « invalid-value », sur le catalogue réel', () => {
+    const before = run(createDocument(catalog, 'small-venue'), CHAIN.slice(0, 4));
+    const result = applyAction(catalog, before, cable('xlr3-mf', 9, ['d1', 'out'], ['d3', 'in']));
+    expect(result.ok).toBe(false);
+    expect(result.ok ? null : result.code).toBe('invalid-value');
+    // Témoin : la longueur de 10 m, dans la liste, est acceptée.
+    expect(applyAction(catalog, before, cable('xlr3-mf', 10, ['d1', 'out'], ['d3', 'in'])).ok).toBe(
+      true,
+    );
+  });
+
+  // Contrat, partie 8, point 1 : l'entrée de l'enceinte active (10 kΩ) est aussi l'entrée du chemin
+  // passif vers son renvoi ; son impédance se met en parallèle avec la charge ramenée par le chemin.
+  //   crête à vide en sortie de l'entrée micro, gain de 29,6 dB : +5,9640 dBu, sous 100 Ω ;
+  //   une enceinte : 20 log(10000 / 10100) = -0,0864 dB : +5,8776 dBu ;
+  //   deux enceintes chaînées par le renvoi : 10 kΩ en parallèle avec 10 kΩ = 5 kΩ ;
+  //   20 log(5000 / 5100) = -0,1720 dB : +5,7920 dBu sur les deux entrées et sur le renvoi.
+  describe('enceintes actives chaînées par le renvoi', () => {
+    const unloaded = voiceMicPeak + 29.6;
+    const FRONT: Action[] = [
+      ...CHAIN.slice(0, 6),
+      { type: 'add-device', def: 'speaker-active', at: at(4, 4) },
+      cable('xlr3-mf', 10, ['d3', 'out'], ['d5', 'in']),
+    ];
+    const SECOND: Action[] = [
+      { type: 'add-device', def: 'speaker-active', at: at(12, 4) },
+      cable('xlr3-mf', 10, ['d5', 'thru'], ['d7', 'in']),
+    ];
+
+    it('une enceinte active seule : la sortie voit 10 kΩ', () => {
+      const state = stateOf(run(createDocument(catalog, 'small-venue'), FRONT));
+      expect(unloaded + divider(10000, 100)).toBeCloseTo(5.8776, 3);
+      expect(portOf(state, 'd3', 'out').loadOhm).toBeCloseTo(10000, 6);
+      expectLevel(portOf(state, 'd3', 'out').peak, unloaded + divider(10000, 100), 'sortie');
+      expectLevel(portOf(state, 'd5', 'in').peak, unloaded + divider(10000, 100), 'enceinte');
+      expect(portOf(state, 'd5', 'in').status).toBe('ok');
+      expect(state.faults).toEqual([]);
+    });
+
+    it('deux enceintes actives chaînées : la sortie voit 5 kΩ, sans défaut ni avertissement', () => {
+      const state = stateOf(run(createDocument(catalog, 'small-venue'), [...FRONT, ...SECOND]));
+      const expected = unloaded + divider(5000, 100);
+      expect(expected).toBeCloseTo(5.792, 3);
+      expect(portOf(state, 'd3', 'out').loadOhm).toBeCloseTo(5000, 6);
+      expectLevel(portOf(state, 'd3', 'out').peak, expected, 'sortie de l’entrée micro');
+      expectLevel(portOf(state, 'd5', 'in').peak, expected, 'première enceinte');
+      expectLevel(portOf(state, 'd5', 'thru').peak, expected, 'renvoi de la première enceinte');
+      expectLevel(portOf(state, 'd7', 'in').peak, expected, 'seconde enceinte');
+      expect(portOf(state, 'd5', 'in').status).toBe('ok');
+      expect(portOf(state, 'd7', 'in').status).toBe('ok');
+      expect(state.faults).toEqual([]);
+      for (const item of state.ports) {
+        expect(item.faults, `${item.device}.${item.port}`).toEqual([]);
+        expect(item.warnings, `${item.device}.${item.port}`).toEqual([]);
+      }
+    });
   });
 
   it('enceinte sur une sortie ligne : refus mécanique, le speakON n’entre pas dans une embase XLR', () => {

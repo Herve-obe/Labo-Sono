@@ -77,6 +77,9 @@ async function tabStops(page: Page, maxPresses = 400): Promise<string[]> {
   throw new Error(`le tour de la touche Tab ne revient pas à son départ en ${maxPresses} appuis`);
 }
 
+// Un tour complet de la touche Tab passe par toute la palette : ces parcours sont plus longs.
+test.describe.configure({ timeout: 60_000 });
+
 test.describe('de bout en bout, sans la souris', () => {
   test('poser, déplacer, câbler, régler puis supprimer, au clavier seul', async ({ page }) => {
     const pageErrors: string[] = [];

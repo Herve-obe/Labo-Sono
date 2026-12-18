@@ -281,26 +281,24 @@ const EXPECTED_EQUIPMENT: [string, string, string, string[]][] = [
 const L1_EQUIPMENT_COUNT = 20;
 
 describe('partie 7.1 : équipements ajoutés', () => {
-  it('les vingt équipements du lot L1 restent en tête, les neuf nouveaux suivent', () => {
+  // Contrat, partie 8, point 17 : « l'ordre des équipements est celui de la partie 7.1 (le tableau
+  // de la partie 3 est corrigé) ». EXPECTED_EQUIPMENT est écrit dans cet ordre.
+  it('les vingt équipements du lot L1 restent en tête, les neuf nouveaux suivent dans l’ordre de la partie 7.1', () => {
     const ids = listOf(readJson('equipment.json')).map((item) => String(item.id));
     expect(ids).toHaveLength(29);
     expect(ids.slice(0, 2)).toEqual(['mic-dynamic-vocal', 'mic-dynamic-instrument']);
-    // Ordre de la partie 7.1. Le contrat traite « speaker-passive » et « monitor-passive » dans le
-    // même paragraphe, avant « speaker-active » ; son tableau de la partie 3 les range autrement
-    // (ambiguïté signalée) : l'ordre des trois derniers n'est pas contrôlé.
-    expect(ids.slice(L1_EQUIPMENT_COUNT, L1_EQUIPMENT_COUNT + 6)).toEqual([
+    expect(ids.slice(L1_EQUIPMENT_COUNT)).toEqual([
       'input-instrument',
       'input-consumer',
       'computer',
       'stagebox-analog',
       'splitter-active',
       'amp-2ch',
-    ]);
-    expect(ids.slice(L1_EQUIPMENT_COUNT + 6).sort()).toEqual([
+      'speaker-passive',
       'monitor-passive',
       'speaker-active',
-      'speaker-passive',
     ]);
+    expect(ids.slice(L1_EQUIPMENT_COUNT)).toEqual(EXPECTED_EQUIPMENT.map(([id]) => id));
     expect(new Set(ids).size).toBe(29);
   });
 
@@ -411,6 +409,17 @@ describe('partie 7.1 : équipements ajoutés', () => {
     }
   });
 
+  // Contrat, partie 8, point 16 : « les ports de l'éclaté portent les mêmes libellés que ceux du
+  // boîtier (« Départ 1 », « Retour A ») ».
+  it('stagebox-analog : les ports de l’éclaté portent les mêmes libellés que ceux du boîtier', () => {
+    for (const n of SENDS) {
+      expect(portOf('stagebox-analog', `fan-send-${n}`).label).toBe(`Départ ${n}`);
+    }
+    for (const x of RETURNS) {
+      expect(portOf('stagebox-analog', `fan-return-${x}`).label).toBe(`Retour ${x.toUpperCase()}`);
+    }
+  });
+
   it('stagebox-analog : douze chemins passifs transparents, sans étage', () => {
     expect(pathsOf('stagebox-analog')).toEqual(
       [
@@ -484,6 +493,16 @@ describe('partie 7.1 : équipements ajoutés', () => {
   it('speaker-active : un chemin passif transparent, sans étage, de « in » vers « thru »', () => {
     expect(pathsOf('speaker-active')).toEqual(['in > thru : passive transparent []']);
     expect(equipmentOf('speaker-active').params).toEqual([]);
+  });
+
+  // Contrat, partie 8, point 1 : le port d'entrée d'un chemin passif peut déclarer une impédance
+  // (elle se met en parallèle avec la charge ramenée par le chemin). C'est le cas de l'enceinte
+  // active : 10 kΩ sur « in », rien sur « thru » (partie 7.1).
+  it('speaker-active : l’entrée du chemin passif déclare ses 10 kΩ, le renvoi ne déclare rien', () => {
+    expect(portOf('speaker-active', 'in').impedanceOhm).toBe(10000);
+    expect(portOf('speaker-active', 'thru').impedanceOhm).toBeUndefined();
+    expect(portOf('speaker-active', 'thru').maxLevel).toBeUndefined();
+    expect(portOf('speaker-active', 'thru').nominalLevel).toBeUndefined();
   });
 
   it('seul le boîtier de scène est en plusieurs parties', () => {

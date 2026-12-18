@@ -248,6 +248,10 @@ const EXPECTED_PROFILES: ProfileRow[] = [
 //   « trop faible » sous -18 dBFS (réponse C) ; liaison asymétrique signalée au-delà de 6 m
 //   (réponse E) ; charge d'au moins 5 fois l'impédance de la source (réponse F) ; loi en 1/r
 //   jusqu'à 0,05 m (réponse G).
+//
+// Lot L2 (contrat du lot L2, parties 7.4 et 8, point 18 ; D-042) : trois réglages s'ajoutent, validés
+// par Hervé le 17/12/2026 : défaut d'impédance au rapport 1, visée jusqu'à 10 m, grille de 0,25 m.
+// Le fichier passe de sept à dix réglages.
 const EXPECTED_SETTINGS = {
   alignmentDbuAt0Dbfs: 18,
   targetPeakDbfs: { min: -18, max: -6 },
@@ -256,17 +260,39 @@ const EXPECTED_SETTINGS = {
   unbalancedMaxLengthM: 6,
   minLoadToSourceRatio: 5,
   minDistanceM: 0.05,
+  impedanceFaultRatio: 1,
+  maxAimDistanceM: 10,
+  gridM: 0.25,
 };
+
+// Lot L2 (contrat du lot L2, parties 7.1 et 8, points 17 et 18) : neuf équipements s'ajoutent à la
+// suite de ceux du lot L1, dans cet ordre. Leurs valeurs sont fixées par l2-catalog-values.test.ts.
+const L2_EQUIPMENT = [
+  'input-instrument',
+  'input-consumer',
+  'computer',
+  'stagebox-analog',
+  'splitter-active',
+  'amp-2ch',
+  'speaker-passive',
+  'monitor-passive',
+  'speaker-active',
+];
 
 // ---------------------------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------------------------
 
 describe('point 41 : valeurs de equipment.json, d’après L1-hypotheses.md', () => {
-  it('le fichier contient les équipements du tableau, et aucun autre', () => {
-    expect(equipmentFile.map((item) => String(item.id)).sort()).toEqual(
-      Object.keys(EXPECTED_EQUIPMENT).sort(),
-    );
+  // Lot L2 (partie 8, point 18) : ce test attendait les vingt équipements du tableau et aucun
+  // autre. Le catalogue passe à 29 équipements : les vingt du tableau restent en tête, les neuf du
+  // lot L2 suivent.
+  it('le fichier contient les vingt équipements du tableau, puis les neuf du lot L2, et aucun autre', () => {
+    const ids = equipmentFile.map((item) => String(item.id));
+    expect(Object.keys(EXPECTED_EQUIPMENT)).toHaveLength(20);
+    expect(ids).toHaveLength(29);
+    expect(ids.slice(0, 20).sort()).toEqual(Object.keys(EXPECTED_EQUIPMENT).sort());
+    expect(ids.slice(20)).toEqual(L2_EQUIPMENT);
   });
 
   describe.each(Object.entries(EXPECTED_EQUIPMENT))('%s', (id, expected) => {
@@ -329,22 +355,38 @@ describe('point 41 : valeurs de equipment.json, d’après L1-hypotheses.md', ()
   // Les paramètres chiffrés du catalogue : l'atténuateur de la boîte de direct active et le gain
   // des deux entrées génériques, fixés ci-dessus. Un nouveau paramètre chiffré doit entrer dans ce
   // tableau.
-  it('aucun autre paramètre chiffré que l’atténuateur et le gain des entrées', () => {
+  //
+  // Lot L2 (parties 7.1 et 8, point 18) : s'ajoutent le gain des deux entrées provisoires
+  // (« comme input-line ») et les deux atténuateurs de l'ampli, fixés par
+  // l2-catalog-values.test.ts.
+  it('aucun autre paramètre chiffré que les atténuateurs et le gain des entrées', () => {
     const numeric = equipmentFile.flatMap((item) =>
       listOf(item.params)
         .filter((param) => param.kind === 'number')
         .map((param) => `${String(item.id)}.${String(param.id)}`),
     );
-    expect(numeric.sort()).toEqual(['di-active.attenuation', 'input-line.gain', 'input-mic.gain']);
+    expect(numeric.sort()).toEqual([
+      'amp-2ch.attenuation-1',
+      'amp-2ch.attenuation-2',
+      'di-active.attenuation',
+      'input-consumer.gain',
+      'input-instrument.gain',
+      'input-line.gain',
+      'input-mic.gain',
+    ]);
   });
 });
 
 describe('point 41 : valeurs de source-profiles.json, d’après L1-hypotheses.md', () => {
-  it('le fichier contient les 20 profils du tableau, et aucun autre', () => {
+  // Lot L2 (parties 7.1 et 8, point 18) : ce test attendait les 20 profils du tableau et aucun
+  // autre. Le profil « computer » s'ajoute à la suite : 21 profils. Ses valeurs sont fixées par
+  // l2-catalog-values.test.ts.
+  it('le fichier contient les 20 profils du tableau, puis « computer », et aucun autre', () => {
+    const ids = profilesFile.map((profile) => String(profile.id));
     expect(EXPECTED_PROFILES).toHaveLength(20);
-    expect(profilesFile.map((profile) => String(profile.id)).sort()).toEqual(
-      EXPECTED_PROFILES.map(([id]) => id).sort(),
-    );
+    expect(ids).toHaveLength(21);
+    expect(ids.slice(0, 20).sort()).toEqual(EXPECTED_PROFILES.map(([id]) => id).sort());
+    expect(ids.slice(20)).toEqual(['computer']);
   });
 
   it.each(EXPECTED_PROFILES)(
@@ -360,8 +402,8 @@ describe('point 41 : valeurs de source-profiles.json, d’après L1-hypotheses.m
   );
 });
 
-describe('point 41 : valeurs de engine-settings.json, d’après D-028', () => {
-  it('le fichier contient les sept réglages, et aucun autre', () => {
+describe('point 41 : valeurs de engine-settings.json, d’après D-028 et D-042', () => {
+  it('le fichier contient les dix réglages, et aucun autre', () => {
     expect(isRecord(settingsFile)).toBe(true);
     expect(Object.keys(isRecord(settingsFile) ? settingsFile : {}).sort()).toEqual(
       Object.keys(EXPECTED_SETTINGS).sort(),

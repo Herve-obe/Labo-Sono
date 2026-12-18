@@ -1,20 +1,33 @@
-// Tests d'acceptation du lot L2 : sondes (contrat du lot L2, partie 2.8).
+// Tests d'acceptation du lot L2 : sondes (contrat du lot L2, partie 2.8, et partie 8, point 14).
 //
 // « Un câble est sans perte : ses deux bouts sont sur le même réseau. La lecture est celle du port
 // de l'extrémité 0. Si le câble relie deux domaines, la lecture est celle de l'extrémité qui porte
 // un signal, sinon absent. Défauts et avertissements : réunion de ceux des deux ports, dans l'ordre
 // des listes. »
+//
+// Partie 8, point 14 : « phantom » est vrai si le 48 V est présent sur l'un des deux ports. Sans
+// signal, « unit » est celle du port de l'extrémité 0 (elle peut être null), « peak » et « mean »
+// sont null. Si les deux extrémités portent un signal, la lecture est celle de l'extrémité 0.
 import { describe, expect, it } from 'vitest';
 import { FAULT_CODES, WARNING_CODES, readProbes } from '@labo-sono/engine';
 import type {
   Action,
+  CableDef,
   Catalog,
+  EquipmentDef,
   InstallationState,
   PortState,
   ProbeReading,
   ProjectDocument,
 } from '@labo-sono/engine';
-import { deepFreeze, expectLevel, portOf } from './support/l1-fixtures';
+import {
+  RJ45,
+  deepFreeze,
+  electricSource,
+  expectLevel,
+  networkBox,
+  portOf,
+} from './support/l1-fixtures';
 import { at, baseDocument, emptyDocument, l2Catalog, run, stateOf } from './support/l2-fixtures';
 
 const READING_KEYS = [
@@ -47,14 +60,50 @@ function single(readings: ProbeReading[]): ProbeReading {
   return reading;
 }
 
-// La lecture reprend le niveau, l'état, les signaux et le 48 V du port.
+// La lecture reprend l'unité, le niveau, l'état et les signaux du port. Le 48 V, lui, se lit sur les
+// deux ports du câble (partie 8, point 14) : il est contrôlé à part.
 function expectReadingOfPort(reading: ProbeReading, port: PortState): void {
   expect(reading.unit).toBe(port.unit);
   expect(reading.peak).toBe(port.peak);
   expect(reading.mean).toBe(port.mean);
   expect(reading.status).toBe(port.status);
   expect(reading.signals).toEqual(port.signals);
-  expect(reading.phantom).toBe(port.phantom);
+}
+
+// Câble XLR asymétrique de test : il ne conduit pas le 48 V (lot L1 : le 48 V suit les câbles
+// symétriques à deux fiches XLR 3 points).
+const XLR_UNBALANCED_L2: CableDef = {
+  id: 'xlr-unbalanced',
+  label: 'Câble XLR asymétrique de test',
+  ends: [
+    { connector: 'xlr3', gender: 'female' },
+    { connector: 'xlr3', gender: 'male' },
+  ],
+  balanced: false,
+  lengthsM: [1, 5],
+};
+
+// Source ligne de test sur embase coaxiale (+4 dBu, 100 Ω) : une sortie analogique qu'un câble
+// coaxial peut relier à une sortie numérique.
+function coaxSource(id: string): EquipmentDef {
+  const base = electricSource({ id, profile: 'tone', impedanceOhm: 100, balanced: false });
+  return {
+    ...base,
+    ports: base.ports.map((port) => {
+      const { gender: _gender, ...rest } = port;
+      return { ...rest, connector: 'bnc' as const };
+    }),
+  };
+}
+
+// Catalogue de test, plus le câble asymétrique, la source coaxiale, un boîtier réseau et son câble.
+function probeCatalog(): Catalog {
+  const base = l2Catalog();
+  return {
+    ...base,
+    equipment: [...base.equipment, coaxSource('coax-src'), networkBox('net')],
+    cables: [...base.cables, XLR_UNBALANCED_L2, RJ45],
+  };
 }
 
 // Réunion de deux listes de codes, dans l'ordre de la liste de référence.
@@ -147,6 +196,27 @@ describe('lecture d’une sonde', () => {
     expect(reading.peak).toBeNull();
     expect(reading.mean).toBeNull();
     expect(reading.signals).toEqual([]);
+    // Sans signal, l'unité reste celle du port de l'extrémité 0 : la sortie du micro, en dBu.
+    expect(reading.unit).toBe('dBu');
+  });
+
+  // Deux boîtiers réseau reliés par un câble réseau : leurs ports n'ont pas de niveau audio.
+  it('câble entre deux ports sans niveau audio : unité null, niveaux null, aucun signal', () => {
+    const catalog = probeCatalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'net', at: at(1, 1) },
+      { type: 'add-device', def: 'net', at: at(2, 1) },
+      xlr('rj45', ['d1', 'net'], ['d2', 'net']),
+      { type: 'add-probe', cable: 'c3' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    const reading = single(readings);
+    expect(portOf(state, 'd1.net').unit).toBeNull();
+    expect(reading.unit).toBeNull();
+    expect(reading.peak).toBeNull();
+    expect(reading.mean).toBeNull();
+    expect(reading.signals).toEqual([]);
+    expect(reading.status).toBe(portOf(state, 'd1.net').status);
   });
 
   it('le 48 V présent sur le câble se lit sur la sonde', () => {
@@ -155,7 +225,39 @@ describe('lecture d’une sonde', () => {
       { type: 'set-param', device: 'd2', param: 'phantom', value: true },
       { type: 'add-probe', cable: 'c6' },
     ]);
-    expect(single(read(catalog, document).readings).phantom).toBe(true);
+    const { state, readings } = read(catalog, document);
+    expect(portOf(state, 'd1.out').phantom).toBe(true);
+    expect(portOf(state, 'd2.in').phantom).toBe(true);
+    expect(single(readings).phantom).toBe(true);
+  });
+
+  // Partie 8, point 14 : le 48 V présent sur l'un des deux ports suffit. Un câble XLR asymétrique
+  // ne conduit pas le 48 V : l'entrée du préampli (extrémité 1) le porte, la sortie du micro
+  // (extrémité 0) non.
+  it('48 V présent sur un seul des deux ports, celui de l’extrémité 1 : la sonde le signale', () => {
+    const catalog = probeCatalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'mic', at: at(2, 2) },
+      { type: 'add-device', def: 'pre', at: at(2, 3) },
+      { type: 'set-param', device: 'd2', param: 'phantom', value: true },
+      xlr('xlr-unbalanced', ['d1', 'out'], ['d2', 'in']),
+      { type: 'add-probe', cable: 'c3' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    expect(portOf(state, 'd1.out').phantom).toBe(false);
+    expect(portOf(state, 'd2.in').phantom).toBe(true);
+    expect(single(readings).phantom).toBe(true);
+  });
+
+  it('48 V absent des deux ports : la sonde ne le signale pas', () => {
+    const catalog = probeCatalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'mic', at: at(2, 2) },
+      { type: 'add-device', def: 'pre', at: at(2, 3) },
+      xlr('xlr-unbalanced', ['d1', 'out'], ['d2', 'in']),
+      { type: 'add-probe', cable: 'c3' },
+    ]);
+    expect(single(read(catalog, document).readings).phantom).toBe(false);
   });
 
   it('la lecture suit le document : gain changé en amont, niveau changé sur la sonde en aval', () => {
@@ -315,25 +417,83 @@ describe('câble qui relie deux domaines', () => {
     expectReadingOfPort(reading, portOf(state, 'd2.out'));
   });
 
-  it('aucun des deux bouts ne porte de signal : « absent »', () => {
+  // Partie 8, point 14 : sans signal, l'unité est celle du port de l'extrémité 0.
+  it.each<[string, [[string, string], [string, string]], 'dBu' | 'dBFS']>([
+    [
+      'extrémité 0 analogique',
+      [
+        ['d3', 'in'],
+        ['d2', 'out'],
+      ],
+      'dBu',
+    ],
+    [
+      'extrémité 0 numérique',
+      [
+        ['d2', 'out'],
+        ['d3', 'in'],
+      ],
+      'dBFS',
+    ],
+  ])('aucun des deux bouts ne porte de signal, %s : « absent », unité %s', (_what, ends, unit) => {
     const catalog = l2Catalog();
-    const reading = single(
-      read(
-        catalog,
-        rig(
-          catalog,
-          [
-            ['d3', 'in'],
-            ['d2', 'out'],
-          ],
-          false,
-        ),
-      ).readings,
-    );
+    const reading = single(read(catalog, rig(catalog, ends, false)).readings);
     expect(reading.status).toBe('absent');
     expect(reading.peak).toBeNull();
     expect(reading.mean).toBeNull();
     expect(reading.signals).toEqual([]);
+    expect(reading.unit).toBe(unit);
+  });
+
+  // Partie 8, point 14 : si les deux extrémités portent un signal, la lecture est celle de
+  // l'extrémité 0. Erreur plausible : un câble coaxial entre la sortie analogique d'une source
+  // (+4 dBu à vide : rien ne la charge, le câble ne transporte rien) et la sortie numérique du
+  // convertisseur (-14,086 dBFS).
+  //   d1 : source ligne XLR ; d2 : convertisseur ; d3 : source ligne coaxiale ;
+  //   c4 : d1.out vers d2.in ; c5 : le câble coaxial, sondé.
+  function bothLive(catalog: Catalog, ends: [[string, string], [string, string]]): ProjectDocument {
+    return run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'line', at: at(1, 1) },
+      { type: 'add-device', def: 'adc', at: at(2, 1) },
+      { type: 'add-device', def: 'coax-src', at: at(3, 1) },
+      xlr('xlr', ['d1', 'out'], ['d2', 'in']),
+      xlr('bnc', ends[0], ends[1]),
+      { type: 'add-probe', cable: 'c5' },
+    ]);
+  }
+
+  it('les deux bouts portent un signal, extrémité 0 analogique : lecture en dBu, +4 dBu', () => {
+    const catalog = probeCatalog();
+    const { state, readings } = read(
+      catalog,
+      bothLive(catalog, [
+        ['d3', 'out'],
+        ['d2', 'out'],
+      ]),
+    );
+    const reading = single(readings);
+    expect(portOf(state, 'd2.out').status).not.toBe('absent');
+    expect(portOf(state, 'd3.out').status).not.toBe('absent');
+    expect(reading.unit).toBe('dBu');
+    expectLevel(reading.peak, 4, 'sortie analogique à vide');
+    expectReadingOfPort(reading, portOf(state, 'd3.out'));
+    expect(reading.signals.map((signal) => signal.origin)).toEqual(['d3']);
+  });
+
+  it('les deux bouts portent un signal, extrémité 0 numérique : lecture en dBFS, -14,086 dBFS', () => {
+    const catalog = probeCatalog();
+    const { state, readings } = read(
+      catalog,
+      bothLive(catalog, [
+        ['d2', 'out'],
+        ['d3', 'out'],
+      ]),
+    );
+    const reading = single(readings);
+    expect(reading.unit).toBe('dBFS');
+    expectLevel(reading.peak, 4 + 20 * Math.log10(10000 / 10100) - 18, 'sortie numérique');
+    expectReadingOfPort(reading, portOf(state, 'd2.out'));
+    expect(reading.signals.map((signal) => signal.origin)).toEqual(['d1']);
   });
 });
 

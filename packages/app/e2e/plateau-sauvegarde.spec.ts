@@ -10,6 +10,9 @@
 // Lectures retenues, signalées au chef de projet :
 // - la sauvegarde suit aussi une annulation et un rétablissement (sinon un rechargement ferait
 //   revenir ce qui vient d'être annulé) ;
+// - un fichier ou une sauvegarde que le contrôle de forme refuse (texte qui n'est pas du JSON,
+//   autre format, autre version) est signalé avec le motif « invalid-document », celui que le
+//   moteur donne à un document de format ou de version inattendus (contrat, partie 8.1, point 3) ;
 // - la confirmation du nouveau plateau suit la convention de la référence : le premier clic arme
 //   le bouton, qui affiche « Confirmer », le second exécute. Aucune boîte de dialogue du
 //   navigateur.
@@ -125,12 +128,105 @@ async function reopenWith(plateau: Plateau, text: string): Promise<Plateau> {
   return reloadPlateau(plateau);
 }
 
-// Message affiché sans code du moteur : une phrase visible et annoncée.
-async function expectNotice(plateau: Plateau): Promise<void> {
-  await expect(plateau.toast).toBeVisible();
-  await expect(plateau.toast).toHaveAttribute('role', 'status');
-  expect((await plateau.toast.innerText()).trim().length).toBeGreaterThan(10);
-}
+// Motif d'un document refusé pour sa forme (contrat, partie 8.1, point 3).
+const INVALID_DOCUMENT = 'invalid-document';
+
+// Micro en (4 ; 3) et entrée en (7 ; 3) : 3 m à couvrir. Le câble de 4 m suffirait, mais le câble
+// XLR n'existe qu'en 1 ; 2,5 ; 5 ; 10 ; 15 ; 20 et 30 m (contrat, partie 7.2) : « invalid-value »
+// (partie 8.1, point 7).
+const LENGTH_OUT_OF_LIST = handDocument({
+  seq: 3,
+  installation: {
+    devices: [
+      { id: 'd1', def: 'mic-dynamic-vocal', params: {} },
+      { id: 'd2', def: 'input-mic', params: {} },
+    ],
+    cables: [
+      {
+        id: 'c3',
+        def: 'xlr3-mf',
+        lengthM: 4,
+        ends: [
+          { device: 'd2', port: 'in' },
+          { device: 'd1', port: 'out' },
+        ],
+      },
+    ],
+    acousticSources: [],
+    placements: [],
+  },
+  layout: {
+    devices: { d1: { main: { xM: 4, yM: 3 } }, d2: { main: { xM: 7, yM: 3 } } },
+    sources: {},
+  },
+});
+
+// Documents de forme juste que le moteur refuse, avec le motif attendu (contrat, parties 2.1 et
+// 8.1, points 3 et 7). Ordre des contrôles : forme, références, valeurs, positions, branchements,
+// longueurs.
+const REFUSED_DOCUMENTS: { name: string; document: StoredDocument; code: string }[] = [
+  { name: 'un appareil hors du plan', document: OUT_OF_PLAN, code: 'out-of-plan' },
+  { name: 'un câble trop court', document: CABLE_TOO_SHORT, code: 'cable-too-short' },
+  {
+    name: 'une longueur de câble hors de la liste du modèle',
+    document: LENGTH_OUT_OF_LIST,
+    code: 'invalid-value',
+  },
+  {
+    name: 'un modèle absent du catalogue',
+    document: handDocument({
+      installation: {
+        devices: [{ id: 'd1', def: 'appareil-inconnu', params: {} }],
+        cables: [],
+        acousticSources: [],
+        placements: [],
+      },
+    }),
+    code: 'unknown-reference',
+  },
+  {
+    name: 'un plan inconnu',
+    document: handDocument({ plan: 'plan-inconnu' }),
+    code: 'unknown-reference',
+  },
+  {
+    // « seq » est le dernier numéro attribué : 0 ne couvre pas « d1 ».
+    name: 'un compteur trop bas',
+    document: handDocument({ seq: 0 }),
+    code: INVALID_DOCUMENT,
+  },
+  {
+    name: 'un appareil sans position',
+    document: handDocument({ layout: { devices: {}, sources: {} } }),
+    code: INVALID_DOCUMENT,
+  },
+  {
+    name: 'une position sans objet',
+    document: handDocument({
+      layout: {
+        devices: { d1: { main: { xM: 6, yM: 5 } } },
+        sources: { s7: { xM: 2, yM: 2 } },
+      },
+    }),
+    code: INVALID_DOCUMENT,
+  },
+  {
+    name: 'un identifiant en double',
+    document: handDocument({
+      seq: 2,
+      installation: {
+        devices: [
+          { id: 'd1', def: 'input-mic', params: {} },
+          { id: 'd1', def: 'amp-2ch', params: {} },
+        ],
+        cables: [],
+        acousticSources: [],
+        placements: [],
+      },
+    }),
+    code: INVALID_DOCUMENT,
+  },
+];
 
 test.describe('sauvegarde locale', () => {
   test('une action acceptée est écrite sous la clé du contrat, à la forme du document', async ({
@@ -255,7 +351,7 @@ test.describe('sauvegarde locale', () => {
       page.on('pageerror', (error) => pageErrors.push(error.message));
       const plateau = await reopenWith(await openPlateau(page), file.text);
 
-      await expectNotice(plateau);
+      await plateau.expectRefusal(INVALID_DOCUMENT);
       expect(await plateau.objectIds('device')).toEqual([]);
       await expect(plateau.undo).toBeDisabled();
       // Le plateau neuf est utilisable : la première pose porte le premier identifiant.
@@ -396,7 +492,7 @@ test.describe('import', () => {
       const before = await plateau.storedText();
 
       await importText(page, file.text, 'fichier.json');
-      await expectNotice(plateau);
+      await plateau.expectRefusal(INVALID_DOCUMENT);
       await expect(plateau.device(id)).toHaveAttribute('data-def', 'amp-2ch');
       expect(await plateau.storedText()).toBe(before);
       // Rien de plus à annuler que la pose.
@@ -406,27 +502,7 @@ test.describe('import', () => {
     });
   }
 
-  for (const refused of [
-    { name: 'un appareil hors du plan', document: OUT_OF_PLAN, code: 'out-of-plan' },
-    { name: 'un câble trop court', document: CABLE_TOO_SHORT, code: 'cable-too-short' },
-    {
-      name: 'un modèle absent du catalogue',
-      document: handDocument({
-        installation: {
-          devices: [{ id: 'd1', def: 'appareil-inconnu', params: {} }],
-          cables: [],
-          acousticSources: [],
-          placements: [],
-        },
-      }),
-      code: 'unknown-reference',
-    },
-    {
-      name: 'un plan inconnu',
-      document: handDocument({ plan: 'plan-inconnu' }),
-      code: 'unknown-reference',
-    },
-  ]) {
+  for (const refused of REFUSED_DOCUMENTS) {
     test(`un document refusé par le moteur (${refused.name}) laisse le plateau en place et affiche le motif`, async ({
       page,
     }) => {
@@ -445,7 +521,7 @@ test.describe('import', () => {
   test('après un refus, le même champ accepte un fichier valide', async ({ page }) => {
     const plateau = await openPlateau(page);
     await importText(page, 'ceci est un texte, pas un plateau');
-    await expectNotice(plateau);
+    await plateau.expectRefusal(INVALID_DOCUMENT);
     await importText(page, JSON.stringify(handDocument()));
     await expect(plateau.device('d1')).toHaveAttribute('data-def', 'input-mic');
   });

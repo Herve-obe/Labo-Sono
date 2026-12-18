@@ -19,6 +19,9 @@ import {
   tuneCriterionChain,
 } from './support/plateau';
 
+// La chaîne compte 33 gestes de souris, joués un à un : ces parcours sont plus longs que les autres.
+test.describe.configure({ timeout: 90_000 });
+
 test.describe('critère du lot L2 : la chaîne se câble à la souris seule', () => {
   test('la chaîne de D-041 est posée et câblée en 60 gestes au plus : signal aux bornes des deux enceintes, aucun défaut', async ({
     page,

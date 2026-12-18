@@ -81,6 +81,10 @@ async function expectVoiceLine(plateau: Plateau, line: VoiceLine): Promise<void>
   await expect(plateau.page.getByTestId(`aim-${line.microphone}`)).toBeVisible();
 }
 
+// Le parcours complet du plateau (pose, câblage, export, import, rechargement) est plus long que
+// les parcours du lot L1.
+test.describe.configure({ timeout: 60_000 });
+
 test.describe('fichier unique', () => {
   test('le dossier de sortie ne contient que labo-sono.html', () => {
     expectLocalBuild();

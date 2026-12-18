@@ -19,7 +19,9 @@ import {
   planSchema,
   plans,
   projectDocumentSchema,
+  referenceValueSchema,
   referenceValues,
+  sourceProfileSchema,
 } from '@labo-sono/content';
 import type { CableDef, EquipmentDef, PlanDef, ProjectDocument } from '@labo-sono/engine';
 
@@ -467,6 +469,112 @@ describe('equipmentSchema : « parts » et « linkLengthM »', () => {
     expect(accepts(equipmentSchema, { ...TWO_PARTS, linkLengthM })).toBe(false);
   });
 
+  // Contrat, partie 8, point 16 : « parts, quand il existe, compte au moins deux parties
+  // d'identifiants distincts ; chaque port de l'équipement appartient à une partie et une seule ;
+  // linkLengthM est alors obligatoire et strictement positif. Sans parts, linkLengthM est refusé.
+  // linkLengthM est une valeur chiffrée : elle est couverte par une hypothèse de chemin
+  // linkLengthM. »
+  describe('invariants des parties (partie 8, point 16)', () => {
+    // Boîtier de test à trois ports : un départ, sa sortie sur l'éclaté, et un second départ.
+    const THREE_PORTS: JsonObject = {
+      ...TWO_PARTS,
+      ports: [
+        wirePort('box-send-1', 'in'),
+        wirePort('fan-send-1', 'out'),
+        wirePort('box-send-2', 'in'),
+      ],
+      parts: [
+        { id: 'box', label: 'Boîtier', ports: ['box-send-1', 'box-send-2'] },
+        { id: 'fan', label: 'Éclaté', ports: ['fan-send-1'] },
+      ],
+    };
+
+    it('témoins : deux parties, puis trois, qui se partagent tous les ports', () => {
+      expect(accepts(equipmentSchema, TWO_PARTS)).toBe(true);
+      expect(accepts(equipmentSchema, THREE_PORTS)).toBe(true);
+      expect(
+        accepts(equipmentSchema, {
+          ...THREE_PORTS,
+          parts: [
+            { id: 'box', label: 'Boîtier', ports: ['box-send-1'] },
+            { id: 'fan', label: 'Éclaté', ports: ['fan-send-1'] },
+            { id: 'spare', label: 'Boîtier de secours', ports: ['box-send-2'] },
+          ],
+        }),
+      ).toBe(true);
+    });
+
+    it.each<[string, unknown]>([
+      ['aucune partie', []],
+      ['une seule partie', [{ id: 'box', label: 'Boîtier', ports: ['box-send-1', 'fan-send-1'] }]],
+      [
+        'deux parties de même identifiant',
+        [
+          { id: 'box', label: 'Boîtier', ports: ['box-send-1'] },
+          { id: 'box', label: 'Éclaté', ports: ['fan-send-1'] },
+        ],
+      ],
+      [
+        'un port qui appartient à deux parties',
+        [
+          { id: 'box', label: 'Boîtier', ports: ['box-send-1', 'fan-send-1'] },
+          { id: 'fan', label: 'Éclaté', ports: ['fan-send-1'] },
+        ],
+      ],
+    ])('refuse %s', (_what, parts) => {
+      expect(accepts(equipmentSchema, TWO_PARTS)).toBe(true);
+      expect(accepts(equipmentSchema, { ...TWO_PARTS, parts })).toBe(false);
+    });
+
+    it('refuse un port qui n’appartient à aucune partie', () => {
+      expect(accepts(equipmentSchema, THREE_PORTS)).toBe(true);
+      expect(
+        accepts(equipmentSchema, {
+          ...THREE_PORTS,
+          parts: [
+            { id: 'box', label: 'Boîtier', ports: ['box-send-1'] },
+            { id: 'fan', label: 'Éclaté', ports: ['fan-send-1'] },
+          ],
+        }),
+      ).toBe(false);
+    });
+
+    it('avec « parts », la longueur de la liaison est obligatoire', () => {
+      expect(accepts(equipmentSchema, TWO_PARTS)).toBe(true);
+      expect(
+        accepts(equipmentSchema, without({ ...TWO_PARTS, assumptions: [] }, 'linkLengthM')),
+      ).toBe(false);
+    });
+
+    it('la longueur de la liaison est strictement positive : 0 m est refusé, 0,5 m est accepté', () => {
+      expect(accepts(equipmentSchema, { ...TWO_PARTS, linkLengthM: 0.5 })).toBe(true);
+      expect(accepts(equipmentSchema, { ...TWO_PARTS, linkLengthM: 0 })).toBe(false);
+    });
+
+    it('sans « parts », la longueur de liaison est refusée', () => {
+      // Témoin : sans parties ni liaison, l'appareil est accepté.
+      expect(
+        accepts(
+          equipmentSchema,
+          without(without({ ...TWO_PARTS, assumptions: [] }, 'parts'), 'linkLengthM'),
+        ),
+      ).toBe(true);
+      expect(accepts(equipmentSchema, without(TWO_PARTS, 'parts'))).toBe(false);
+    });
+
+    it('la longueur de la liaison est une valeur chiffrée : sans hypothèse, elle est refusée', () => {
+      expect(accepts(equipmentSchema, TWO_PARTS)).toBe(true);
+      expect(accepts(equipmentSchema, { ...TWO_PARTS, assumptions: [] })).toBe(false);
+    });
+
+    it('dans les données, « linkLengthM » du boîtier de scène est couvert par une hypothèse de ce chemin', () => {
+      const item = listOf(readJson('equipment.json')).find(
+        (candidate) => candidate.id === 'stagebox-analog',
+      );
+      expect(listOf(item?.assumptions).map((entry) => entry.path)).toContain('linkLengthM');
+    });
+  });
+
   it('valide chaque équipement de data/equipment.json', () => {
     const file = listOf(readJson('equipment.json'));
     for (const item of file) {
@@ -499,6 +607,15 @@ describe('equipmentSchema : « parts » et « linkLengthM »', () => {
 // référence (quantity), et le schéma vérifie que le champ convient à cette grandeur : un niveau
 // maximal ne se rattache pas à un niveau nominal. »
 //
+// Contrat, partie 8, point 15 : « un rattachement vers une valeur chiffrée porte quantity, la clé
+// (key) d'une grandeur de la valeur de référence. Chaque grandeur de reference-values.json peut
+// porter fields, la liste des fins de chemin qu'elle admet (nominalLevel, mean.medium). Le schéma
+// vérifie que la grandeur existe, que la valeur et l'unité du champ lui sont égales, et que le
+// chemin du rattachement finit par l'une de ses fields ; une grandeur sans fields n'admet aucun
+// rattachement chiffré. Un rattachement vers un champ sans nombre (phantomSupplies.<rang>) ne
+// porte pas quantity. Données : line-levels.professional admet nominalLevel ;
+// line-levels.consumer admet nominalLevel et mean.medium. »
+//
 // Grandeurs de « line-levels » (PRD, conventions de l'en-tête) : « professional », +4 dBu ;
 // « consumer », -10 dBV. Ce sont deux niveaux nominaux.
 const ANALOG_IN: JsonObject = {
@@ -520,16 +637,20 @@ const ANALOG_OUT: JsonObject = {
   balanced: true,
 };
 
-// Étage de test dont la sortie déclare un niveau, rattaché à une grandeur de « line-levels ».
+const NOTE = 'Valeur de test.';
+
+function attachment(path: string, referenceValue: string, quantity?: string): JsonObject {
+  return quantity === undefined ? { path, referenceValue } : { path, referenceValue, quantity };
+}
+
+// Étage de test dont la sortie déclare un niveau, rattaché à une grandeur d'une valeur de référence
+// (« line-levels » sauf mention).
 function levelRig(
   field: 'nominalLevel' | 'maxLevel',
   level: JsonObject,
   quantity?: string,
+  referenceValue = 'line-levels',
 ): JsonObject {
-  const reference: JsonObject = { path: `ports.out.${field}`, referenceValue: 'line-levels' };
-  if (quantity !== undefined) {
-    reference.quantity = quantity;
-  }
   return {
     id: 'test-stage',
     family: 'processing',
@@ -541,8 +662,52 @@ function levelRig(
     generators: [],
     phantomSupplies: [],
     assumptions: [],
-    references: [reference],
+    references: [attachment(`ports.out.${field}`, referenceValue, quantity)],
   };
+}
+
+// Profil de source de test : une des trois plages est rattachée, le reste est couvert par des
+// hypothèses.
+function profileRig(
+  unit: 'dBu' | 'dBV' | 'dB SPL',
+  range: 'low' | 'medium' | 'high',
+  value: number,
+  referenceValue: string,
+  quantity?: string,
+): JsonObject {
+  // Les trois plages sont espacées de 10 dB ; la plage rattachée porte la valeur demandée.
+  const RANK = { low: 0, medium: 1, high: 2 } as const;
+  const low = value - 10 * RANK[range];
+  const mean = { low, medium: low + 10, high: low + 20 };
+  return {
+    id: 'test-source',
+    label: 'Source de test',
+    kind: unit === 'dB SPL' ? 'acoustic' : 'electric',
+    unit,
+    mean,
+    crestDb: 10,
+    assumptions: ['low', 'medium', 'high']
+      .filter((name) => name !== range)
+      .map((name) => ({ path: `mean.${name}`, note: NOTE }))
+      .concat([{ path: 'crestDb', note: NOTE }]),
+    references: [attachment(`mean.${range}`, referenceValue, quantity)],
+  };
+}
+
+function rawQuantities(id: string): JsonObject[] {
+  const found = listOf(readJson('reference-values.json')).find((value) => value.id === id);
+  if (found === undefined) {
+    throw new Error(`valeur de référence absente de reference-values.json : ${id}`);
+  }
+  return listOf(found.quantities);
+}
+
+function rawQuantity(id: string, key: string): JsonObject {
+  const found = rawQuantities(id).find((quantity) => quantity.key === key);
+  if (found === undefined) {
+    throw new Error(`grandeur absente : ${id}.${key}`);
+  }
+  return found;
 }
 
 // Valeurs chiffrées d'un équipement soumises à la règle de provenance (D-012, D-036) : champs des
@@ -584,8 +749,8 @@ const NEW_EQUIPMENT = [
   'splitter-active',
   'amp-2ch',
   'speaker-passive',
-  'speaker-active',
   'monitor-passive',
+  'speaker-active',
 ];
 
 function rawEquipment(id: string): JsonObject {
@@ -613,6 +778,78 @@ describe('règle D-012 resserrée : un rattachement nomme la grandeur visée', (
       unit: 'dBV',
     });
   });
+
+  // ------------------------------------------------------------------------------------------
+  // « fields » : les fins de chemin qu'une grandeur admet
+  // ------------------------------------------------------------------------------------------
+
+  describe('« fields » d’une grandeur (partie 8, point 15)', () => {
+    const REFERENCE: JsonObject = {
+      id: 'test-levels',
+      label: 'Niveaux de test',
+      text: '+4 dBu',
+      quantities: [{ key: 'professional', value: 4, unit: 'dBu' }],
+      source: { name: 'Définition' },
+      provenance: 'prd',
+    };
+    const withFields = (fields: unknown): JsonObject => ({
+      ...REFERENCE,
+      quantities: [{ key: 'professional', value: 4, unit: 'dBu', fields }],
+    });
+
+    it('referenceValueSchema accepte une grandeur sans « fields », comme au lot L1', () => {
+      expect(accepts(referenceValueSchema, REFERENCE)).toBe(true);
+    });
+
+    it('referenceValueSchema accepte une grandeur qui porte ses fins de chemin', () => {
+      expect(accepts(referenceValueSchema, withFields(['nominalLevel']))).toBe(true);
+      expect(accepts(referenceValueSchema, withFields(['nominalLevel', 'mean.medium']))).toBe(true);
+    });
+
+    it.each<[string, unknown]>([
+      ['un texte au lieu d’une liste', 'nominalLevel'],
+      ['une liste de nombres', [4]],
+    ])('referenceValueSchema refuse des « fields » mal formés : %s', (_what, fields) => {
+      expect(accepts(referenceValueSchema, withFields(fields))).toBe(false);
+    });
+
+    it('données : « line-levels.professional » admet « nominalLevel »', () => {
+      expect(rawQuantity('line-levels', 'professional').fields).toEqual(['nominalLevel']);
+    });
+
+    it('données : « line-levels.consumer » admet « nominalLevel » et « mean.medium »', () => {
+      expect(rawQuantity('line-levels', 'consumer').fields).toEqual([
+        'nominalLevel',
+        'mean.medium',
+      ]);
+    });
+
+    it('l’export « referenceValues » rend ces « fields »', () => {
+      const lineLevels = referenceValues.find((value) => value.id === 'line-levels');
+      const quantities = listOf(clone(lineLevels as unknown as JsonObject).quantities);
+      expect(quantities.map((quantity) => [quantity.key, quantity.fields])).toEqual([
+        ['professional', ['nominalLevel']],
+        ['consumer', ['nominalLevel', 'mean.medium']],
+      ]);
+    });
+
+    // Lecture la plus littérale du point 15 : il ne donne de « fields » qu'à ces deux grandeurs.
+    // Les tests de refus ci-dessous (« une grandeur sans fields ») s'appuient sur des grandeurs qui
+    // n'en portent pas : « alignment-level.analog », « reference-pressure.splAtOnePascal »,
+    // « phantom-power.nominal ». Signalé au chef de projet.
+    it('données : aucune autre grandeur ne porte de « fields »', () => {
+      const carriers = listOf(readJson('reference-values.json')).flatMap((value) =>
+        listOf(value.quantities)
+          .filter((quantity) => quantity.fields !== undefined)
+          .map((quantity) => `${String(value.id)}.${String(quantity.key)}`),
+      );
+      expect(carriers).toEqual(['line-levels.professional', 'line-levels.consumer']);
+    });
+  });
+
+  // ------------------------------------------------------------------------------------------
+  // Niveau d'un port
+  // ------------------------------------------------------------------------------------------
 
   it('un niveau nominal de +4 dBu se rattache à la grandeur « professional »', () => {
     expect(
@@ -648,9 +885,20 @@ describe('règle D-012 resserrée : un rattachement nomme la grandeur visée', (
     ).toBe(false);
   });
 
+  it.each([
+    ['17 dBu', { value: 17, unit: 'dBu' }],
+    ['+4 dBV : la valeur est juste, pas l’unité', { value: 4, unit: 'dBV' }],
+  ])('un niveau nominal de %s ne se rattache pas à « professional »', (_what, level) => {
+    expect(accepts(equipmentSchema, levelRig('nominalLevel', level, 'professional'))).toBe(false);
+  });
+
   it('une grandeur inconnue de la valeur de référence est refusée', () => {
     expect(
       accepts(equipmentSchema, levelRig('nominalLevel', { value: 4, unit: 'dBu' }, 'broadcast')),
+    ).toBe(false);
+    // « analog » existe, mais dans « alignment-level », pas dans « line-levels ».
+    expect(
+      accepts(equipmentSchema, levelRig('nominalLevel', { value: 4, unit: 'dBu' }, 'analog')),
     ).toBe(false);
   });
 
@@ -660,18 +908,174 @@ describe('règle D-012 resserrée : un rattachement nomme la grandeur visée', (
     );
   });
 
-  it('dans les données, chaque rattachement d’un niveau nomme une grandeur de sa valeur de référence', () => {
+  // « Une grandeur sans fields n'admet aucun rattachement chiffré. » La grandeur « analog » du
+  // niveau d'alignement vaut 0 dBu et ne porte pas de « fields » : valeur et unité sont égales,
+  // le rattachement est tout de même refusé.
+  it('une grandeur sans « fields » n’admet aucun rattachement chiffré, même de valeur et d’unité égales', () => {
+    expect(rawQuantity('alignment-level', 'analog')).toMatchObject({ value: 0, unit: 'dBu' });
+    expect(rawQuantity('alignment-level', 'analog').fields).toBeUndefined();
+    const rig = levelRig('nominalLevel', { value: 0, unit: 'dBu' }, 'analog', 'alignment-level');
+    expect(accepts(equipmentSchema, rig)).toBe(false);
+    // Témoin : la même donnée, couverte par une hypothèse, est acceptée.
+    expect(
+      accepts(equipmentSchema, {
+        ...rig,
+        references: [],
+        assumptions: [{ path: 'ports.out.nominalLevel', note: NOTE }],
+      }),
+    ).toBe(true);
+  });
+
+  // ------------------------------------------------------------------------------------------
+  // Niveau moyen d'un profil de source
+  // ------------------------------------------------------------------------------------------
+
+  describe('niveau moyen d’un profil de source', () => {
+    it('-10 dBV à l’effort moyen se rattache à « consumer », qui admet « mean.medium »', () => {
+      expect(
+        accepts(sourceProfileSchema, profileRig('dBV', 'medium', -10, 'line-levels', 'consumer')),
+      ).toBe(true);
+    });
+
+    it('sans grandeur nommée, le rattachement du niveau moyen est refusé', () => {
+      expect(accepts(sourceProfileSchema, profileRig('dBV', 'medium', -10, 'line-levels'))).toBe(
+        false,
+      );
+    });
+
+    // « professional » n'admet que « nominalLevel » : +4 dBu à l'effort moyen d'un profil ne s'y
+    // rattache pas, alors que valeur et unité sont égales.
+    it('+4 dBu à l’effort moyen ne se rattache pas à « professional », qui n’admet que « nominalLevel »', () => {
+      expect(
+        accepts(sourceProfileSchema, profileRig('dBu', 'medium', 4, 'line-levels', 'professional')),
+      ).toBe(false);
+    });
+
+    it.each(['low', 'high'] as const)(
+      '-10 dBV sur « mean.%s » ne se rattache pas à « consumer », qui admet « mean.medium »',
+      (range) => {
+        expect(
+          accepts(sourceProfileSchema, profileRig('dBV', range, -10, 'line-levels', 'consumer')),
+        ).toBe(false);
+      },
+    );
+
+    it.each([
+      ['-3 dBV', 'dBV', -3],
+      ['-10 dBu : la valeur est juste, pas l’unité', 'dBu', -10],
+    ] as const)('%s à l’effort moyen ne se rattache pas à « consumer »', (_what, unit, value) => {
+      expect(
+        accepts(sourceProfileSchema, profileRig(unit, 'medium', value, 'line-levels', 'consumer')),
+      ).toBe(false);
+    });
+
+    it('94 dB SPL ne se rattache pas à la pression de référence, grandeur sans « fields »', () => {
+      expect(rawQuantity('reference-pressure', 'splAtOnePascal')).toMatchObject({
+        value: 94,
+        unit: 'dB SPL',
+      });
+      expect(
+        accepts(
+          sourceProfileSchema,
+          profileRig('dB SPL', 'medium', 94, 'reference-pressure', 'splAtOnePascal'),
+        ),
+      ).toBe(false);
+    });
+  });
+
+  // ------------------------------------------------------------------------------------------
+  // Champ sans nombre
+  // ------------------------------------------------------------------------------------------
+
+  describe('champ sans nombre : alimentation fantôme', () => {
+    // Étage de test sans valeur chiffrée, qui fournit le 48 V à son entrée.
+    const supply = (reference: JsonObject): JsonObject => ({
+      id: 'test-stage',
+      family: 'processing',
+      label: 'Étage de test',
+      ports: [ANALOG_IN, ANALOG_OUT],
+      params: [{ id: 'phantom', label: '48 V', kind: 'boolean', default: false }],
+      behavior: 'test-stage',
+      paths: [{ from: 'in', to: 'out', coupling: 'active', stages: [] }],
+      generators: [],
+      phantomSupplies: [{ ports: ['in'], when: { param: 'phantom' } }],
+      assumptions: [],
+      references: [reference],
+    });
+
+    it('« phantomSupplies.0 » se rattache à « phantom-power » sans nommer de grandeur', () => {
+      expect(
+        accepts(equipmentSchema, supply(attachment('phantomSupplies.0', 'phantom-power'))),
+      ).toBe(true);
+    });
+
+    // « Un rattachement vers un champ sans nombre ne porte pas quantity » : lu comme une règle,
+    // pendant de « un rattachement vers une valeur chiffrée porte quantity ». Signalé.
+    it('« phantomSupplies.0 » ne porte pas de grandeur : avec « quantity », il est refusé', () => {
+      expect(
+        accepts(
+          equipmentSchema,
+          supply(attachment('phantomSupplies.0', 'phantom-power', 'nominal')),
+        ),
+      ).toBe(false);
+    });
+  });
+
+  // ------------------------------------------------------------------------------------------
+  // Données
+  // ------------------------------------------------------------------------------------------
+
+  // « Les rattachements du lot L1 reçoivent leur quantity. »
+  it.each([
+    ['input-mic', 'ports.out.nominalLevel', 'professional'],
+    ['input-line', 'ports.out.nominalLevel', 'professional'],
+  ])('données du lot L1 : %s, « %s » nomme la grandeur « %s »', (id, path, quantity) => {
+    expect(referenceOf(rawEquipment(id), path)).toEqual({
+      path,
+      referenceValue: 'line-levels',
+      quantity,
+    });
+  });
+
+  it('données du lot L1 : le niveau moyen du lecteur nomme la grandeur « consumer »', () => {
+    const profile = listOf(readJson('source-profiles.json')).find(
+      (candidate) => candidate.id === 'line-player',
+    );
+    expect(listOf(profile?.references)).toEqual([
+      { path: 'mean.medium', referenceValue: 'line-levels', quantity: 'consumer' },
+    ]);
+  });
+
+  it('données du lot L1 : le 48 V de l’entrée micro reste rattaché sans grandeur', () => {
+    expect(referenceOf(rawEquipment('input-mic'), 'phantomSupplies.0')).toEqual({
+      path: 'phantomSupplies.0',
+      referenceValue: 'phantom-power',
+    });
+  });
+
+  it('dans les données, chaque rattachement chiffré nomme une grandeur qui admet la fin de son chemin', () => {
     let checked = 0;
-    for (const item of listOf(readJson('equipment.json'))) {
+    const items = [
+      ...listOf(readJson('equipment.json')),
+      ...listOf(readJson('source-profiles.json')),
+    ];
+    for (const item of items) {
       for (const entry of listOf(item.references)) {
-        if (!/^ports\.[a-z0-9-]+\.(nominalLevel|maxLevel)$/.test(String(entry.path))) {
+        const path = String(entry.path);
+        const what = `${String(item.id)} : ${path}`;
+        if (/^phantomSupplies\.\d+$/.test(path)) {
+          expect(entry.quantity, what).toBeUndefined();
           continue;
         }
-        const target = referenceValues.find((value) => value.id === entry.referenceValue);
-        const keys = listOf(clone(target as unknown as JsonObject).quantities).map(
-          (quantity) => quantity.key,
+        const quantity = rawQuantities(String(entry.referenceValue)).find(
+          (candidate) => candidate.key === entry.quantity,
         );
-        expect(keys, `${String(item.id)} : ${String(entry.path)}`).toContain(entry.quantity);
+        expect(quantity, what).toBeDefined();
+        const fields = Array.isArray(quantity?.fields) ? quantity.fields.map(String) : [];
+        expect(
+          fields.some((field) => path === field || path.endsWith(`.${field}`)),
+          `${what} : fins de chemin admises ${JSON.stringify(fields)}`,
+        ).toBe(true);
         checked += 1;
       }
     }

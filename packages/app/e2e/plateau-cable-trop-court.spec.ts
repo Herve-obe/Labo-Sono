@@ -90,9 +90,9 @@ test.describe('câble trop court au déplacement', () => {
     // 2 m plus loin : 7 m à couvrir pour 5 m de câble.
     await plateau.dragBy(plateau.device(input), { xM: 2, yM: 0 });
     const message = await plateau.expectRefusal('cable-too-short');
-    // « Le message nomme le câble et sa longueur. »
-    expect(message).toMatch(/câble/i);
-    expect(message).toMatch(/\b5 m\b/);
+    // « Le message nomme le câble et sa longueur » : par le libellé du modèle et la longueur, sans
+    // identifiant interne (contrat, partie 8.1, point 8).
+    expect(message).toContain('Câble XLR 3 points de 5 m');
 
     // Le document n'a pas changé, et le symbole est revenu à sa place.
     expect(await plateau.storedText()).toBe(saved);

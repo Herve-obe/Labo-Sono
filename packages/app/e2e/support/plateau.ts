@@ -487,6 +487,10 @@ export class Plateau {
     // Une phrase en français, pas le code seul.
     expect(text.length).toBeGreaterThan(10);
     expect(text).not.toBe(code);
+    // « Aucun identifiant interne dans un message » (contrat, partie 8.1, point 8) : ni « c4 », ni
+    // « d2 », ni le code du refus.
+    expect(text).not.toMatch(/\b[dcsp]\d+\b/);
+    expect(text).not.toContain(code);
     return text;
   }
 

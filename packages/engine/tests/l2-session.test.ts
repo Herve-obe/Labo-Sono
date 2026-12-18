@@ -1,11 +1,12 @@
 // Tests d'acceptation du lot L2 : session et protocole du Web Worker (contrat du lot L2, partie
-// 2.9).
+// 2.9, et partie 8, point 10).
 //
 // Le moteur reste sans mémoire : la session est une valeur, rendue par reduceSession et redonnée à
 // l'appel suivant, comme le fera le Worker.
 import { describe, expect, it } from 'vitest';
 import {
   evaluate,
+  handleRequest,
   listCables,
   readProbes,
   reduceSession,
@@ -137,6 +138,58 @@ describe('« open-session »', () => {
     expect(session.history.past).toEqual([]);
   });
 
+  // Partie 8, point 3 : un format inattendu porte le motif « invalid-document ».
+  it('avec un document d’un autre format : document neuf, refus « invalid-document »', () => {
+    const catalog = l2Catalog();
+    const invalid = { ...clone(baseDocument(catalog)), format: 'autre-format' };
+    const { response } = open(catalog, invalid as unknown as ProjectDocument, 'hall');
+    expect(response.document).toEqual(emptyDocument('hall'));
+    expect(response.rejection?.code).toBe('invalid-document');
+    expectFrenchSentence(response.rejection?.message, 'open-session');
+  });
+
+  // Partie 8, point 10 : plan inconnu, réponse « error », session inchangée.
+  it('avec un plan inconnu, sans session : réponse « error » en français, toujours aucune session', () => {
+    const catalog = l2Catalog();
+    const result = reduceSession(null, {
+      id: 7,
+      type: 'open-session',
+      catalog,
+      document: null,
+      plan: 'stadium',
+    });
+    expect(result.session).toBeNull();
+    expect(result.response.id).toBe(7);
+    expect(result.response.type).toBe('error');
+    if (result.response.type !== 'error') {
+      throw new Error('réponse « error » attendue');
+    }
+    expect(Object.keys(result.response).sort()).toEqual(['id', 'message', 'type']);
+    expect(result.response.message.trim().length).toBeGreaterThan(0);
+    expect(result.response.message).not.toMatch(ENGLISH_WORDS);
+  });
+
+  it('avec un plan inconnu, par-dessus une session : réponse « error », la session reste telle quelle', () => {
+    const catalog = l2Catalog();
+    const first = played(catalog);
+    const before = JSON.stringify(first.session);
+    const result = reduceSession(first.session, {
+      id: 8,
+      type: 'open-session',
+      catalog,
+      document: null,
+      plan: 'stadium',
+    });
+    expect(result.response.type).toBe('error');
+    expect(result.session).toEqual(first.session);
+    expect(JSON.stringify(result.session)).toBe(before);
+    // La session d'avant répond toujours.
+    if (result.session === null) {
+      throw new Error('la session d’avant est attendue');
+    }
+    expect(send(result.session, { id: 9, type: 'undo' }).response.canRedo).toBe(true);
+  });
+
   it('ouvrir une session par-dessus une autre repart de zéro', () => {
     const catalog = l2Catalog();
     const first = played(catalog);
@@ -231,6 +284,44 @@ describe('« dispatch »', () => {
     // Un seul « annuler » ramène au document d'avant le geste.
     const undone = send(moved.session, { id: 3, type: 'undo' });
     expect(undone.response.document).toEqual(before.response.document);
+  });
+
+  // Partie 8, point 9 : « undo » et « redo » remettent la clé à null.
+  it('après annuler puis rétablir, la même clé de fusion ouvre une nouvelle entrée', () => {
+    const catalog = l2Catalog();
+    const before = played(catalog);
+    const gain = (value: number): Action => ({
+      type: 'set-param',
+      device: 'd2',
+      param: 'gain',
+      value,
+    });
+    const first = dispatch(dispatch(before, gain(10), 'gain:d2'), gain(11), 'gain:d2');
+    const undone = send(first.session, { id: 3, type: 'undo' });
+    expect(undone.session.history.mergeKey).toBeNull();
+    const redone = send(undone.session, { id: 4, type: 'redo' });
+    expect(redone.session.history.mergeKey).toBeNull();
+    expect(redone.response.document).toEqual(first.response.document);
+    const second = dispatch(redone, gain(20), 'gain:d2');
+    expect(second.session.history.past).toHaveLength(before.session.history.past.length + 2);
+    // Un « annuler » ramène au gain de 11 dB, pas au document d'avant le premier geste.
+    expect(send(second.session, { id: 5, type: 'undo' }).response.document).toEqual(
+      first.response.document,
+    );
+  });
+
+  it('une action sans effet ne fait pas d’entrée dans l’historique', () => {
+    const catalog = l2Catalog();
+    const before = played(catalog);
+    // Le préampli d2 est déjà en (5 ; 6).
+    const after = dispatch(before, {
+      type: 'move-device',
+      device: 'd2',
+      part: 'main',
+      to: at(5, 6),
+    });
+    expect(after.response.rejection).toBeNull();
+    expect(after.session.history).toEqual(before.session.history);
   });
 
   it('sans clé de fusion, chaque action fait son entrée', () => {
@@ -360,19 +451,90 @@ describe('sans session ouverte', () => {
     expect(result.response.message.trim().length).toBeGreaterThan(0);
     expect(result.response.message).not.toMatch(ENGLISH_WORDS);
   });
+});
 
-  // Les requêtes du lot L1 font partie de EngineRequest : reduceSession y répond comme
-  // handleRequest, et laisse la session telle quelle.
-  it('« ping » reçoit « pong », avec ou sans session, sans toucher à la session', () => {
-    const none = reduceSession(null, { id: 31, type: 'ping' });
-    expect(none.session).toBeNull();
-    expect(none.response.type).toBe('pong');
+// Partie 8, point 10 : « ping », « evaluate » et « check-connection » sont traitées comme par
+// handleRequest, et laissent la session telle quelle.
+describe('requêtes du lot L1', () => {
+  function l1Requests(catalog: Catalog): EngineRequest[] {
+    const installation = baseDocument(catalog).installation;
+    return [
+      { id: 31, type: 'ping' },
+      { id: 32, type: 'evaluate', catalog, installation },
+      {
+        id: 33,
+        type: 'check-connection',
+        catalog,
+        installation,
+        // d5.out (boîte de direct) vers d2.in (préampli) : d2.in porte déjà le câble c6.
+        cable: {
+          id: 'essai',
+          def: 'xlr',
+          lengthM: 10,
+          ends: [
+            { device: 'd5', port: 'out' },
+            { device: 'd2', port: 'in' },
+          ],
+        },
+      },
+      // Requête « evaluate » mal formée : handleRequest répond « error ».
+      {
+        id: 34,
+        type: 'evaluate',
+        catalog,
+        installation: null as unknown as ProjectDocument['installation'],
+      },
+    ];
+  }
+
+  it('sans session : même réponse que handleRequest, toujours aucune session', () => {
     const catalog = l2Catalog();
-    const step = played(catalog);
-    const withSession = reduceSession(step.session, { id: 32, type: 'ping' });
-    expect(withSession.response.type).toBe('pong');
-    expect(withSession.response.id).toBe(32);
-    expect(withSession.session).toEqual(step.session);
+    const types: string[] = [];
+    for (const request of l1Requests(catalog)) {
+      const result = reduceSession(null, request);
+      expect(result.session, request.type).toBeNull();
+      expect(result.response, request.type).toEqual(handleRequest(request));
+      types.push(result.response.type);
+    }
+    expect(types).toEqual(['pong', 'state', 'connection', 'error']);
+  });
+
+  it('avec une session : même réponse que handleRequest, la session reste telle quelle', () => {
+    const catalog = l2Catalog();
+    // La session porte un autre plateau que les requêtes : seules les données de la requête sont
+    // lues.
+    const step = dispatch(open(catalog), { type: 'add-device', def: 'spk', at: at(4, 4) });
+    const before = JSON.stringify(step.session);
+    for (const request of l1Requests(catalog)) {
+      const result = reduceSession(step.session, request);
+      expect(result.response, request.type).toEqual(handleRequest(request));
+      expect(result.response.id).toBe(request.id);
+      expect(result.session, request.type).toEqual(step.session);
+      expect(JSON.stringify(result.session), request.type).toBe(before);
+    }
+  });
+
+  it('« evaluate » rend l’état de l’installation de la requête ; « check-connection » son refus', () => {
+    const catalog = l2Catalog();
+    const [, evaluateRequest, checkRequest] = l1Requests(catalog);
+    if (evaluateRequest === undefined || checkRequest === undefined) {
+      throw new Error('requêtes attendues');
+    }
+    const state = reduceSession(null, evaluateRequest).response;
+    expect(state).toEqual({
+      id: 32,
+      type: 'state',
+      state: evaluate(catalog, baseDocument(catalog).installation),
+    });
+    const connection = reduceSession(null, checkRequest).response;
+    if (connection.type !== 'connection') {
+      throw new Error('réponse « connection » attendue');
+    }
+    expect(connection.result.ok).toBe(false);
+    if (connection.result.ok) {
+      throw new Error('refus attendu');
+    }
+    expect(connection.result.reason).toBe('port-occupied');
   });
 });
 
