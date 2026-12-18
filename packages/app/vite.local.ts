@@ -112,7 +112,7 @@ export function localConfig(): UserConfig {
       modulePreload: false,
       // Le dossier public (icônes, robots.txt) n'est pas copié : un seul fichier en sortie.
       copyPublicDir: false,
-      // Un seul script : les imports dynamiques (banc d'essai) y sont intégrés.
+      // Un seul script : un import dynamique éventuel y est intégré.
       rolldownOptions: { output: { codeSplitting: false } },
     },
   };

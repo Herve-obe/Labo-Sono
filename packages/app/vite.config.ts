@@ -28,10 +28,10 @@ const pwaConfig = defineConfig({
     react(),
     VitePWA({
       strategies: 'generateSW',
-      // Mise à jour automatique : le nouveau service worker prend la main sans attendre
-      // (skipWaiting et clientsClaim sont alors activés par le greffon). L'enregistrement est
-      // fait par l'application, avec le module virtuel du greffon (src/pwa/offline.ts).
-      registerType: 'autoUpdate',
+      // Mise à jour proposée, jamais imposée (contrat du lot L2, partie 4.1) : un nouveau service
+      // worker s'installe puis attend le clic sur « Mettre à jour maintenant ». L'enregistrement
+      // et le bandeau sont faits par l'application (src/pwa/offline.ts).
+      registerType: 'prompt',
       // Les icônes sont déjà couvertes par globPatterns : pas de seconde inscription au cache.
       includeManifestIcons: false,
       manifest: {
@@ -66,6 +66,11 @@ const pwaConfig = defineConfig({
         // des aperçus (apercu/<branche>/), qui ont chacun le leur.
         navigateFallback: null,
         cleanupOutdatedCaches: true,
+        // Le service worker prend le contrôle de la page dès sa première activation : la
+        // première visite est disponible hors ligne sans rechargement. Une version suivante,
+        // elle, attend (skipWaiting reste désactivé).
+        clientsClaim: true,
+        skipWaiting: false,
       },
     }),
   ],

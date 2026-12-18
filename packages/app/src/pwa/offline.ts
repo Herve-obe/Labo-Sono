@@ -5,12 +5,19 @@
 // qu'après la mise en cache) et qu'il contrôle la page. Un contrôleur quelconque ne suffit pas :
 // le service worker du site principal contrôle un court instant la page d'un aperçu de branche,
 // sans rien mettre en cache pour elle (voir scope.ts).
+//
+// Mise à jour (contrat du lot L2, partie 4.1 ; clôt O-6) : la PWA ne se recharge plus seule. Un
+// nouveau service worker s'installe puis attend ; l'interface le propose par un bandeau, et seul
+// le clic sur « Mettre à jour maintenant » le met en service et recharge la page.
 import { registerSW } from 'virtual:pwa-register';
 import { useAppStore } from '../store/appStore';
 import { isOwnScope } from './scope';
 
+// Message compris par le service worker produit par Workbox : il cesse d'attendre.
+const SKIP_WAITING_MESSAGE = { type: 'SKIP_WAITING' };
+
 export function watchOfflineAvailability(): void {
-  const { setOfflineState } = useAppStore.getState();
+  const { setOfflineState, offerUpdate } = useAppStore.getState();
 
   if (!('serviceWorker' in navigator)) {
     setOfflineState('unsupported');
@@ -67,12 +74,61 @@ export function watchOfflineAvailability(): void {
     update();
   };
 
+  // Met en service la version qui attend, puis recharge la page quand elle a pris la main.
+  // Appelée par le seul clic sur « Mettre à jour maintenant ».
+  const applyUpdate = (registration: ServiceWorkerRegistration): void => {
+    const { waiting } = registration;
+    if (waiting === null) {
+      // Plus rien n'attend (la version a été mise en service depuis un autre onglet).
+      location.reload();
+      return;
+    }
+    let reloading = false;
+    const reload = (): void => {
+      if (!reloading) {
+        reloading = true;
+        location.reload();
+      }
+    };
+    container.addEventListener('controllerchange', reload);
+    waiting.addEventListener('statechange', () => {
+      if (waiting.state === 'activated') {
+        reload();
+      }
+    });
+    waiting.postMessage(SKIP_WAITING_MESSAGE);
+  };
+
+  // Propose la mise à jour quand un service worker installé attend alors qu'un autre contrôle
+  // déjà la page. À la première visite, aucun ne la contrôle : ce n'est pas une mise à jour.
+  const watchUpdates = (registration: ServiceWorkerRegistration): void => {
+    const offerIfWaiting = (): void => {
+      const { waiting } = registration;
+      if (waiting !== null && waiting.state === 'installed' && container.controller !== null) {
+        offerUpdate(() => {
+          applyUpdate(registration);
+        });
+      }
+    };
+    const track = (worker: ServiceWorker | null): void => {
+      worker?.addEventListener('statechange', offerIfWaiting);
+    };
+    registration.addEventListener('updatefound', () => {
+      track(registration.installing);
+      offerIfWaiting();
+    });
+    track(registration.installing);
+    // Version installée pendant une visite précédente et remise à plus tard.
+    offerIfWaiting();
+  };
+
   const followIfOwn = (registration: ServiceWorkerRegistration | undefined): void => {
     if (
       registration !== undefined &&
       isOwnScope(registration.scope, import.meta.env.BASE_URL, location.origin)
     ) {
       follow(registration);
+      watchUpdates(registration);
     } else {
       fail();
     }
@@ -89,8 +145,9 @@ export function watchOfflineAvailability(): void {
       .catch(fail);
   };
 
-  // Enregistrement et mise à jour automatique (module virtuel de vite-plugin-pwa). L'état de
-  // départ est « pending ». Les deux issues sont traitées : aucune promesse ne reste sans suite.
+  // Enregistrement par le module virtuel de vite-plugin-pwa, en mode « prompt » : il ne recharge
+  // jamais la page de lui-même. L'état de départ est « pending ». Les deux issues sont traitées :
+  // aucune promesse ne reste sans suite.
   registerSW({
     immediate: true,
     onRegisteredSW: (_scriptUrl, registration) => {

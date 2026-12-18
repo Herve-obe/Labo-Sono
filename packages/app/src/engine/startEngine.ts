@@ -12,6 +12,11 @@ export function startEngine(): EngineClient {
   const { setEngineStatus } = useAppStore.getState();
   const client = createEngineClient();
   engine = client;
+  // Panne du Worker, au démarrage ou plus tard : la barre d'état le dit (contrat du lot L2,
+  // partie 4.1). L'interface reste affichée avec ce qu'elle montrait.
+  client.onFailure((error) => {
+    setEngineStatus({ state: 'error', message: error.message });
+  });
   client.send({ type: 'ping' }).then(
     (response) => {
       if (response.type === 'pong') {

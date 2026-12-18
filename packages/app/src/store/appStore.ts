@@ -18,15 +18,30 @@ export type EngineStatus =
 // fichier, sans service worker, qui fonctionne sans Internet par nature (contrat du lot L1).
 export type OfflineState = 'pending' | 'ready' | 'unsupported' | 'error' | 'local';
 
+// Mise à jour de la PWA (contrat du lot L2, partie 4.1) : aucune, ou prête et proposée. Une
+// mise à jour remise à plus tard est proposée de nouveau à la prochaine ouverture.
+export type UpdateState = 'none' | 'available';
+
+// Fonction qui applique la mise à jour proposée (donnée par src/pwa/offline.ts). Elle n'est pas
+// un état affiché : elle reste hors du magasin.
+let applyOfferedUpdate: (() => void) | null = null;
+
 interface AppState {
   activeView: ViewId;
   theme: ThemeChoice;
   engine: EngineStatus;
   offline: OfflineState;
+  update: UpdateState;
   showView: (view: ViewId) => void;
   chooseTheme: (theme: ThemeChoice) => void;
   setEngineStatus: (engine: EngineStatus) => void;
   setOfflineState: (offline: OfflineState) => void;
+  // Une nouvelle version est prête : « apply » la met en service et recharge la page.
+  offerUpdate: (apply: () => void) => void;
+  // « Mettre à jour maintenant » : seul geste qui recharge la page.
+  applyUpdate: () => void;
+  // « Plus tard » : le bandeau se ferme, rien n'est rechargé.
+  dismissUpdate: () => void;
 }
 
 export const useAppStore = create<AppState>()((set) => ({
@@ -34,6 +49,7 @@ export const useAppStore = create<AppState>()((set) => ({
   theme: readStoredTheme(),
   engine: { state: 'starting' },
   offline: 'pending',
+  update: 'none',
   showView: (activeView) => set({ activeView }),
   chooseTheme: (theme) => {
     applyTheme(theme);
@@ -42,4 +58,12 @@ export const useAppStore = create<AppState>()((set) => ({
   },
   setEngineStatus: (engine) => set({ engine }),
   setOfflineState: (offline) => set({ offline }),
+  offerUpdate: (apply) => {
+    applyOfferedUpdate = apply;
+    set({ update: 'available' });
+  },
+  applyUpdate: () => {
+    applyOfferedUpdate?.();
+  },
+  dismissUpdate: () => set({ update: 'none' }),
 }));
