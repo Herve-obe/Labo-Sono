@@ -1,8 +1,10 @@
-// Défauts électriques (PRD, section 4 ; contrat du lot L1, partie 2.6).
+// Défauts électriques (PRD, section 4 ; contrat du lot L1, partie 2.6 ; contrat du lot L2, partie
+// 2.7, pour les règles revues par D-041).
 //
 // Chaque défaut trouvé donne un rapport, qui cite les ports qui le portent. Les défauts de câblage
 // (niveau inadapté, impédance, sorties en parallèle, liaison asymétrique) se lisent dans la
-// structure de l'installation : ils existent même quand la source est muette.
+// structure de l'installation : ils existent même quand la source est muette. Il en va de même de
+// l'avertissement « source chargée ».
 import type { FaultCode, FaultReport, PortRef, SignalKind } from './domain';
 import { FAULT_CODES } from './domain';
 import { formatNumber } from './errors';
@@ -96,9 +98,23 @@ function levelMismatches(model: Model, networks: Networks): Finding[] {
   return findings;
 }
 
-function impedanceFaults(model: Model, networks: Networks): Finding[] {
-  const ratio = model.settings.minLoadToSourceRatio;
-  const findings: Finding[] = [];
+// Charge d'une source, jugée par rapport à son impédance (contrat du lot L2, partie 2.7 ; D-041,
+// réponse 3 ; D-042). Deux seuils, lus dans les réglages :
+//   - sous « impedanceFaultRatio » : défaut « impedance » (à 0, jamais) ;
+//   - de ce rapport, compris, à « minLoadToSourceRatio », exclu : avertissement « source chargée ».
+// Le défaut et l'avertissement ne se cumulent pas. Les deux sont portés par la sortie et par les
+// entrées du réseau.
+interface LoadFindings {
+  faults: Finding[];
+  // Rangs des ports qui portent l'avertissement « loaded-source ».
+  warned: Set<number>;
+}
+
+function loadFindings(model: Model, networks: Networks): LoadFindings {
+  const warningRatio = model.settings.minLoadToSourceRatio;
+  const faultRatio = model.settings.impedanceFaultRatio;
+  const faults: Finding[] = [];
+  const warned = new Set<number>();
   for (const network of networks.list) {
     const [source, ...others] = network.sources;
     // Le critère ne vaut que pour un réseau à une seule source.
@@ -106,26 +122,50 @@ function impedanceFaults(model: Model, networks: Networks): Finding[] {
       continue;
     }
     const port = model.ports[source];
+    // Charge totale vue par la sortie, entrées passives comprises (partie 8, point 12).
     const loadOhm = networks.driveOfSource.get(source)?.loadOhm ?? null;
     const sourceOhm = port === undefined ? null : impedanceOf(port);
-    if (loadOhm === null || sourceOhm === null || !(loadOhm < ratio * sourceOhm)) {
+    if (loadOhm === null || sourceOhm === null) {
       continue;
     }
-    findings.push({
-      code: 'impedance',
-      // Porté par la sortie et par les entrées du réseau.
-      ports: [source, ...network.loads],
-      message: `Impédance inadaptée : la charge vue par la source (${formatNumber(loadOhm)} Ω) est inférieure à ${formatNumber(ratio)} fois son impédance (${formatNumber(sourceOhm)} Ω).`,
-    });
+    // Porté par la sortie et par les entrées du réseau.
+    const ports = [source, ...network.loads];
+    if (loadOhm < faultRatio * sourceOhm) {
+      faults.push({
+        code: 'impedance',
+        ports,
+        message: `Impédance inadaptée : la charge vue par la source (${formatNumber(loadOhm)} Ω) est inférieure à ${formatNumber(faultRatio)} fois son impédance (${formatNumber(sourceOhm)} Ω).`,
+      });
+    } else if (loadOhm < warningRatio * sourceOhm) {
+      for (const index of ports) {
+        warned.add(index);
+      }
+    }
   }
-  return findings;
+  return { faults, warned };
 }
 
-function phantomFaults(model: Model, phantom: readonly boolean[]): Finding[] {
+// Une sortie qui exige le 48 V n'est signalée que si elle est reliée à une entrée (D-041, réponse
+// 5) : son réseau contient un port de sens « in » ou « bidir » d'un autre appareil, entrée d'un
+// appareil passif comprise (contrat du lot L2, partie 8, point 11).
+function reachesAnotherInput(model: Model, networks: Networks, port: ModelPort): boolean {
+  const network = networks.networkOfPort[port.index];
+  if (network === null || network === undefined) {
+    return false;
+  }
+  return network.ports.some((index) => {
+    const other = model.ports[index];
+    return (
+      other !== undefined && other.deviceIndex !== port.deviceIndex && other.def.direction !== 'out'
+    );
+  });
+}
+
+function phantomFaults(model: Model, networks: Networks, phantom: readonly boolean[]): Finding[] {
   const findings: Finding[] = [];
   for (const port of model.ports) {
     const powered = phantom[port.index] === true;
-    if (port.def.phantom === 'required' && !powered) {
+    if (port.def.phantom === 'required' && !powered && reachesAnotherInput(model, networks, port)) {
       findings.push({
         code: 'phantom-missing',
         ports: [port.index],
@@ -217,6 +257,8 @@ function compareRanks(a: readonly number[], b: readonly number[]): number {
 export interface Faults {
   // Défauts de chaque port, dans l'ordre de FAULT_CODES, sans doublon.
   byPort: FaultCode[][];
+  // Ports qui portent l'avertissement « source chargée ».
+  loadedSource: boolean[];
   // Rapports, dans l'ordre de FAULT_CODES, puis du rang du premier port concerné.
   reports: FaultReport[];
 }
@@ -229,10 +271,11 @@ export function findFaults(
   phantom: readonly boolean[],
   strongest: readonly (Arrival | null)[],
 ): Faults {
+  const load = loadFindings(model, networks);
   const findings: Finding[] = [
     ...levelMismatches(model, networks),
-    ...impedanceFaults(model, networks),
-    ...phantomFaults(model, phantom),
+    ...load.faults,
+    ...phantomFaults(model, networks, phantom),
     ...unbalancedLongFaults(model),
     ...polarityFaults(strongest),
     ...parallelOutputFaults(networks),
@@ -261,6 +304,7 @@ export function findFaults(
   }
   return {
     byPort: carried.map((codes) => FAULT_CODES.filter((code) => codes.has(code))),
+    loadedSource: model.ports.map((port) => load.warned.has(port.index)),
     reports,
   };
 }

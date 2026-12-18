@@ -814,6 +814,8 @@ describe('schémas étendus : ports et câbles', () => {
     expect(accepts(portSchema, micPort())).toBe(true);
   });
 
+  // Lot L2 (contrat du lot L2, parties 2.2 et 3, point 1) : « lengthsM » est obligatoire sur un
+  // câble ; l'exemple reçoit les longueurs du câble USB du catalogue (partie 7.2).
   it.each(USB_CONNECTORS)('portSchema et cableSchema acceptent le connecteur %s', (connector) => {
     expect(
       accepts(portSchema, {
@@ -830,10 +832,13 @@ describe('schémas étendus : ports et câbles', () => {
         label: 'Câble USB de test',
         ends: [{ connector }, { connector }],
         balanced: false,
+        lengthsM: [1, 2, 3],
       }),
     ).toBe(true);
   });
 
+  // Lot L2 (contrat du lot L2, parties 2.2 et 3, point 1) : l'exemple porte « lengthsM », devenu
+  // obligatoire ; le refus du texte ne vient ainsi que de « invertsPolarity ».
   it('cableSchema accepte « invertsPolarity », vrai ou faux, et refuse un texte', () => {
     const cable = {
       id: 'test-crossed',
@@ -843,6 +848,7 @@ describe('schémas étendus : ports et câbles', () => {
         { connector: 'xlr3', gender: 'male' },
       ],
       balanced: true,
+      lengthsM: [1, 5, 10],
     };
     expect(accepts(cableSchema, cable)).toBe(true);
     expect(accepts(cableSchema, { ...cable, invertsPolarity: true })).toBe(true);

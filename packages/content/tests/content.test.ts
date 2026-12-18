@@ -574,6 +574,9 @@ const FULL_PORT_ASSUMPTIONS: JsonObject[] = [
   { path: 'ports.line-in.powerW', note: 'Valeur de test.' },
 ];
 
+// Lot L2 (contrat du lot L2, parties 2.2 et 3, point 1) : « lengthsM » est obligatoire sur un câble
+// (liste non vide, croissante, sans doublon). L'exemple reçoit donc ses longueurs ; les refus bâtis
+// sur lui (extrémités, clé inconnue, type, liste) visent ainsi leur seule règle.
 const VALID_CABLE: JsonObject = {
   id: 'test-cable',
   label: 'Câble de test',
@@ -582,6 +585,7 @@ const VALID_CABLE: JsonObject = {
     { connector: 'xlr3', gender: 'male' },
   ],
   balanced: true,
+  lengthsM: [1, 5, 10],
 };
 
 const VALID_STAGE_TEMPLATE: JsonObject = {
@@ -1149,6 +1153,8 @@ describe('schémas : chaque schéma accepte ses données', () => {
     ).toBe(true);
   });
 
+  // Lot L2 (contrat du lot L2, parties 2.2 et 3, point 1) : l'exemple porte « lengthsM », devenu
+  // obligatoire.
   it('cableSchema accepte un câble asymétrique dont les extrémités sont sans genre', () => {
     expect(
       accepts(cableSchema, {
@@ -1156,6 +1162,7 @@ describe('schémas : chaque schéma accepte ses données', () => {
         label: 'Câble jack',
         ends: [{ connector: 'jack635-ts' }, { connector: 'jack635-ts' }],
         balanced: false,
+        lengthsM: [3],
       }),
     ).toBe(true);
   });
@@ -1268,6 +1275,9 @@ describe('schémas : refus des données fausses', () => {
         sensitivity: { value: 2, unit: 'mV/Pa', cleInconnue: 'valeur' },
       }),
     ).toBe(false);
+    // Lot L2 (contrat du lot L2, parties 2.2 et 3, point 1) : témoin ajouté. L'exemple, qui porte
+    // maintenant « lengthsM », est accepté : le refus ne vient que de la clé inconnue.
+    expect(accepts(cableSchema, VALID_CABLE)).toBe(true);
     expect(
       accepts(cableSchema, {
         ...VALID_CABLE,
@@ -1308,8 +1318,11 @@ describe('schémas : refus des données fausses', () => {
     expect(accepts(consoleRangeSchema, { ...VALID_CONSOLE_RANGE, release: 'V9' })).toBe(false);
   });
 
+  // Lot L2 (contrat du lot L2, parties 2.2 et 3, point 1) : témoin ajouté. Avec deux extrémités,
+  // l'exemple (qui porte « lengthsM ») est accepté : le refus ne vient que du nombre d'extrémités.
   it('cableSchema exige exactement deux extrémités', () => {
     const end = { connector: 'xlr3', gender: 'male' };
+    expect(accepts(cableSchema, { ...VALID_CABLE, ends: [end, end] })).toBe(true);
     expect(accepts(cableSchema, { ...VALID_CABLE, ends: [end] })).toBe(false);
     expect(accepts(cableSchema, { ...VALID_CABLE, ends: [end, end, end] })).toBe(false);
   });

@@ -1,4 +1,5 @@
-// Calcul de l'état d'une installation (contrat du lot L1, parties 2.4 à 2.6 et 2.8).
+// Calcul de l'état d'une installation (contrat du lot L1, parties 2.4 à 2.6 et 2.8 ; contrat du lot
+// L2, partie 2.7, pour les règles d'état revues par D-041).
 //
 // Le moteur est sans mémoire : chaque appel reçoit le catalogue et l'installation, et rend un état
 // neuf, qui ne partage aucun objet avec ses entrées. Mêmes entrées, même sortie, au bit près.
@@ -11,6 +12,7 @@ import type {
   SignalAtPort,
   WarningCode,
 } from './domain';
+import { WARNING_CODES } from './domain';
 import { dbuToDbfs } from './conversions';
 import { EngineError } from './errors';
 import { findFaults } from './faults';
@@ -67,8 +69,11 @@ function statusOf(
     return 'clipping';
   }
   // Trop faible : port ligne ou numérique dont la crête, exprimée en dBFS par l'alignement, est
-  // sous le seuil. Les ports micro et instrument ne sont jamais « trop faibles » (réponse C).
-  if (port.def.signal === 'line' || port.def.signal === 'digital') {
+  // sous le seuil. Les ports micro, instrument et haut-parleur ne sont jamais « trop faibles »
+  // (réponse C). Le niveau n'est jugé qu'après le premier étage de gain (D-041, réponse 4) : le
+  // signal le plus fort doit avoir traversé un chemin actif. La sortie d'une source, et l'entrée
+  // qu'elle alimente, ne sont donc jamais « trop faibles ».
+  if ((port.def.signal === 'line' || port.def.signal === 'digital') && strongest.amplified) {
     const peakDbfs =
       port.domain === 'digital'
         ? strongest.peak
@@ -82,21 +87,30 @@ function statusOf(
 
 // Avertissement « marge réduite » : la crête dépasse le haut de la fenêtre cible sans écrêter
 // (réponses A et B).
-function warningsOf(
+function hasReducedHeadroom(
   model: Model,
   port: ModelPort,
   status: PortStatus,
   strongest: Arrival | null,
-): WarningCode[] {
+): boolean {
   if (status !== 'ok' || strongest === null) {
-    return [];
+    return false;
   }
   const { settings } = model;
-  const reduced =
-    port.domain === 'digital'
-      ? strongest.peak > settings.targetPeakDbfs.max
-      : port.def.signal === 'line' && strongest.peak > settings.targetPeakDbu.max;
-  return reduced ? ['reduced-headroom'] : [];
+  return port.domain === 'digital'
+    ? strongest.peak > settings.targetPeakDbfs.max
+    : port.def.signal === 'line' && strongest.peak > settings.targetPeakDbu.max;
+}
+
+// Avertissements d'un port, dans l'ordre de WARNING_CODES (contrat du lot L2, partie 8, point 12).
+// « Source chargée » se lit dans la structure de l'installation : il ne dépend pas de l'état du
+// port.
+function warningsOf(reducedHeadroom: boolean, loadedSource: boolean): WarningCode[] {
+  const carried: Record<WarningCode, boolean> = {
+    'reduced-headroom': reducedHeadroom,
+    'loaded-source': loadedSource,
+  };
+  return WARNING_CODES.filter((code) => carried[code]);
 }
 
 // JSON ne garde pas le signe du zéro : un zéro négatif est rendu sous la forme 0.
@@ -115,6 +129,7 @@ function signalAtPort(model: Model, arrival: Arrival): SignalAtPort {
     mean: plainZero(arrival.mean),
     polarityInverted: arrival.inverted,
     clipped: arrival.clipped,
+    amplified: arrival.amplified,
   };
 }
 
@@ -165,7 +180,10 @@ export function evaluate(catalog: Catalog, installation: Installation): Installa
       mean: top === null ? null : plainZero(top.mean),
       status,
       faults: faults.byPort[port.index] ?? [],
-      warnings: warningsOf(model, port, status, top),
+      warnings: warningsOf(
+        hasReducedHeadroom(model, port, status, top),
+        faults.loadedSource[port.index] === true,
+      ),
       phantom: phantom[port.index] === true,
       loadOhm: networks.driveOfSource.get(port.index)?.loadOhm ?? null,
     };

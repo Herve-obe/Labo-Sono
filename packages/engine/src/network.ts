@@ -27,7 +27,8 @@ export interface Network {
   ports: readonly number[];
   // Sorties actives et générateurs.
   sources: readonly number[];
-  // Entrées actives qui déclarent une impédance.
+  // Entrées qui déclarent une impédance : entrées actives, et ports d'entrée d'un chemin passif
+  // (contrat du lot L2, partie 8, points 1 et 25).
   loads: readonly number[];
 }
 
@@ -201,7 +202,11 @@ export function buildNetworks(model: Model): Networks {
       loads: analog
         ? members.filter((index) => {
             const port = model.ports[index];
-            return port !== undefined && port.isActiveInput && impedanceOf(port) !== null;
+            return (
+              port !== undefined &&
+              (port.isActiveInput || port.isPassiveInput) &&
+              impedanceOf(port) !== null
+            );
           })
         : [],
     };

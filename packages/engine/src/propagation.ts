@@ -31,6 +31,8 @@ export interface Arrival extends Levels {
   // Rangs des ports traversés, du port du générateur jusqu'à ce port.
   path: readonly number[];
   inverted: boolean;
+  // Le signal a traversé au moins un chemin actif (D-041, réponse 4).
+  amplified: boolean;
 }
 
 // Signal qui part d'une source. « cut » : un étage de coupure l'a coupé en amont ; il n'a plus de
@@ -249,6 +251,8 @@ export function propagate(
       origin: signal.origin,
       path: [signal.port],
       inverted: false,
+      // Un générateur n'est pas un étage de gain : son signal n'a encore traversé aucun chemin actif.
+      amplified: false,
       cut: false,
     });
   }
@@ -306,7 +310,14 @@ export function propagate(
           } else {
             levels = limitLevels(onNetwork, clipLimitOf(port, settings));
           }
-          arrival = { ...levels, origin: emission.origin, path, inverted };
+          arrival = {
+            ...levels,
+            origin: emission.origin,
+            path,
+            inverted,
+            // Un réseau (câbles et chemins passifs) n'amplifie pas : le drapeau est celui de la source.
+            amplified: emission.amplified,
+          };
           const known = state.live.get(emission.origin);
           if (known === undefined || isStronger(arrival, known)) {
             state.live.set(emission.origin, arrival);
@@ -335,7 +346,13 @@ export function propagate(
             path: [...path, crossing.target],
           };
           if (arrival === null || crossing.path.coupling === 'passive') {
-            keepStrongest(next, { ...base, ...CUT_LEVELS, inverted, cut: true });
+            keepStrongest(next, {
+              ...base,
+              ...CUT_LEVELS,
+              inverted,
+              amplified: emission.amplified,
+              cut: true,
+            });
             continue;
           }
           const result = throughActivePath(arrival, crossing.path, port, target, settings);
@@ -343,6 +360,8 @@ export function propagate(
             ...base,
             ...result.levels,
             inverted: result.inverted,
+            // Tout chemin actif compte, quel que soit son gain : étage à gain unité, convertisseur.
+            amplified: true,
             cut: result.cut,
           });
         }

@@ -11,13 +11,14 @@ import type {
   ConnectionRefusal,
   Connector,
   ConnectorGender,
+  EquipmentDef,
   Installation,
   PortDef,
 } from './domain';
 
 // Nom français des connecteurs, pour les messages. « speakON » et « etherCON » sont les noms
 // employés par le PRD (D-018).
-const CONNECTOR_LABELS: Record<Connector, string> = {
+export const CONNECTOR_LABELS: Record<Connector, string> = {
   xlr3: 'XLR 3 points',
   'jack635-trs': 'jack 6,35 mm TRS',
   'jack635-ts': 'jack 6,35 mm TS',
@@ -34,7 +35,7 @@ const CONNECTOR_LABELS: Record<Connector, string> = {
   'usb-c': 'USB C',
 };
 
-const GENDER_LABELS: Record<ConnectorGender, string> = { male: 'mâle', female: 'femelle' };
+export const GENDER_LABELS: Record<ConnectorGender, string> = { male: 'mâle', female: 'femelle' };
 
 // Couples (fiche du câble, embase du port) admis alors que les connecteurs diffèrent.
 // Matrice du contrat (partie 2.7), présentée à Hervé le 10/12/2026.
@@ -57,14 +58,48 @@ function plugFits(plug: Connector, socket: Connector): boolean {
   );
 }
 
-function refuse(reason: ConnectionRefusal, message: string): ConnectionCheck {
-  return { ok: false, reason, message };
+// Genres : opposés. Un genre absent d'un côté ne contraint rien.
+function sameGender(plug: CableEnd, socket: PortDef): boolean {
+  return plug.gender !== undefined && socket.gender !== undefined && plug.gender === socket.gender;
 }
 
-interface ResolvedEnd {
+// Dit si les deux fiches d'un modèle de câble entrent dans deux embases, extrémité i dans le port i,
+// sans regarder si les ports sont libres (choix d'un câble, contrat du lot L2, partie 2.5).
+export function plugsFit(cable: CableDef, sockets: readonly [PortDef, PortDef]): boolean {
+  return cable.ends.every((plug, index) => {
+    const socket = sockets[index];
+    return (
+      socket !== undefined && plugFits(plug.connector, socket.connector) && !sameGender(plug, socket)
+    );
+  });
+}
+
+// Extrémité d'un câble, une fois ses références résolues.
+export interface ResolvedEnd {
   device: string;
+  // Modèle de l'appareil qui porte le port.
+  def: EquipmentDef;
   port: PortDef;
   plug: CableEnd;
+}
+
+// Branchement refusé : le motif, le message du lot L1, et l'extrémité en cause quand elle est
+// connue. « end » sert aux messages du lot L2, qui ne citent aucun identifiant interne.
+export interface ConnectionProblem {
+  reason: ConnectionRefusal;
+  message: string;
+  end: ResolvedEnd | null;
+  // Les deux extrémités visent le même port.
+  samePort: boolean;
+}
+
+function problem(
+  reason: ConnectionRefusal,
+  message: string,
+  end: ResolvedEnd | null = null,
+  samePort = false,
+): ConnectionProblem {
+  return { reason, message, end, samePort };
 }
 
 function isPortRef(value: unknown): value is { device: string; port: string } {
@@ -75,14 +110,15 @@ function isPortRef(value: unknown): value is { device: string; port: string } {
   return typeof candidate.device === 'string' && typeof candidate.port === 'string';
 }
 
-// Dit si un câble peut être branché là où il est décrit, sans le poser : l'installation n'est pas
-// modifiée. Les contrôles suivent l'ordre de CONNECTION_REFUSALS : références, port libre,
-// connecteurs, genres.
-export function checkConnection(
+// Cherche ce qui empêche de brancher un câble là où il est décrit ; null si rien ne s'y oppose.
+// Les contrôles suivent l'ordre de CONNECTION_REFUSALS : références, port libre, connecteurs,
+// genres.
+export function findConnectionProblem(
   catalog: Catalog,
   installation: Installation,
   cable: CableInstance,
-): ConnectionCheck {
+): ConnectionProblem | null {
+  const refuse = problem;
   const cableDef: CableDef | undefined = catalog.cables.find(
     (candidate) => candidate.id === cable.def,
   );
@@ -133,7 +169,7 @@ export function checkConnection(
         `Le modèle de câble « ${cableDef.id} » ne décrit pas ses deux extrémités.`,
       );
     }
-    ends.push({ device: instance.id, port, plug });
+    ends.push({ device: instance.id, def, port, plug });
   }
 
   // 2. Port libre.
@@ -144,6 +180,8 @@ export function checkConnection(
     return refuse(
       'port-occupied',
       `Les deux extrémités du câble visent le même port « ${ends[0]?.port.label ?? first.port} » de l'appareil « ${first.device} ».`,
+      ends[0] ?? null,
+      true,
     );
   }
   for (const end of ends) {
@@ -156,6 +194,7 @@ export function checkConnection(
       return refuse(
         'port-occupied',
         `Le port « ${end.port.label} » de l'appareil « ${end.device} » reçoit déjà un câble.`,
+        end,
       );
     }
   }
@@ -166,24 +205,35 @@ export function checkConnection(
       return refuse(
         'connector-mismatch',
         `Une fiche ${CONNECTOR_LABELS[end.plug.connector]} n'entre pas dans une embase ${CONNECTOR_LABELS[end.port.connector]} (port « ${end.port.label} » de l'appareil « ${end.device} »).`,
+        end,
       );
     }
   }
 
   // 4. Genres : opposés. Un genre absent d'un côté ne contraint rien.
   for (const end of ends) {
-    if (
-      end.plug.gender !== undefined &&
-      end.port.gender !== undefined &&
-      end.plug.gender === end.port.gender
-    ) {
+    if (end.plug.gender !== undefined && sameGender(end.plug, end.port)) {
       const gender = GENDER_LABELS[end.plug.gender];
       return refuse(
         'gender-mismatch',
         `Une fiche ${gender} n'entre pas dans une embase ${gender} (port « ${end.port.label} » de l'appareil « ${end.device} »).`,
+        end,
       );
     }
   }
 
-  return { ok: true };
+  return null;
+}
+
+// Dit si un câble peut être branché là où il est décrit, sans le poser : l'installation n'est pas
+// modifiée.
+export function checkConnection(
+  catalog: Catalog,
+  installation: Installation,
+  cable: CableInstance,
+): ConnectionCheck {
+  const found = findConnectionProblem(catalog, installation, cable);
+  return found === null
+    ? { ok: true }
+    : { ok: false, reason: found.reason, message: found.message };
 }

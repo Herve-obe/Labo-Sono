@@ -62,6 +62,9 @@ export interface ModelPort {
   isSource: boolean;
   // Entrée active : elle charge le réseau de son impédance, si le port en déclare une.
   isActiveInput: boolean;
+  // Port d'entrée d'un chemin passif (contrat du lot L2, partie 8, point 1) : s'il déclare une
+  // impédance, elle charge le réseau, en parallèle avec la charge que le chemin ramène.
+  isPassiveInput: boolean;
 }
 
 export interface ModelDevice {
@@ -122,6 +125,7 @@ function checkSettings(settings: EngineSettings): void {
   requireFinite(settings.lowPeakBelowDbfs, 'le seuil de niveau faible des réglages du moteur');
   requireFinite(settings.unbalancedMaxLengthM, 'la longueur maximale en asymétrique');
   requireFinite(settings.minLoadToSourceRatio, "le rapport minimal d'impédances");
+  requireFinite(settings.impedanceFaultRatio, "le rapport du défaut d'impédance");
   requireFinite(settings.minDistanceM, 'la distance minimale entre une source et un micro');
 }
 
@@ -129,31 +133,63 @@ function checkSettings(settings: EngineSettings): void {
 // Paramètres
 // ---------------------------------------------------------------------------------------------
 
-function checkParamValue(device: DeviceInstance, param: ParamDef, value: ParamValue): void {
-  const where = `le réglage « ${param.id} » de l'appareil « ${device.id} »`;
+// Ce qui rend une valeur inutilisable pour un paramètre. Le lot L1 en fait une exception, le lot L2
+// un refus « invalid-value » (contrat du lot L2, partie 2.3) : la règle est écrite une seule fois.
+export type ParamProblem =
+  | { kind: 'not-boolean' }
+  | { kind: 'not-finite' }
+  | { kind: 'below-min'; value: number; min: number }
+  | { kind: 'above-max'; value: number; max: number }
+  | { kind: 'not-an-option' };
+
+export function findParamProblem(param: ParamDef, value: unknown): ParamProblem | null {
   if (param.kind === 'boolean' && typeof value !== 'boolean') {
-    throw new EngineError(`Valeur inutilisable pour ${where} : vrai ou faux est attendu.`);
+    return { kind: 'not-boolean' };
   }
   if (param.kind === 'number') {
-    const number = requireFinite(value, where);
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return { kind: 'not-finite' };
+    }
     // Bornes déclarées par le modèle (contrat, partie 8, point 29 ; D-037). Une borne absente
     // laisse son côté libre. Le pas n'est pas contrôlé : c'est une aide de l'interface.
-    if (typeof param.min === 'number' && number < param.min) {
-      throw new EngineError(
-        `Valeur hors bornes pour ${where} : ${formatExactNumber(number)} est sous le minimum de ${formatExactNumber(param.min)}.`,
-      );
+    if (typeof param.min === 'number' && value < param.min) {
+      return { kind: 'below-min', value, min: param.min };
     }
-    if (typeof param.max === 'number' && number > param.max) {
-      throw new EngineError(
-        `Valeur hors bornes pour ${where} : ${formatExactNumber(number)} dépasse le maximum de ${formatExactNumber(param.max)}.`,
-      );
+    if (typeof param.max === 'number' && value > param.max) {
+      return { kind: 'above-max', value, max: param.max };
     }
   }
   if (param.kind === 'enum') {
     const options = param.options ?? [];
     if (typeof value !== 'string' || !options.some((option) => option.value === value)) {
-      throw new EngineError(`Valeur inutilisable pour ${where} : ce choix n'existe pas.`);
+      return { kind: 'not-an-option' };
     }
+  }
+  return null;
+}
+
+// Phrase qui dit pourquoi la valeur est refusée ; « where » désigne le réglage.
+export function describeParamProblem(found: ParamProblem, where: string): string {
+  switch (found.kind) {
+    case 'not-boolean':
+      return `Valeur inutilisable pour ${where} : vrai ou faux est attendu.`;
+    case 'not-finite':
+      return `Valeur inutilisable pour ${where} : un nombre fini est attendu.`;
+    case 'below-min':
+      return `Valeur hors bornes pour ${where} : ${formatExactNumber(found.value)} est sous le minimum de ${formatExactNumber(found.min)}.`;
+    case 'above-max':
+      return `Valeur hors bornes pour ${where} : ${formatExactNumber(found.value)} dépasse le maximum de ${formatExactNumber(found.max)}.`;
+    case 'not-an-option':
+      return `Valeur inutilisable pour ${where} : ce choix n'existe pas.`;
+  }
+}
+
+function checkParamValue(device: DeviceInstance, param: ParamDef, value: ParamValue): void {
+  const found = findParamProblem(param, value);
+  if (found !== null) {
+    throw new EngineError(
+      describeParamProblem(found, `le réglage « ${param.id} » de l'appareil « ${device.id} »`),
+    );
   }
 }
 
@@ -410,6 +446,7 @@ export function resolveModel(catalog: Catalog, installation: Installation): Mode
         domain: domainOfKind(portDef.signal),
         isSource: false,
         isActiveInput: false,
+        isPassiveInput: false,
       });
     }
     deviceIndexById.set(instance.id, deviceIndex);
@@ -419,6 +456,7 @@ export function resolveModel(catalog: Catalog, installation: Installation): Mode
   // Chemins internes, puis rôle électrique de chaque port.
   const paths: ModelPath[] = [];
   const touchedByPassivePath = new Set<number>();
+  const passiveInputs = new Set<number>();
   const activeInputs = new Set<number>();
   const sources = new Set<number>();
   for (const [deviceIndex, device] of devices.entries()) {
@@ -431,6 +469,7 @@ export function resolveModel(catalog: Catalog, installation: Installation): Mode
       } else {
         touchedByPassivePath.add(path.from);
         touchedByPassivePath.add(path.to);
+        passiveInputs.add(path.from);
       }
     }
     for (const generator of device.def.generators) {
@@ -451,6 +490,9 @@ export function resolveModel(catalog: Catalog, installation: Installation): Mode
       !port.isSource &&
       (activeInputs.has(port.index) ||
         (port.def.direction !== 'out' && !touchedByPassivePath.has(port.index)));
+    // Seul le port d'entrée (« from ») d'un chemin passif est concerné. Une impédance déclarée sur
+    // sa sortie garde le traitement du lot L1 : elle n'est pas une charge (partie 8, point 25).
+    port.isPassiveInput = !port.isSource && !port.isActiveInput && passiveInputs.has(port.index);
   }
 
   // Câbles.

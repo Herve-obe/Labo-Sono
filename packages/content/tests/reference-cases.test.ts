@@ -130,12 +130,16 @@ function runSteps(steps: readonly { fn: string; args: readonly number[] }[]): nu
 type InstallationCase = Extract<ReferenceCase, { kind: 'installation' }>;
 
 // « Les réglages utilisés pour calculer un cas sont ceux de engine-settings.json. »
+//
+// Lot L2 (contrat du lot L2, partie 2.2) : le catalogue porte « plans », devenu obligatoire. Un cas
+// de référence n'a pas de plan : la liste est vide.
 function catalogOfCase(testCase: InstallationCase): Catalog {
   return {
     equipment: testCase.equipment,
     cables: testCase.cables,
     sourceProfiles: testCase.sourceProfiles,
     settings: engineSettings,
+    plans: [],
   };
 }
 
