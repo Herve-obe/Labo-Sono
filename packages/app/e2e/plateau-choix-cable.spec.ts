@@ -42,10 +42,7 @@ test.describe('choix du câble', () => {
 
     await expect(plateau.chooser).toBeVisible();
     await expect(page.getByTestId('cable-option-xlr3-mf')).toBeVisible();
-    await expect(page.getByTestId('cable-option-xlr3-mf')).toHaveAttribute(
-      'data-selected',
-      'true',
-    );
+    await expect(page.getByTestId('cable-option-xlr3-mf')).toHaveAttribute('data-selected', 'true');
     await expect(page.getByTestId('cable-option-xlr3-mf')).toContainText('Câble XLR 3 points');
     // Toutes les longueurs du câble sont montrées ; une seule est choisie : 5 m.
     for (const lengthM of XLR_LENGTHS) {
@@ -270,10 +267,7 @@ test.describe('câble en cours de pose', () => {
     const { microphone, input } = await poseMicAndInput(plateau);
     await plateau.link(microphone, input, 'drag');
     await expect(plateau.chooser).toBeVisible();
-    await expect(page.getByTestId('cable-option-xlr3-mf')).toHaveAttribute(
-      'data-selected',
-      'true',
-    );
+    await expect(page.getByTestId('cable-option-xlr3-mf')).toHaveAttribute('data-selected', 'true');
     await expect(lengthButton(page, 5)).toHaveAttribute('data-selected', 'true');
     await page.keyboard.press('Enter');
     await expect(plateau.cable('c3')).toHaveAttribute('data-length', '5');

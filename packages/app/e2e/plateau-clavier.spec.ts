@@ -286,20 +286,18 @@ test.describe('flèches', () => {
 
   test('au bord du plan, la flèche est refusée et le motif est affiché', async ({ page }) => {
     const plateau = await openPlateau(page);
-    // Le bord gauche du plan est en x = 0 : départ à deux pas de grille, en x = 0,5.
+    // Le plan inclut ses bords (contrat, partie 8.1, point 5) : x va de 0 à 16 m.
     const id = await plateau.poseDevice('input-mic', { xM: 0.5, yM: 6 });
     await expect.poll(() => plateau.devicePosition(id)).toEqual({ xM: 0.5, yM: 6 });
     await tabTo(page, `device-${id}-main`);
     await page.keyboard.press('ArrowLeft');
     await expect.poll(() => plateau.devicePosition(id)).toEqual({ xM: 0.25, yM: 6 });
-    // Deux pas de plus mèneraient en x = -0,25, hors du plan : le dernier au moins est refusé.
     await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => plateau.devicePosition(id)).toEqual({ xM: 0, yM: 6 });
+    // Un pas de plus mènerait en x = -0,25, hors du plan : refus, l'appareil reste au bord.
     await page.keyboard.press('ArrowLeft');
     await plateau.expectRefusal('out-of-plan');
-    const position = await plateau.devicePosition(id);
-    expect(position?.yM).toBe(6);
-    expect(position?.xM).toBeGreaterThanOrEqual(0);
-    expect(position?.xM).toBeLessThanOrEqual(0.25);
+    expect(await plateau.devicePosition(id)).toEqual({ xM: 0, yM: 6 });
   });
 
   test('les flèches ne font pas défiler la page', async ({ page }) => {

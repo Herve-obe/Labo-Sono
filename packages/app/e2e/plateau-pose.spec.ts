@@ -283,10 +283,10 @@ test.describe('pose par glisser-déposer', () => {
     await expect
       .poll(() => plateau.stored((document) => Object.keys(document.layout.devices.d1 ?? {})))
       .toEqual(['box', 'fan']);
-    // « Les parties sont posées côte à côte à partir de "at" » : la première est au point lâché.
+    // « Les parties sont posées côte à côte à partir de "at" » : la première est au point lâché,
+    // la suivante 1 m plus à droite (contrat, partie 8.1, point 4).
     await expect.poll(() => plateau.devicePosition('d1', 'box')).toEqual({ xM: 6, yM: 6 });
-    const fan = await plateau.devicePosition('d1', 'fan');
-    expect(fan).not.toEqual({ xM: 6, yM: 6 });
+    expect(await plateau.devicePosition('d1', 'fan')).toEqual({ xM: 7, yM: 6 });
     // Les ports de chaque partie sont sur sa partie : 8 départs et 4 retours de chaque côté.
     await expect(page.locator('[data-testid^="port-d1-box-send-"]')).toHaveCount(8);
     await expect(page.locator('[data-testid^="port-d1-fan-return-"]')).toHaveCount(4);

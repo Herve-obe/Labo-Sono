@@ -216,7 +216,9 @@ test.describe('zoom à la molette', () => {
     expect((await page.getByTestId('palette').boundingBox())?.width ?? 0).toBe(paletteWidth);
   });
 
-  test('la molette hors du plan, sur la palette, ne change pas le zoom du plan', async ({ page }) => {
+  test('la molette hors du plan, sur la palette, ne change pas le zoom du plan', async ({
+    page,
+  }) => {
     const plateau = await openPlateau(page);
     const before = await readView(plateau);
     const palette = await plateau.center(page.getByTestId('palette-item-input-mic'));

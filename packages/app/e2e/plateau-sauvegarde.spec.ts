@@ -88,7 +88,7 @@ const MALFORMED_FILES = [
   { name: "n'est pas du JSON", text: 'ceci est un texte, pas un plateau' },
   { name: 'est un JSON sans rapport', text: JSON.stringify({ titre: 'liste de courses' }) },
   {
-    name: "porte un autre nom de format",
+    name: 'porte un autre nom de format',
     text: JSON.stringify(handDocument({ format: 'autre-format' })),
   },
   {
@@ -421,7 +421,11 @@ test.describe('import', () => {
       }),
       code: 'unknown-reference',
     },
-    { name: 'un plan inconnu', document: handDocument({ plan: 'plan-inconnu' }), code: 'unknown-reference' },
+    {
+      name: 'un plan inconnu',
+      document: handDocument({ plan: 'plan-inconnu' }),
+      code: 'unknown-reference',
+    },
   ]) {
     test(`un document refusé par le moteur (${refused.name}) laisse le plateau en place et affiche le motif`, async ({
       page,

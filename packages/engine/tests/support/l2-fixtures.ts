@@ -38,7 +38,8 @@ import {
   splitter,
 } from './l1-fixtures';
 
-// Motifs de refus d'une action, recopiés du contrat (partie 2.1), dans l'ordre.
+// Motifs de refus d'une action, recopiés du contrat (partie 2.1), dans l'ordre ; « invalid-document »
+// est ajouté à la fin par la partie 8, point 3.
 export const EXPECTED_REJECTIONS = [
   'unknown-reference',
   'connector-mismatch',
@@ -50,6 +51,7 @@ export const EXPECTED_REJECTIONS = [
   'out-of-plan',
   'invalid-value',
   'not-a-microphone',
+  'invalid-document',
 ] as const;
 
 // Tiret cadratin et demi-cadratin : interdits dans les textes (CLAUDE.md, « Texte »).
@@ -422,7 +424,11 @@ export function accepted(result: ActionResult, what = 'action'): ProjectDocument
   return result.document;
 }
 
-// Phrase de refus : en français, non vide, sur une ligne, sans tiret long.
+// Identifiant interne d'un objet du document (« d4 », « c12 », « s3 », « p9 ») : jamais dans un
+// message (contrat, partie 8, point 8).
+export const INTERNAL_ID = /(^|[^\p{L}\p{N}])[dcsp][0-9]+(?![\p{L}\p{N}])/u;
+
+// Phrase de refus : en français, non vide, sur une ligne, sans tiret long, sans identifiant interne.
 export function expectFrenchSentence(message: unknown, what: string): void {
   expect(typeof message, `${what} : une phrase est attendue`).toBe('string');
   const text = String(message);
@@ -430,6 +436,7 @@ export function expectFrenchSentence(message: unknown, what: string): void {
   expect(text, what).not.toMatch(ENGLISH_WORDS);
   expect(text, what).not.toMatch(LONG_DASHES);
   expect(text, what).not.toMatch(/\n/);
+  expect(text, `${what} : identifiant interne dans le message`).not.toMatch(INTERNAL_ID);
 }
 
 // Action refusée : contrôle le motif et la phrase, rend la phrase.

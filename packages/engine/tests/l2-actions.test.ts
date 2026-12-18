@@ -1,4 +1,5 @@
-// Tests d'acceptation du lot L2 : actions sur le document (contrat du lot L2, parties 2.2 et 2.3).
+// Tests d'acceptation du lot L2 : actions sur le document (contrat du lot L2, parties 2.2 et 2.3,
+// et précisions de la partie 8, points 2 à 7).
 //
 // Chaque action est essayée sur un petit plateau écrit à la main (BASE_ACTIONS). L'effet attendu est
 // posé d'après le contrat : le document d'avant, modifié à la main, est comparé au document rendu.
@@ -6,8 +7,8 @@
 // français.
 //
 // Motifs couverts ici : unknown-reference, connector-mismatch, gender-mismatch, port-occupied,
-// out-of-plan, invalid-value, not-a-microphone. Les autres : cable-too-short (l2-cable-length),
-// link-too-short (l2-parts), no-cable-fits (l2-list-cables).
+// out-of-plan, invalid-value, not-a-microphone, invalid-document. Les autres : cable-too-short
+// (l2-cable-length), link-too-short (l2-parts), no-cable-fits (l2-list-cables).
 import { describe, expect, it } from 'vitest';
 import {
   ACTION_REJECTIONS,
@@ -15,7 +16,7 @@ import {
   createDocument,
   validateDocument,
 } from '@labo-sono/engine';
-import type { Action, ActionRejection, Catalog, ProjectDocument } from '@labo-sono/engine';
+import type { Action, ActionRejection, Catalog, Effort, ProjectDocument } from '@labo-sono/engine';
 import { ENGLISH_WORDS, deepFreeze } from './support/l1-fixtures';
 import {
   BASE_ACTIONS,
@@ -146,22 +147,17 @@ describe('« add-device »', () => {
     expect(rest).toEqual(emptyDocument());
   });
 
-  it('les réglages de l’appareil posé sont ceux de repos (absents, ou égaux aux valeurs par défaut)', () => {
+  // Partie 8, point 4 : « params » vaut {} ; les valeurs par défaut de la description s'appliquent.
+  it('l’appareil posé ne porte aucun réglage : « params » vaut {}', () => {
     const catalog = l2Catalog();
     const document = run(catalog, emptyDocument(), [
       { type: 'add-device', def: 'pre', at: at(5, 6) },
+      { type: 'add-device', def: 'line', at: at(1, 1) },
     ]);
-    const params = document.installation.devices[0]?.params ?? { missing: true };
-    const defaults: Record<string, unknown> = {
-      gain: 0,
-      pad: false,
-      polarity: false,
-      mute: false,
-      phantom: false,
-    };
-    for (const [param, value] of Object.entries(params)) {
-      expect(value, param).toBe(defaults[param]);
-    }
+    expect(document.installation.devices).toEqual([
+      { id: 'd1', def: 'pre', params: {} },
+      { id: 'd2', def: 'line', params: {} },
+    ]);
   });
 
   // Grille de 0,25 m : 3,1 / 0,25 = 12,4, arrondi à 12, soit 3 m ; 2,37 / 0,25 = 9,48, arrondi à 9,
@@ -183,6 +179,69 @@ describe('« add-device »', () => {
     ]);
     expectPoint(partPosition(document, 'd1'), 3, 2.5, 'd1');
   });
+
+  // Partie 8, point 5 : arrondi au plus proche multiple du pas, la moitié vers le haut.
+  //   3,125 / 0,25 = 12,5, arrondi à 13, soit 3,25 m ; 2,375 / 0,25 = 9,5, arrondi à 10, soit 2,5 m ;
+  //   3,124 / 0,25 = 12,496, arrondi à 12, soit 3 m.
+  // Ces valeurs s'écrivent exactement en binaire (multiples de 1/8) : pas d'erreur d'arrondi.
+  it('à mi-chemin entre deux points de la grille, la position monte : (3,125 ; 2,375) devient (3,25 ; 2,5)', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'mic', at: at(3.125, 2.375) },
+      { type: 'add-device', def: 'mic', at: at(3.124, 2.374) },
+    ]);
+    expectPoint(partPosition(document, 'd1'), 3.25, 2.5, 'd1');
+    expectPoint(partPosition(document, 'd2'), 3, 2.25, 'd2');
+  });
+
+  // Plan de 20 m sur 12 m, bords compris (partie 8, point 5).
+  it.each([
+    ['coin en haut à gauche', 0, 0],
+    ['coin en bas à droite', 20, 12],
+    ['bord droit', 20, 6],
+    ['bord bas', 5, 12],
+  ])('le plan inclut ses bords : %s, accepté', (_where, xM, yM) => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'mic', at: at(xM, yM) },
+    ]);
+    expectPoint(partPosition(document, 'd1'), xM, yM, 'd1');
+  });
+
+  // La position est ramenée à la grille AVANT le contrôle (partie 8, point 5) :
+  //   -0,1 / 0,25 = -0,4, arrondi à 0 : dans le plan ; 20,1 / 0,25 = 80,4, arrondi à 80, soit 20 m ;
+  //   -0,125 / 0,25 = -0,5, la moitié vers le haut : 0 ; 12,12 / 0,25 = 48,48, soit 12 m.
+  it('une position juste hors du plan, que la grille ramène sur le bord, est acceptée', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'mic', at: at(-0.1, 12) },
+      { type: 'add-device', def: 'mic', at: at(20.1, 12.12) },
+      { type: 'add-device', def: 'mic', at: at(-0.125, 6) },
+    ]);
+    expectPoint(partPosition(document, 'd1'), 0, 12, 'd1');
+    expectPoint(partPosition(document, 'd2'), 20, 12, 'd2');
+    expectPoint(partPosition(document, 'd3'), 0, 6, 'd3');
+  });
+
+  //   20,13 / 0,25 = 80,52, arrondi à 81, soit 20,25 m : hors du plan ;
+  //   -0,13 / 0,25 = -0,52, arrondi à -1, soit -0,25 m : hors du plan ;
+  //   12,125 / 0,25 = 48,5, la moitié vers le haut : 49, soit 12,25 m : hors du plan.
+  it.each([
+    ['à droite', 20.13, 6],
+    ['à gauche', -0.13, 6],
+    ['en bas, à mi-chemin', 5, 12.125],
+  ])(
+    'une position que la grille laisse hors du plan (%s) : refus « out-of-plan »',
+    (_side, xM, yM) => {
+      const catalog = l2Catalog();
+      refuse(
+        catalog,
+        emptyDocument(),
+        { type: 'add-device', def: 'mic', at: at(xM, yM) },
+        'out-of-plan',
+      );
+    },
+  );
 
   it('ajoute les appareils à la suite, dans l’ordre de pose', () => {
     const catalog = l2Catalog();
@@ -215,6 +274,8 @@ describe('« add-device »', () => {
     );
   });
 
+  // Ni le contrat ni sa partie 8 ne nomment le motif d'une position qui n'est pas un nombre : les
+  // deux motifs se défendent. Point laissé ouvert, signalé au chef de projet.
   it('position qui n’est pas un nombre fini : refus, document inchangé', () => {
     const catalog = l2Catalog();
     const code = refuseWithSomeCode(catalog, emptyDocument(), {
@@ -275,6 +336,23 @@ describe('« move-device »', () => {
       { type: 'move-device', device: 'd4', part: 'main', to: at(10, 12.5) },
       'out-of-plan',
     );
+  });
+
+  // Bord compris (partie 8, point 5). d2 (préampli) en (5 ; 6) est relié à d1 en (2 ; 2) par un câble
+  // de 5 m : on déplace donc un appareil sans câble, posé pour l'essai.
+  it('destination sur le bord du plan : acceptée', () => {
+    const catalog = l2Catalog();
+    const before = run(catalog, baseDocument(catalog), [
+      { type: 'add-device', def: 'mic', at: at(1, 1) },
+    ]);
+    const after = run(catalog, before, [
+      { type: 'move-device', device: 'd8', part: 'main', to: at(20, 12) },
+    ]);
+    expectPoint(partPosition(after, 'd8'), 20, 12, 'd8');
+    const corner = run(catalog, before, [
+      { type: 'move-device', device: 'd8', part: 'main', to: at(0, 0) },
+    ]);
+    expectPoint(partPosition(corner, 'd8'), 0, 0, 'd8');
   });
 });
 
@@ -423,17 +501,15 @@ describe('« set-param »', () => {
     );
   });
 
-  // Le contrat ne dit pas lequel des deux motifs porte un réglage inconnu : les deux se défendent
-  // (référence introuvable, réglage inutilisable). Ambiguïté signalée au chef de projet.
-  it('réglage inconnu de l’appareil : refus', () => {
+  // Partie 8, point 6 : un réglage introuvable est une référence inconnue.
+  it('réglage inconnu de l’appareil : refus « unknown-reference »', () => {
     const catalog = l2Catalog();
-    const code = refuseWithSomeCode(catalog, baseDocument(catalog), {
-      type: 'set-param',
-      device: 'd2',
-      param: 'tilt',
-      value: 3,
-    });
-    expect(['unknown-reference', 'invalid-value']).toContain(code);
+    refuse(
+      catalog,
+      baseDocument(catalog),
+      { type: 'set-param', device: 'd2', param: 'tilt', value: 3 },
+      'unknown-reference',
+    );
   });
 });
 
@@ -532,6 +608,31 @@ describe('« add-cable »', () => {
       refuse(catalog, before, cable('xlr', lengthM, ['d5', 'out'], ['d8', 'in']), 'invalid-value');
     },
   );
+
+  // Partie 8, point 7 : la longueur figure dans la liste du modèle (XLR de test : 1, 2,5, 5, 10 et
+  // 20 m). d5 en (10 ; 3) et d8 en (10 ; 6) sont à 3 m : 4, 7 et 15 m suffiraient, mais ne sont pas
+  // proposés ; 3 m est une longueur du câble jack, pas du câble XLR.
+  it.each([3, 4, 7, 15, 5.5, 40])(
+    'longueur absente de la liste du modèle (%s m) : refus « invalid-value »',
+    (lengthM) => {
+      const catalog = l2Catalog();
+      const before = run(catalog, baseDocument(catalog), [
+        { type: 'add-device', def: 'pre', at: at(10, 6) },
+      ]);
+      refuse(catalog, before, cable('xlr', lengthM, ['d5', 'out'], ['d8', 'in']), 'invalid-value');
+    },
+  );
+
+  it.each([5, 10, 20])('longueur de la liste qui couvre les 3 m (%s m) : acceptée', (lengthM) => {
+    const catalog = l2Catalog();
+    const before = run(catalog, baseDocument(catalog), [
+      { type: 'add-device', def: 'pre', at: at(10, 6) },
+    ]);
+    const after = accepted(
+      applyAction(catalog, before, cable('xlr', lengthM, ['d5', 'out'], ['d8', 'in'])),
+    );
+    expect(after.installation.cables.at(-1)?.lengthM).toBe(lengthM);
+  });
 });
 
 describe('« set-cable-length » et « remove-cable »', () => {
@@ -568,6 +669,21 @@ describe('« set-cable-length » et « remove-cable »', () => {
 
   it.each([0, -1, Number.NaN])(
     'longueur inutilisable (%s) : refus « invalid-value »',
+    (lengthM) => {
+      const catalog = l2Catalog();
+      refuse(
+        catalog,
+        baseDocument(catalog),
+        { type: 'set-cable-length', cable: 'c6', lengthM },
+        'invalid-value',
+      );
+    },
+  );
+
+  // Partie 8, point 7. c6 est un câble XLR (1, 2,5, 5, 10 et 20 m) qui couvre 5 m : 6, 7,5 et 15 m
+  // suffiraient, mais ne sont pas proposés.
+  it.each([6, 7.5, 15])(
+    'longueur absente de la liste du modèle (%s m) : refus « invalid-value »',
     (lengthM) => {
       const catalog = l2Catalog();
       refuse(
@@ -646,6 +762,46 @@ describe('sources acoustiques', () => {
       { type: 'add-source', profile: 'voice', effort: 'medium', at: at(20.5, 1) },
       'out-of-plan',
     );
+  });
+
+  // Partie 8, point 6. « tone » et « quiet » sont des profils électriques (niveaux en dBu) : ils ne
+  // décrivent pas une source acoustique.
+  it.each(['tone', 'quiet'])(
+    '« add-source » avec le profil électrique « %s » : refus « unknown-reference »',
+    (profile) => {
+      const catalog = l2Catalog();
+      refuse(
+        catalog,
+        emptyDocument(),
+        { type: 'add-source', profile, effort: 'medium', at: at(2, 1) },
+        'unknown-reference',
+      );
+    },
+  );
+
+  it('« add-source » et « set-source-effort » : niveau de jeu inconnu, refus « invalid-value »', () => {
+    const catalog = l2Catalog();
+    const effort = 'extreme' as unknown as Effort;
+    refuse(
+      catalog,
+      emptyDocument(),
+      { type: 'add-source', profile: 'voice', effort, at: at(2, 1) },
+      'invalid-value',
+    );
+    refuse(
+      catalog,
+      baseDocument(catalog),
+      { type: 'set-source-effort', source: 's3', effort },
+      'invalid-value',
+    );
+  });
+
+  it('« add-source » sur le bord du plan : acceptée', () => {
+    const catalog = l2Catalog();
+    const after = run(catalog, emptyDocument(), [
+      { type: 'add-source', profile: 'voice', effort: 'medium', at: at(20, 0) },
+    ]);
+    expectPoint(sourcePosition(after, 's1'), 20, 0, 's1');
   });
 
   it('« move-source » déplace la source sur la grille et rien d’autre', () => {
@@ -1155,57 +1311,286 @@ function broken(catalog: Catalog, damage: (document: ProjectDocument) => void): 
   return document;
 }
 
-// Invariants de la partie 2.2 dont le motif de refus est fixé sans ambiguïté par la liste de la
-// partie 2.1.
-const BROKEN_WITH_CODE: [string, (document: ProjectDocument) => void, ActionRejection][] = [
-  ['plan inconnu du catalogue', (d) => void (d.plan = 'stadium'), 'unknown-reference'],
+// Renomme un appareil partout où le document le cite : seule la forme de l'identifiant est en cause.
+function renameDevice(d: ProjectDocument, from: string, to: string): void {
+  for (const device of d.installation.devices) {
+    device.id = device.id === from ? to : device.id;
+  }
+  for (const item of d.installation.cables) {
+    for (const end of item.ends) {
+      end.device = end.device === from ? to : end.device;
+    }
+  }
+  for (const placement of d.installation.placements) {
+    placement.microphone = placement.microphone === from ? to : placement.microphone;
+  }
+  const position = d.layout.devices[from];
+  if (position !== undefined) {
+    delete d.layout.devices[from];
+    d.layout.devices[to] = position;
+  }
+}
+
+function deviceOf(
+  d: ProjectDocument,
+  id: string,
+): ProjectDocument['installation']['devices'][number] {
+  const device = d.installation.devices.find((candidate) => candidate.id === id);
+  if (device === undefined) {
+    throw new Error(`appareil « ${id} » attendu`);
+  }
+  return device;
+}
+
+function cableOf(
+  d: ProjectDocument,
+  id: string,
+): ProjectDocument['installation']['cables'][number] {
+  const found = d.installation.cables.find((candidate) => candidate.id === id);
+  if (found === undefined) {
+    throw new Error(`câble « ${id} » attendu`);
+  }
+  return found;
+}
+
+type Damage = (document: ProjectDocument) => void;
+
+// Dégâts simples : chacun rompt un seul invariant. Le motif attendu est celui de la partie 8,
+// point 3. Rappel du plateau (purityRig) : d1 mic (2 ; 2), d2 pre (5 ; 6), s3 voix (2 ; 1),
+// d4 gtr (10 ; 2), d5 di (10 ; 3), c6 XLR 5 m d1-d2, c7 jack 1,5 m d4-d5, d8 pre (10 ; 6),
+// p9 sur c6, compteur à 9.
+const DAMAGE = {
+  // Forme du document.
+  format: (d) => void Object.assign(d, { format: 'autre-format' }),
+  version: (d) => void Object.assign(d, { version: 2 }),
+  seqTooLow: (d) => void (d.seq = 8),
+  // Références.
+  unknownPlan: (d) => void (d.plan = 'stadium'),
+  unknownModel: (d) => void (deviceOf(d, 'd8').def = 'theremin'),
+  // Valeurs.
+  gainTooHigh: (d) => void (deviceOf(d, 'd2').params = { gain: 500 }),
+  lengthOffList: (d) => void (cableOf(d, 'c6').lengthM = 7),
+  // Positions.
+  deviceOutOfPlan: (d) => void (d.layout.devices.d8 = { main: { xM: 30, yM: 6 } }),
+  // Branchements.
+  reversedXlr: (d) => void (cableOf(d, 'c6').ends = [port('d2', 'in'), port('d1', 'out')]),
+  // Longueurs : 2,5 m est une longueur du câble XLR, trop courte pour les 5 m de d1 à d2.
+  tooShort: (d) => void (cableOf(d, 'c6').lengthM = 2.5),
+} satisfies Record<string, Damage>;
+
+const BROKEN: [string, Damage, ActionRejection][] = [
+  // --- « invalid-document » : format ou version inattendus, position manquante ou sans objet,
+  // identifiant en double ou mal formé, compteur trop bas.
+  ['format inconnu', DAMAGE.format, 'invalid-document'],
+  ['version inconnue', DAMAGE.version, 'invalid-document'],
+  ['appareil sans position', (d) => void delete d.layout.devices.d2, 'invalid-document'],
   [
-    'appareil de modèle inconnu',
+    'appareil dont la partie « main » n’a pas de position',
+    (d) => void (d.layout.devices.d2 = {}),
+    'invalid-document',
+  ],
+  ['source sans position', (d) => void delete d.layout.sources.s3, 'invalid-document'],
+  [
+    'position sans appareil',
+    (d) => void (d.layout.devices.d7 = { main: { xM: 1, yM: 1 } }),
+    'invalid-document',
+  ],
+  [
+    'position sans source',
+    (d) => void (d.layout.sources.s7 = { xM: 1, yM: 1 }),
+    'invalid-document',
+  ],
+  [
+    'position d’une partie que le modèle n’a pas',
+    (d) => void (d.layout.devices.d2 = { main: { xM: 5, yM: 6 }, lid: { xM: 5, yM: 6 } }),
+    'invalid-document',
+  ],
+  [
+    'deux appareils de même identifiant',
+    (d) => void d.installation.devices.push({ id: 'd4', def: 'gtr', params: {} }),
+    'invalid-document',
+  ],
+  [
+    'deux câbles de même identifiant',
+    // Second câble « c7 », bien branché par ailleurs : d5.out vers d8.in, 3 m, XLR de 5 m.
     (d) =>
-      void d.installation.devices.forEach(
-        (device) => void (device.def = device.id === 'd4' ? 'theremin' : device.def),
-      ),
-    'unknown-reference',
+      void d.installation.cables.push({
+        id: 'c7',
+        def: 'xlr',
+        lengthM: 5,
+        ends: [port('d5', 'out'), port('d8', 'in')],
+      }),
+    'invalid-document',
   ],
   [
-    'appareil hors du plan',
-    (d) => void (d.layout.devices.d8 = { main: { xM: 30, yM: 6 } }),
-    'out-of-plan',
-  ],
-  ['source hors du plan', (d) => void (d.layout.sources.s3 = { xM: 2, yM: -4 }), 'out-of-plan'],
-  [
-    'câble plus court que la distance',
-    (d) =>
-      void d.installation.cables.forEach((c) => void (c.lengthM = c.id === 'c6' ? 2.5 : c.lengthM)),
-    'cable-too-short',
+    'deux sources de même identifiant',
+    (d) => void d.installation.acousticSources.push({ id: 's3', profile: 'voice', effort: 'low' }),
+    'invalid-document',
   ],
   [
-    'câble de modèle inconnu',
-    (d) =>
-      void d.installation.cables.forEach((c) => void (c.def = c.id === 'c7' ? 'fiber' : c.def)),
-    'unknown-reference',
+    'deux sondes de même identifiant',
+    (d) => void d.probes.push({ id: 'p9', cable: 'c7' }),
+    'invalid-document',
   ],
+  // Le plus grand numéro employé est 9 (sonde p9) : un compteur à 8 est trop bas.
+  ['compteur inférieur au plus grand numéro employé', DAMAGE.seqTooLow, 'invalid-document'],
+  ['compteur à zéro sur un plateau garni', (d) => void (d.seq = 0), 'invalid-document'],
+  // Forme des identifiants (partie 8, point 2) : lettre du genre d'objet, puis un entier d'au moins
+  // 1, sans zéro de tête.
+  [
+    'identifiant d’appareil avec un zéro de tête (« d04 »)',
+    (d) => renameDevice(d, 'd4', 'd04'),
+    'invalid-document',
+  ],
+  [
+    'identifiant d’appareil de numéro zéro (« d0 »)',
+    (d) => renameDevice(d, 'd4', 'd0'),
+    'invalid-document',
+  ],
+  [
+    'identifiant d’appareil sans numéro (« d »)',
+    (d) => renameDevice(d, 'd4', 'd'),
+    'invalid-document',
+  ],
+  [
+    'identifiant d’appareil suivi d’une lettre (« d4a »)',
+    (d) => renameDevice(d, 'd4', 'd4a'),
+    'invalid-document',
+  ],
+  [
+    'identifiant d’appareil en majuscule (« D4 »)',
+    (d) => renameDevice(d, 'd4', 'D4'),
+    'invalid-document',
+  ],
+  [
+    'identifiant d’appareil à virgule (« d4.5 »)',
+    (d) => renameDevice(d, 'd4', 'd4.5'),
+    'invalid-document',
+  ],
+  [
+    'identifiant d’appareil d’une autre lettre (« x4 »)',
+    (d) => renameDevice(d, 'd4', 'x4'),
+    'invalid-document',
+  ],
+  [
+    'appareil qui porte la lettre d’un câble (« c4 »)',
+    (d) => renameDevice(d, 'd4', 'c4'),
+    'invalid-document',
+  ],
+  [
+    'identifiant d’appareil en toutes lettres',
+    (d) => renameDevice(d, 'd4', 'guitare'),
+    'invalid-document',
+  ],
+  [
+    'câble qui porte la lettre d’un appareil (« d7 »)',
+    (d) => void (cableOf(d, 'c7').id = 'd7'),
+    'invalid-document',
+  ],
+  [
+    'source d’identifiant mal formé (« voix »)',
+    (d) => {
+      d.installation.acousticSources = [{ id: 'voix', profile: 'voice', effort: 'medium' }];
+      d.installation.placements = [{ source: 'voix', microphone: 'd1', distanceM: 0.1 }];
+      d.layout.sources = { voix: { xM: 2, yM: 1 } };
+    },
+    'invalid-document',
+  ],
+  [
+    'sonde d’identifiant mal formé (« p09 »)',
+    (d) => void (d.probes = [{ id: 'p09', cable: 'c6' }]),
+    'invalid-document',
+  ],
+
+  // --- « unknown-reference » : plan, modèle, port, câble, source ou profil introuvable.
+  ['plan inconnu du catalogue', DAMAGE.unknownPlan, 'unknown-reference'],
+  ['appareil de modèle inconnu', DAMAGE.unknownModel, 'unknown-reference'],
+  ['câble de modèle inconnu', (d) => void (cableOf(d, 'c7').def = 'fiber'), 'unknown-reference'],
   [
     'câble sur un port qui n’existe pas',
-    (d) =>
-      void d.installation.cables.forEach(
-        (c) => void (c.ends = c.id === 'c7' ? [port('d4', 'out'), port('d5', 'aux')] : c.ends),
-      ),
+    (d) => void (cableOf(d, 'c7').ends = [port('d4', 'out'), port('d5', 'aux')]),
     'unknown-reference',
   ],
   [
-    'câble sur une embase d’un autre connecteur',
-    (d) => void d.installation.cables.forEach((c) => void (c.def = c.id === 'c7' ? 'bnc' : c.def)),
-    'connector-mismatch',
+    'câble sur un appareil absent',
+    (d) => void (cableOf(d, 'c7').ends = [port('d4', 'out'), port('d99', 'in')]),
+    'unknown-reference',
   ],
   [
-    'câble XLR à l’envers',
-    (d) =>
-      void d.installation.cables.forEach(
-        (c) => void (c.ends = c.id === 'c6' ? [port('d2', 'in'), port('d1', 'out')] : c.ends),
-      ),
-    'gender-mismatch',
+    'sonde sur un câble absent',
+    (d) => void (d.probes = [{ id: 'p9', cable: 'c99' }]),
+    'unknown-reference',
   ],
+  [
+    'source de profil inconnu',
+    (d) =>
+      void (d.installation.acousticSources = [{ id: 's3', profile: 'choir', effort: 'medium' }]),
+    'unknown-reference',
+  ],
+  [
+    'visée d’une source absente',
+    (d) => void (d.installation.placements = [{ source: 's99', microphone: 'd1', distanceM: 0.1 }]),
+    'unknown-reference',
+  ],
+  [
+    'visée par un micro absent',
+    (d) => void (d.installation.placements = [{ source: 's3', microphone: 'd99', distanceM: 0.1 }]),
+    'unknown-reference',
+  ],
+  // Partie 8, point 6 : un réglage introuvable est une référence inconnue.
+  [
+    'réglage que le modèle n’a pas',
+    (d) => void (deviceOf(d, 'd2').params = { tilt: 3 }),
+    'unknown-reference',
+  ],
+
+  // --- « invalid-value » : réglage hors bornes ou du mauvais genre, distance de visée hors bornes,
+  // longueur de câble hors liste, niveau de jeu inconnu.
+  ['gain au-dessus du maximum', DAMAGE.gainTooHigh, 'invalid-value'],
+  ['gain sous le minimum', (d) => void (deviceOf(d, 'd2').params = { gain: -21 }), 'invalid-value'],
+  [
+    'texte pour un gain',
+    (d) => void (deviceOf(d, 'd2').params = { gain: 'fort' }),
+    'invalid-value',
+  ],
+  [
+    'nombre pour un booléen',
+    (d) => void (deviceOf(d, 'd2').params = { phantom: 1 }),
+    'invalid-value',
+  ],
+  [
+    'distance de visée sous le minimum (0,01 m)',
+    (d) => void (d.installation.placements = [{ source: 's3', microphone: 'd1', distanceM: 0.01 }]),
+    'invalid-value',
+  ],
+  [
+    'distance de visée au-dessus du maximum (50 m)',
+    (d) => void (d.installation.placements = [{ source: 's3', microphone: 'd1', distanceM: 50 }]),
+    'invalid-value',
+  ],
+  // 7 m couvrirait les 5 m de d1 à d2, mais le câble XLR de test n'existe pas en 7 m.
+  ['longueur de câble absente de la liste du modèle', DAMAGE.lengthOffList, 'invalid-value'],
+  [
+    'niveau de jeu inconnu',
+    (d) =>
+      void (d.installation.acousticSources = [
+        { id: 's3', profile: 'voice', effort: 'extreme' as unknown as Effort },
+      ]),
+    'invalid-value',
+  ],
+
+  // --- Positions.
+  ['appareil hors du plan', DAMAGE.deviceOutOfPlan, 'out-of-plan'],
+  ['source hors du plan', (d) => void (d.layout.sources.s3 = { xM: 2, yM: -4 }), 'out-of-plan'],
+
+  // --- Branchements.
+  [
+    'câble sur une embase d’un autre connecteur',
+    // Le câble coaxial existe en 3 m : seule l'embase ne convient pas.
+    (d) => void Object.assign(cableOf(d, 'c7'), { def: 'bnc', lengthM: 3 }),
+    'connector-mismatch',
+  ],
+  ['câble XLR à l’envers', DAMAGE.reversedXlr, 'gender-mismatch'],
   [
     'deux câbles sur le même port',
     // d1 en (2 ; 2), d8 en (10 ; 6) : 8,94 m, un câble de 20 m suffit. Le compteur suit.
@@ -1220,35 +1605,31 @@ const BROKEN_WITH_CODE: [string, (document: ProjectDocument) => void, ActionReje
     },
     'port-occupied',
   ],
+
+  // --- Longueurs.
+  ['câble plus court que la distance', DAMAGE.tooShort, 'cable-too-short'],
+
+  // --- Visée.
   [
-    'sonde sur un câble absent',
-    (d) => {
-      d.probes.push({ id: 'p10', cable: 'c99' });
-      d.seq = 10;
-    },
-    'unknown-reference',
+    'visée par un appareil sans capsule',
+    (d) => void (d.installation.placements = [{ source: 's3', microphone: 'd2', distanceM: 0.1 }]),
+    'not-a-microphone',
   ],
 ];
 
-// Invariants de la partie 2.2 dont le contrat ne dit pas le motif : seul le refus est contrôlé.
-// Ambiguïté signalée au chef de projet.
-const BROKEN_WITHOUT_CODE: [string, (document: ProjectDocument) => void][] = [
-  ['appareil sans position', (d) => void delete d.layout.devices.d2],
-  ['source sans position', (d) => void delete d.layout.sources.s3],
-  ['position sans appareil', (d) => void (d.layout.devices.d42 = { main: { xM: 1, yM: 1 } })],
-  ['position sans source', (d) => void (d.layout.sources.s42 = { xM: 1, yM: 1 })],
-  [
-    'position d’une partie que le modèle n’a pas',
-    (d) => void (d.layout.devices.d2 = { main: { xM: 5, yM: 6 }, lid: { xM: 5, yM: 6 } }),
-  ],
-  [
-    'deux appareils de même identifiant',
-    (d) => void d.installation.devices.push({ id: 'd4', def: 'gtr', params: {} }),
-  ],
-  ['deux sondes de même identifiant', (d) => void d.probes.push({ id: 'p9', cable: 'c7' })],
-  ['compteur inférieur à un numéro déjà employé', (d) => void (d.seq = 3)],
-  ['format inconnu', (d) => void Object.assign(d, { format: 'autre-format' })],
-  ['version inconnue', (d) => void Object.assign(d, { version: 2 })],
+// Ordre des contrôles (partie 8, point 3) : forme du document, références, valeurs, positions,
+// branchements, longueurs. Deux dégâts à la fois : le motif est celui du premier contrôle.
+const BROKEN_TWICE: [string, Damage, Damage, ActionRejection][] = [
+  ['forme avant références', DAMAGE.version, DAMAGE.unknownPlan, 'invalid-document'],
+  ['forme avant valeurs', DAMAGE.seqTooLow, DAMAGE.gainTooHigh, 'invalid-document'],
+  ['forme avant longueurs', DAMAGE.format, DAMAGE.tooShort, 'invalid-document'],
+  ['références avant valeurs', DAMAGE.unknownModel, DAMAGE.gainTooHigh, 'unknown-reference'],
+  ['références avant positions', DAMAGE.unknownPlan, DAMAGE.deviceOutOfPlan, 'unknown-reference'],
+  ['valeurs avant positions', DAMAGE.gainTooHigh, DAMAGE.deviceOutOfPlan, 'invalid-value'],
+  ['valeurs avant branchements', DAMAGE.gainTooHigh, DAMAGE.reversedXlr, 'invalid-value'],
+  ['positions avant branchements', DAMAGE.deviceOutOfPlan, DAMAGE.reversedXlr, 'out-of-plan'],
+  ['positions avant longueurs', DAMAGE.deviceOutOfPlan, DAMAGE.tooShort, 'out-of-plan'],
+  ['branchements avant longueurs', DAMAGE.reversedXlr, DAMAGE.tooShort, 'gender-mismatch'],
 ];
 
 describe('validateDocument', () => {
@@ -1271,13 +1652,26 @@ describe('validateDocument', () => {
     }
   });
 
-  it('accepte un compteur en avance sur les numéros employés', () => {
+  // Partie 8, point 2 : « seq » est le dernier numéro attribué, supérieur ou égal à tout numéro.
+  it('accepte un compteur égal au plus grand numéro employé, ou en avance sur lui', () => {
     const catalog = l2Catalog();
     const rig = purityRig(catalog);
+    expect(rig.seq).toBe(9);
+    expect(rig.probes).toEqual([{ id: 'p9', cable: 'c6' }]);
+    expect(validateDocument(catalog, rig).ok).toBe(true);
+    expect(validateDocument(catalog, { ...rig, seq: 10 }).ok).toBe(true);
     expect(validateDocument(catalog, { ...rig, seq: 500 }).ok).toBe(true);
   });
 
-  it.each(BROKEN_WITH_CODE)('%s : refus', (_what, damage, code) => {
+  it('accepte des objets posés sur les bords du plan', () => {
+    const catalog = l2Catalog();
+    const rig = clone(purityRig(catalog));
+    rig.layout.devices.d8 = { main: { xM: 20, yM: 12 } };
+    rig.layout.sources.s3 = { xM: 0, yM: 0 };
+    expect(validateDocument(catalog, rig).ok).toBe(true);
+  });
+
+  it.each(BROKEN)('%s : refus', (_what, damage, code) => {
     const catalog = l2Catalog();
     const document = broken(catalog, damage);
     const before = JSON.stringify(document);
@@ -1286,15 +1680,28 @@ describe('validateDocument', () => {
     expect(JSON.stringify(document)).toBe(before);
   });
 
-  it.each(BROKEN_WITHOUT_CODE)('%s : refus', (_what, damage) => {
+  it.each(BROKEN_TWICE)(
+    'ordre des contrôles, %s : le premier invariant rompu donne le motif',
+    (_what, first, second, code) => {
+      const catalog = l2Catalog();
+      // Les deux dégâts sont appliqués dans un ordre puis dans l'autre : l'ordre des contrôles ne
+      // dépend pas de l'ordre d'écriture.
+      for (const damages of [
+        [first, second],
+        [second, first],
+      ]) {
+        const document = broken(catalog, (d) => damages.forEach((damage) => damage(d)));
+        expectRejected(validateDocument(catalog, document), code);
+      }
+    },
+  );
+
+  // Valeurs avant longueurs : un câble XLR de 3 m n'existe pas (valeur hors liste) et ne couvrirait
+  // pas les 5 m (trop court). Le motif est celui de la valeur.
+  it('ordre des contrôles : une longueur hors liste ET trop courte est une valeur invalide', () => {
     const catalog = l2Catalog();
-    const result = validateDocument(catalog, broken(catalog, damage));
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error('refus attendu');
-    }
-    expect(ACTION_REJECTIONS).toContain(result.code);
-    expectFrenchSentence(result.message, 'validateDocument');
+    const document = broken(catalog, (d) => void (cableOf(d, 'c6').lengthM = 3));
+    expectRejected(validateDocument(catalog, document), 'invalid-value');
   });
 });
 
@@ -1310,7 +1717,7 @@ describe('« replace-document »', () => {
     ).toEqual(given);
   });
 
-  it.each(BROKEN_WITH_CODE)(
+  it.each(BROKEN)(
     'document invalide (%s) : refus du même motif que validateDocument',
     (_what, damage, code) => {
       const catalog = l2Catalog();
@@ -1324,14 +1731,15 @@ describe('« replace-document »', () => {
     },
   );
 
-  it.each(BROKEN_WITHOUT_CODE)(
-    'document invalide (%s) : refus, plateau inchangé',
-    (_what, damage) => {
+  it.each(BROKEN_TWICE)(
+    'document deux fois invalide (%s) : motif du premier invariant rompu',
+    (_what, first, second, code) => {
       const catalog = l2Catalog();
-      refuseWithSomeCode(catalog, baseDocument(catalog), {
-        type: 'replace-document',
-        document: broken(catalog, damage),
+      const document = broken(catalog, (d) => {
+        second(d);
+        first(d);
       });
+      refuse(catalog, baseDocument(catalog), { type: 'replace-document', document }, code);
     },
   );
 });

@@ -102,7 +102,6 @@ test.describe('navigation à la souris', () => {
       await page.getByTestId(`nav-${view.id}`).click();
       await expectActiveView(page, view.id);
     });
-
   }
 
   // Vues encore à livrer : une page d'attente, avec leur titre et le lot attendu.
@@ -130,8 +129,9 @@ test.describe('navigation à la souris', () => {
     await openApp(page);
     await page.getByTestId('nav-plateau').click();
     const container = page.getByTestId('view-plateau');
+    await expect(container).toBeVisible();
     for (const id of ['plateau', 'palette', 'plan', 'inspector']) {
-      await expect(container.getByTestId(id)).toBeVisible();
+      await expect(page.getByTestId(id)).toBeVisible();
     }
     // La phrase d'attente du lot L0 (« arrive au lot L2 ») a disparu.
     await expect(container).not.toContainText(/\bL2\b/);

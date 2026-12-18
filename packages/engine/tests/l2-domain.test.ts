@@ -1,12 +1,17 @@
 // Tests d'acceptation du lot L2 : constantes du domaine ajoutées ou étendues (contrat du lot L2,
-// parties 2.1, 2.2 et 2.6). Les valeurs attendues sont recopiées du contrat.
+// parties 2.1, 2.2 et 2.6, et partie 8, point 3). Les valeurs attendues sont recopiées du contrat.
 import { describe, expect, it } from 'vitest';
 import * as engine from '@labo-sono/engine';
 import { EXPECTED_REJECTIONS } from './support/l2-fixtures';
 
 describe('constantes du lot L2', () => {
-  it('ACTION_REJECTIONS porte les dix motifs du contrat, dans l’ordre', () => {
+  it('ACTION_REJECTIONS porte les onze motifs du contrat, dans l’ordre', () => {
     expect(engine.ACTION_REJECTIONS).toEqual([...EXPECTED_REJECTIONS]);
+    expect(EXPECTED_REJECTIONS).toHaveLength(11);
+  });
+
+  it('« invalid-document » est le dernier motif (partie 8, point 3)', () => {
+    expect(engine.ACTION_REJECTIONS?.at(-1)).toBe('invalid-document');
   });
 
   it('chaque motif de CONNECTION_REFUSALS est aussi un motif de refus d’une action', () => {

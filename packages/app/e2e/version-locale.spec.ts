@@ -412,7 +412,9 @@ test.describe('plateau de la version locale', () => {
     await expect(plateau.device(line.input)).toBeHidden();
   });
 
-  test('un fichier invalide est refusé à l’import : le plateau reste en place', async ({ page }) => {
+  test('un fichier invalide est refusé à l’import : le plateau reste en place', async ({
+    page,
+  }) => {
     const plateau = await openLocalPlateau(page);
     const id = await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
     await importLocal(page, 'ceci est un texte, pas un plateau');

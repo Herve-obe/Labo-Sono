@@ -1,12 +1,12 @@
 // Tests d'acceptation du lot L2 : appareil en plusieurs parties (contrat du lot L2, parties 2.2,
-// 2.4 et 2.10).
+// 2.4 et 2.10, et partie 8, point 4).
 //
 // Boîtier de scène de test « box » : partie « box » (box-send-1, box-send-2, box-return-a) et partie
 // « fan » (fan-send-1, fan-send-2, fan-return-a), reliées par une liaison de 10 m. Chemins passifs
 // transparents : box-send-n vers fan-send-n, fan-return-a vers box-return-a.
 import { describe, expect, it } from 'vitest';
 import { applyAction, listCables, validateDocument } from '@labo-sono/engine';
-import type { Action, Catalog, ProjectDocument } from '@labo-sono/engine';
+import type { Action, Catalog, EquipmentDef, ProjectDocument } from '@labo-sono/engine';
 import { expectLevel, portOf } from './support/l1-fixtures';
 import {
   accepted,
@@ -15,6 +15,7 @@ import {
   emptyDocument,
   expectFrenchSentence,
   expectPoint,
+  expectRejected,
   l2Catalog,
   partPosition,
   refuse,
@@ -41,6 +42,39 @@ const move = (part: string, xM: number, yM: number): Action => ({
   part,
   to: at(xM, yM),
 });
+
+// Appareil de test en trois parties « a », « b », « c », une entrée ligne par partie, sans chemin
+// interne ; liaison de 10 m.
+function tripleBox(id: string): EquipmentDef {
+  const input = (portId: string): EquipmentDef['ports'][number] => ({
+    id: portId,
+    label: portId,
+    connector: 'xlr3',
+    gender: 'female',
+    direction: 'in',
+    signal: 'line',
+    balanced: true,
+    impedanceOhm: 10000,
+  });
+  return {
+    id,
+    family: 'transport',
+    label: `Appareil de test en trois parties ${id}`,
+    ports: [input('in-a'), input('in-b'), input('in-c')],
+    params: [],
+    behavior: 'test-triple-box',
+    paths: [],
+    generators: [],
+    phantomSupplies: [],
+    assumptions: [],
+    parts: [
+      { id: 'a', label: 'Partie A', ports: ['in-a'] },
+      { id: 'b', label: 'Partie B', ports: ['in-b'] },
+      { id: 'c', label: 'Partie C', ports: ['in-c'] },
+    ],
+    linkLengthM: 10,
+  };
+}
 
 // Boîtier d1 : partie « box » en (4 ; 2), partie « fan » en (12 ; 2), à 8 m.
 function spread(catalog: Catalog): ProjectDocument {
@@ -75,26 +109,101 @@ describe('pose et positions', () => {
     expect(Object.keys(document.layout.devices.d1 ?? {}).sort()).toEqual(['box', 'fan']);
   });
 
-  it('les parties sont posées côte à côte à partir de la position donnée', () => {
+  // Partie 8, point 4 : la partie de rang k est posée à « at » décalé de k mètres vers la droite,
+  // puis ramenée à la grille, puis ramenée dans le plan si elle en sort.
+  //   rang 0 : (4,1 ; 2,1) devient (4 ; 2) ; rang 1 : (5,1 ; 2,1) devient (5 ; 2).
+  it('la partie de rang k est posée k mètres à droite de la position donnée, sur la grille', () => {
     const catalog = l2Catalog();
     const document = run(catalog, emptyDocument(), [
       { type: 'add-device', def: 'box', at: at(4.1, 2.1) },
     ]);
-    // La première partie de la description est à la position donnée, ramenée à la grille.
     expectPoint(partPosition(document, 'd1', 'box'), 4, 2, 'partie « box »');
-    const fan = partPosition(document, 'd1', 'fan');
-    // La seconde est à côté : ailleurs, sur la grille, dans le plan, à portée de la liaison. Le
-    // contrat ne fixe pas l'écart (ambiguïté signalée).
-    expect(fan.xM !== 4 || fan.yM !== 2).toBe(true);
-    for (const value of [fan.xM, fan.yM]) {
-      expect(Math.abs(value / 0.25 - Math.round(value / 0.25))).toBeLessThan(1e-9);
-    }
-    expect(fan.xM).toBeGreaterThanOrEqual(0);
-    expect(fan.xM).toBeLessThanOrEqual(20);
-    expect(fan.yM).toBeGreaterThanOrEqual(0);
-    expect(fan.yM).toBeLessThanOrEqual(12);
-    expect(Math.hypot(fan.xM - 4, fan.yM - 2)).toBeLessThanOrEqual(10);
+    expectPoint(partPosition(document, 'd1', 'fan'), 5, 2, 'partie « fan »');
     expect(validateDocument(catalog, document).ok).toBe(true);
+  });
+
+  // Le décalage s'applique à la position reçue, avant le retour à la grille. Avec un pas de 0,4 m :
+  //   rang 0 : 4,1 / 0,4 = 10,25, arrondi à 10, soit 4 m ;
+  //   rang 1 : 5,1 / 0,4 = 12,75, arrondi à 13, soit 5,2 m (et non 4 + 1 = 5 m, hors grille) ;
+  //   yM : 2 / 0,4 = 5, soit 2 m.
+  it('le décalage précède le retour à la grille : pas de 0,4 m, parties en 4 m et 5,2 m', () => {
+    const catalog = l2Catalog({ gridM: 0.4 });
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'box', at: at(4.1, 2) },
+    ]);
+    expectPoint(partPosition(document, 'd1', 'box'), 4, 2, 'partie « box »');
+    expectPoint(partPosition(document, 'd1', 'fan'), 5.2, 2, 'partie « fan »');
+  });
+
+  it('un appareil en trois parties : rangs 0, 1 et 2, à 0, 1 et 2 m de la position donnée', () => {
+    const base = l2Catalog();
+    const catalog: Catalog = { ...base, equipment: [...base.equipment, tripleBox('triple')] };
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'triple', at: at(7, 3) },
+    ]);
+    expect(Object.keys(document.layout.devices.d1 ?? {}).sort()).toEqual(['a', 'b', 'c']);
+    expectPoint(partPosition(document, 'd1', 'a'), 7, 3, 'partie « a »');
+    expectPoint(partPosition(document, 'd1', 'b'), 8, 3, 'partie « b »');
+    expectPoint(partPosition(document, 'd1', 'c'), 9, 3, 'partie « c »');
+  });
+
+  // Plan de 20 m de large. Une partie qui sort du plan y est ramenée : sur le bord droit.
+  //   « at » en (19,5 ; 6) : rang 1 en 20,5 m, ramené à 20 m.
+  //   « at » en (20 ; 6), sur le bord : rang 1 en 21 m, ramené à 20 m.
+  //   trois parties, « at » en (19 ; 6) : 19 m, 20 m, puis 21 m ramené à 20 m.
+  it('une partie qui sortirait du plan est ramenée dans le plan', () => {
+    const base = l2Catalog();
+    const catalog: Catalog = { ...base, equipment: [...base.equipment, tripleBox('triple')] };
+    const near = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'box', at: at(19.5, 6) },
+    ]);
+    expectPoint(partPosition(near, 'd1', 'box'), 19.5, 6, 'partie « box »');
+    expectPoint(partPosition(near, 'd1', 'fan'), 20, 6, 'partie « fan »');
+    const edge = run(catalog, emptyDocument(), [{ type: 'add-device', def: 'box', at: at(20, 6) }]);
+    expectPoint(partPosition(edge, 'd1', 'box'), 20, 6, 'partie « box »');
+    expectPoint(partPosition(edge, 'd1', 'fan'), 20, 6, 'partie « fan »');
+    const triple = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'triple', at: at(19, 6) },
+    ]);
+    expectPoint(partPosition(triple, 'd1', 'b'), 20, 6, 'partie « b »');
+    expectPoint(partPosition(triple, 'd1', 'c'), 20, 6, 'partie « c »');
+    for (const document of [near, edge, triple]) {
+      expect(validateDocument(catalog, document).ok).toBe(true);
+    }
+  });
+
+  // Petit plan de 8 m de large : la largeur est lue dans le plan du document.
+  it('le bord est celui du plan du document : 8 m de large, la seconde partie reste à 8 m', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument('club'), [
+      { type: 'add-device', def: 'box', at: at(7.5, 1) },
+    ]);
+    expectPoint(partPosition(document, 'd1', 'box'), 7.5, 1, 'partie « box »');
+    expectPoint(partPosition(document, 'd1', 'fan'), 8, 1, 'partie « fan »');
+  });
+
+  it('la position donnée elle-même hors du plan : refus « out-of-plan », rien n’est posé', () => {
+    const catalog = l2Catalog();
+    refuse(
+      catalog,
+      emptyDocument(),
+      { type: 'add-device', def: 'box', at: at(21, 6) },
+      'out-of-plan',
+    );
+    refuse(
+      catalog,
+      emptyDocument(),
+      { type: 'add-device', def: 'box', at: at(4, -1) },
+      'out-of-plan',
+    );
+  });
+
+  it('un appareil en plusieurs parties est posé sans réglage : « params » vaut {}', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'box', at: at(4, 2) },
+    ]);
+    expect(document.installation.devices).toEqual([{ id: 'd1', def: 'box', params: {} }]);
   });
 
   it('un appareil sans « parts » n’a qu’une partie, « main »', () => {
@@ -173,20 +282,33 @@ describe('liaison entre les parties : « link-too-short »', () => {
     const catalog = l2Catalog();
     const document = clone(spread(catalog));
     document.layout.devices.d1 = { box: { xM: 1, yM: 2 }, fan: { xM: 19, yM: 2 } };
-    const result = validateDocument(catalog, document);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error('refus attendu');
-    }
-    expect(result.code).toBe('link-too-short');
-    expectFrenchSentence(result.message, 'validateDocument');
+    expectRejected(validateDocument(catalog, document), 'link-too-short');
   });
 
-  it('validateDocument refuse un appareil dont une partie n’a pas de position', () => {
+  // Partie 8, point 3 : position manquante ou sans objet, motif « invalid-document ».
+  it('validateDocument refuse un appareil dont une partie n’a pas de position : « invalid-document »', () => {
     const catalog = l2Catalog();
     const document = clone(spread(catalog));
     document.layout.devices.d1 = { box: { xM: 4, yM: 2 } };
-    expect(validateDocument(catalog, document).ok).toBe(false);
+    expectRejected(validateDocument(catalog, document), 'invalid-document');
+  });
+
+  it('validateDocument refuse une position pour une partie que l’appareil n’a pas : « invalid-document »', () => {
+    const catalog = l2Catalog();
+    const document = clone(spread(catalog));
+    document.layout.devices.d1 = {
+      box: { xM: 4, yM: 2 },
+      fan: { xM: 12, yM: 2 },
+      main: { xM: 4, yM: 2 },
+    };
+    expectRejected(validateDocument(catalog, document), 'invalid-document');
+  });
+
+  it('validateDocument refuse une partie hors du plan : « out-of-plan »', () => {
+    const catalog = l2Catalog();
+    const document = clone(spread(catalog));
+    document.layout.devices.d1 = { box: { xM: 18, yM: 2 }, fan: { xM: 21, yM: 2 } };
+    expectRejected(validateDocument(catalog, document), 'out-of-plan');
   });
 });
 

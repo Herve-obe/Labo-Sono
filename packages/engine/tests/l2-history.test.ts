@@ -1,4 +1,4 @@
-// Tests d'acceptation du lot L2 : historique (contrat du lot L2, partie 2.6).
+// Tests d'acceptation du lot L2 : historique (contrat du lot L2, partie 2.6, et partie 8, point 9).
 //
 // L'historique ne lit pas le contenu des documents : les documents de test sont des documents vides
 // qui ne diffèrent que par leur compteur, écrits à la main (doc(3) porte seq = 3).
@@ -49,20 +49,37 @@ describe('commit', () => {
     expect(commit(keyed, doc(2), 'volume').mergeKey).toBe('volume');
   });
 
-  it('un document égal au présent n’ajoute rien', () => {
+  // Partie 8, point 9 : deux documents sont égaux quand leur écriture JSON est la même ; « commit »
+  // d'un document égal au présent rend l'historique reçu, sans changement.
+  it('un document égal au présent n’ajoute rien : l’historique rendu est l’historique reçu', () => {
     const history = filled(2);
+    // Un autre objet, de même écriture JSON que le présent.
     const same = commit(history, { ...emptyDocument(), seq: 2 });
     expect(shape(same)).toEqual({ past: [0, 1], present: 2, future: [] });
+    expect(same).toEqual(history);
   });
 
+  it('un document égal au présent ne change pas la clé du dernier enregistrement', () => {
+    const keyed = commit(createHistory(doc(0)), doc(1), 'gain:d2');
+    expect(commit(keyed, doc(1))).toEqual(keyed);
+    expect(commit(keyed, doc(1)).mergeKey).toBe('gain:d2');
+    expect(commit(keyed, doc(1), 'volume')).toEqual(keyed);
+    expect(commit(keyed, doc(1), 'volume').mergeKey).toBe('gain:d2');
+    const plain = filled(2);
+    expect(commit(plain, doc(2), 'gain:d2').mergeKey).toBeNull();
+  });
+
+  it('un document égal au présent ne vide pas l’avenir', () => {
+    const back = undo(filled(3));
+    expect(shape(back)).toEqual({ past: [0, 1], present: 2, future: [3] });
+    expect(commit(back, doc(2))).toEqual(back);
+    expect(shape(redo(commit(back, doc(2))))).toEqual({ past: [0, 1, 2], present: 3, future: [] });
+  });
+
+  // Partie 8, point 9 : « future[0] » est le prochain document rétabli.
   it('vide l’avenir', () => {
     const back = undo(undo(filled(3)));
-    // L'ordre de rangement de l'avenir n'est pas fixé par le contrat : seul son contenu est lu.
-    expect({ ...shape(back), future: [...shape(back).future].sort() }).toEqual({
-      past: [0],
-      present: 1,
-      future: [2, 3],
-    });
+    expect(shape(back)).toEqual({ past: [0], present: 1, future: [2, 3] });
     expect(shape(commit(back, doc(9)))).toEqual({ past: [0, 1], present: 9, future: [] });
   });
 
@@ -133,11 +150,46 @@ describe('undo et redo', () => {
   it('plusieurs undo puis autant de redo ramènent au même historique', () => {
     const history = filled(4);
     const back = undo(undo(undo(history)));
-    expect(shape(back).present).toBe(1);
-    expect(shape(back).past).toEqual([0]);
-    expect([...shape(back).future].sort()).toEqual([2, 3, 4]);
-    expect(shape(redo(back)).present).toBe(2);
+    // « future[0] » est le prochain document rétabli (partie 8, point 9).
+    expect(shape(back)).toEqual({ past: [0], present: 1, future: [2, 3, 4] });
+    expect(back.future[0]).toEqual(doc(2));
+    expect(shape(redo(back))).toEqual({ past: [0, 1], present: 2, future: [3, 4] });
+    expect(shape(redo(redo(back)))).toEqual({ past: [0, 1, 2], present: 3, future: [4] });
     expect(shape(redo(redo(redo(back))))).toEqual(shape(history));
+  });
+
+  // Partie 8, point 9 : « undo » et « redo » remettent la clé à null.
+  it('undo et redo remettent la clé de fusion à null', () => {
+    let history = createHistory(doc(0));
+    history = commit(history, doc(1), 'gain:d2');
+    history = commit(history, doc(2), 'gain:d2');
+    expect(history.mergeKey).toBe('gain:d2');
+    const back = undo(history);
+    expect(back.mergeKey).toBeNull();
+    const again = redo(back);
+    expect(shape(again)).toEqual({ past: [0], present: 2, future: [] });
+    expect(again.mergeKey).toBeNull();
+  });
+
+  it('après annuler puis rétablir, la même clé ne fusionne plus avec le geste d’avant', () => {
+    let history = createHistory(doc(0));
+    history = commit(history, doc(1), 'gain:d2');
+    history = redo(undo(history));
+    history = commit(history, doc(2), 'gain:d2');
+    // Sans la remise à null, doc(2) remplacerait doc(1) et le passé resterait [0].
+    expect(shape(history)).toEqual({ past: [0, 1], present: 2, future: [] });
+    expect(history.mergeKey).toBe('gain:d2');
+  });
+
+  it('après annuler, un enregistrement de même clé ouvre une nouvelle entrée', () => {
+    let history = createHistory(doc(0));
+    history = commit(history, doc(1), 'gain:d2');
+    history = commit(history, doc(2), 'gain:d2');
+    history = undo(history);
+    history = commit(history, doc(3), 'gain:d2');
+    expect(shape(history)).toEqual({ past: [0], present: 3, future: [] });
+    history = commit(history, doc(4), 'gain:d2');
+    expect(shape(history)).toEqual({ past: [0], present: 4, future: [] });
   });
 
   it('undo est sans effet si le passé est vide', () => {

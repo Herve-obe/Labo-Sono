@@ -1,4 +1,5 @@
-// Tests d'acceptation du lot L2 : règle de longueur (contrat du lot L2, partie 2.4).
+// Tests d'acceptation du lot L2 : règle de longueur (contrat du lot L2, partie 2.4, et partie 8,
+// points 7 et 8).
 //
 // La distance à couvrir est la distance en ligne droite entre les deux appareils. Un câble convient
 // si sa longueur est supérieure ou égale à cette distance, à 1e-9 m près. Sinon : refus
@@ -12,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from '@labo-sono/engine';
 import type { Action, Catalog, ProjectDocument } from '@labo-sono/engine';
 import {
+  INTERNAL_ID,
   LONG_DASHES,
   accepted,
   at,
@@ -145,16 +147,68 @@ describe('au déplacement', () => {
       { type: 'move-device', device: 'd2', part: 'main', to: at(19, 11) },
       'cable-too-short',
     );
-    // La longueur du câble : « 10 m ».
-    expect(message).toMatch(/\b10(?:[.,]0+)?\s*m\b/);
-    // Le câble : son identifiant dans le document, ou le libellé de son modèle. Le contrat ne dit
-    // pas lequel (ambiguïté signalée).
-    expect(
-      message.includes('c6') ||
-        message.includes('Câble XLR de test') ||
-        /câble xlr de test/i.test(message),
-    ).toBe(true);
+    // Partie 8, point 8 : le libellé du modèle et la longueur, comme dans « Câble XLR 3 points de
+    // 5 m ». Aucun identifiant interne : ni « c6 », ni l'identifiant du modèle.
+    expect(message).toContain('Câble XLR de test');
+    expect(message).toMatch(/(^|[^0-9.,])10 m(?![\p{L}\p{N}])/u);
+    expect(message).not.toMatch(INTERNAL_ID);
     expect(message).not.toMatch(LONG_DASHES);
+  });
+
+  // Micro d1 en (2 ; 2), préampli d2 en (4 ; 2) : 2 m, câble XLR de 2,5 m. Le préampli part en
+  // (5 ; 2) : 3 m à couvrir.
+  it('la longueur s’écrit avec une virgule décimale : « 2,5 m »', () => {
+    const catalog = l2Catalog();
+    const before = run(catalog, pair(catalog, [2, 2], [4, 2]), [xlr('xlr', 2.5)]);
+    const message = refuse(
+      catalog,
+      before,
+      { type: 'move-device', device: 'd2', part: 'main', to: at(5, 2) },
+      'cable-too-short',
+    );
+    expect(message).toContain('Câble XLR de test');
+    expect(message).toMatch(/(^|[^0-9.,])2,5 m(?![\p{L}\p{N}])/u);
+    expect(message).not.toContain('2.5');
+  });
+
+  it('le message nomme le câble trop court, pas un autre câble de l’appareil', () => {
+    const catalog = l2Catalog();
+    // d2 : boîte de direct en (4 ; 2). Sa sortie va au préampli d3 en (4 ; 4) par un XLR de 2,5 m
+    // (2 m à couvrir) ; son entrée reçoit la guitare d4 en (4 ; 1) par un jack de 9 m.
+    const before = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'gtr', at: at(4, 1) },
+      { type: 'add-device', def: 'di', at: at(4, 2) },
+      { type: 'add-device', def: 'pre', at: at(4, 4) },
+      {
+        type: 'add-cable',
+        def: 'jack-ts',
+        lengthM: 9,
+        ends: [
+          { device: 'd1', port: 'out' },
+          { device: 'd2', port: 'in' },
+        ],
+      },
+      {
+        type: 'add-cable',
+        def: 'xlr',
+        lengthM: 2.5,
+        ends: [
+          { device: 'd2', port: 'out' },
+          { device: 'd3', port: 'in' },
+        ],
+      },
+    ]);
+    // La boîte de direct part en (4 ; 0,5) : 0,5 m de la guitare (le jack de 9 m suffit), 3,5 m du
+    // préampli (le XLR de 2,5 m ne suffit plus).
+    const message = refuse(
+      catalog,
+      before,
+      { type: 'move-device', device: 'd2', part: 'main', to: at(4, 0.5) },
+      'cable-too-short',
+    );
+    expect(message).toContain('Câble XLR de test');
+    expect(message).toContain('2,5 m');
+    expect(message).not.toContain('Câble jack asymétrique de test');
   });
 
   it('rapprocher un appareil, ou le déplacer à distance égale, est accepté', () => {

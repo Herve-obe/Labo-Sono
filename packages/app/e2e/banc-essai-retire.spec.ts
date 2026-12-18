@@ -41,7 +41,7 @@ test.describe("le banc d'essai est retiré de l'interface", () => {
     });
   }
 
-  test("dans la version locale non plus", async ({ page }) => {
+  test('dans la version locale non plus', async ({ page }) => {
     await openLocalPlateau(page);
     await expect(page.locator('[data-testid^="bench-"]')).toHaveCount(0);
     await expect(page.getByText(/banc d.essai/i)).toHaveCount(0);

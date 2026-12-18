@@ -68,9 +68,7 @@ async function checkForUpdate(page: Page): Promise<void> {
 // La page n'a pas été rechargée depuis la pose du repère.
 async function samePage(page: Page): Promise<boolean> {
   try {
-    return await page.evaluate(
-      () => (window as unknown as MarkedWindow).laboSonoSamePage === true,
-    );
+    return await page.evaluate(() => (window as unknown as MarkedWindow).laboSonoSamePage === true);
   } catch {
     // La page se rechargeait pendant la lecture.
     return false;

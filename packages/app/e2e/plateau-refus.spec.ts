@@ -16,7 +16,9 @@ async function expectNothingPosed(plateau: Plateau): Promise<void> {
 }
 
 test.describe('refus mécanique', () => {
-  test('un speakON dans une XLR : refus « no-cable-fits », sans choix de câble', async ({ page }) => {
+  test('un speakON dans une XLR : refus « no-cable-fits », sans choix de câble', async ({
+    page,
+  }) => {
     const plateau = await openPlateau(page);
     const amp = await plateau.poseDevice('amp-2ch', { xM: 5, yM: 6 });
     const input = await plateau.poseDevice('input-mic', { xM: 9, yM: 6 });

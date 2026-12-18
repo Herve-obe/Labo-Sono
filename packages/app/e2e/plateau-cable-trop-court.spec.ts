@@ -52,7 +52,10 @@ test.describe('câble trop court à la pose', () => {
     // 9 m exactement : la longueur de 9 m convient (« supérieur ou égal »).
     const guitar = await plateau.poseDevice('electric-guitar-passive', { xM: 2, yM: 2 });
     const di = await plateau.poseDevice('di-passive', { xM: 11, yM: 2 });
-    const cable = await plateau.connect({ device: guitar, port: 'out' }, { device: di, port: 'in' });
+    const cable = await plateau.connect(
+      { device: guitar, port: 'out' },
+      { device: di, port: 'in' },
+    );
     await expect(plateau.cable(cable)).toHaveAttribute('data-def', 'jack635-ts');
     await expect(plateau.cable(cable)).toHaveAttribute('data-length', '9');
     // Erreur plausible voulue (docs/lots/L2-hypotheses.md, partie 8) : 9 m de liaison asymétrique
@@ -69,7 +72,7 @@ test.describe('câble trop court à la pose', () => {
 });
 
 test.describe('câble trop court au déplacement', () => {
-  test("éloigner un appareil au-delà de la longueur de son câble est refusé : il revient à sa place", async ({
+  test('éloigner un appareil au-delà de la longueur de son câble est refusé : il revient à sa place', async ({
     page,
   }) => {
     const plateau = await openPlateau(page);

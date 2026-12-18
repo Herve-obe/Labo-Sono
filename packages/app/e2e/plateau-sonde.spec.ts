@@ -86,7 +86,9 @@ test.describe('sonde', () => {
     }
   });
 
-  test('la sonde suit les réglages : viser la source fait apparaître le niveau', async ({ page }) => {
+  test('la sonde suit les réglages : viser la source fait apparaître le niveau', async ({
+    page,
+  }) => {
     const plateau = await openPlateau(page);
     const line = await buildVoiceLine(plateau);
     const probe = await plateau.addProbe(line.cable);

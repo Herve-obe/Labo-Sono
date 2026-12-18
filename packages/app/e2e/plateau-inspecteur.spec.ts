@@ -224,9 +224,7 @@ test.describe("inspecteur d'un câble", () => {
 
     await plateau.choose(page.getByTestId('inspector-cable-length'), '15');
     await expect(plateau.cable(line.cable)).toHaveAttribute('data-length', '15');
-    await expect
-      .poll(() => plateau.stored((d) => d.installation.cables[0]?.lengthM))
-      .toBe(15);
+    await expect.poll(() => plateau.stored((d) => d.installation.cables[0]?.lengthM)).toBe(15);
     // La longueur ne change aucun niveau (PRD, section 4) : le câble garde son état.
     await expect(plateau.cable(line.cable)).toHaveAttribute('data-status', 'absent');
   });
@@ -260,9 +258,13 @@ test.describe("inspecteur d'une source", () => {
     await expect(effort).toBeVisible();
     // Trois niveaux de jeu (D-021) : faible, moyen, fort.
     expect(
-      await effort.locator('option').evaluateAll((list) => list.map((o) => o.getAttribute('value'))),
+      await effort
+        .locator('option')
+        .evaluateAll((list) => list.map((o) => o.getAttribute('value'))),
     ).toEqual(['low', 'medium', 'high']);
-    await expect(effort).toHaveValue((await plateau.source(voice).getAttribute('data-effort')) ?? '');
+    await expect(effort).toHaveValue(
+      (await plateau.source(voice).getAttribute('data-effort')) ?? '',
+    );
     await expect(page.getByTestId('inspector-delete')).toBeVisible();
   });
 

@@ -120,10 +120,7 @@ test.describe('guitare passive sur une entrée micro', () => {
 
   test('retirer le câble fait disparaître les défauts', async ({ page }) => {
     const plateau = await openPlateau(page);
-    const { instrument, input, cable } = await plugIntoMicInput(
-      plateau,
-      'electric-guitar-passive',
-    );
+    const { instrument, input, cable } = await plugIntoMicInput(plateau, 'electric-guitar-passive');
     await expect
       .poll(() => plateau.faultsOn([{ device: input, port: 'in' }]))
       .toContain('level-mismatch');
