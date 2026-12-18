@@ -168,6 +168,12 @@ export const DOCUMENT_VERSION = 1;
 // Nombre de documents gardés dans le passé de l'historique (contrat du lot L2, partie 2.6).
 export const HISTORY_LIMIT = 100;
 
+// Marge relative des comparaisons de rapports d'impédance (contrat du lot L2, partie 8.5, point
+// 27 ; D-045). C'est une marge d'arrondi du calcul, pas une valeur technique : une charge ramenée
+// par un transformateur au rapport 1 exactement (100 Ω vus à travers un rapport de 7) peut valoir
+// 99,99999999999999 Ω par le seul calcul en virgule flottante, et ne doit pas passer sous le seuil.
+export const IMPEDANCE_RATIO_MARGIN = 1e-9;
+
 // Constantes de définition (PRD, section 6).
 // 0 dBu = 0,775 V eff.
 export const V_REF_DBU = 0.775;
@@ -368,6 +374,10 @@ export interface CableDef {
   invertsPolarity?: boolean;
   // Longueurs proposées, en mètres, croissantes (contrat du lot L2, partie 7.2).
   lengthsM: number[];
+  // Hypothèses du simulateur propres au câble, par exemple ses longueurs (chemin « lengthsM »),
+  // de même forme que pour un équipement (contrat du lot L2, partie 8.5, point 28 ; D-045). Le
+  // moteur ne lit pas ce champ : il sert au Mémo.
+  assumptions?: Assumption[];
 }
 
 // Profil de niveau d'une source (D-021) : trois plages de niveau moyen et un facteur de crête.

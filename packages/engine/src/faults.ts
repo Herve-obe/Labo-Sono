@@ -6,7 +6,7 @@
 // structure de l'installation : ils existent même quand la source est muette. Il en va de même de
 // l'avertissement « source chargée ».
 import type { FaultCode, FaultReport, PortRef, SignalKind } from './domain';
-import { FAULT_CODES } from './domain';
+import { FAULT_CODES, IMPEDANCE_RATIO_MARGIN } from './domain';
 import { formatNumber } from './errors';
 import type { Model, ModelPort } from './model';
 import { impedanceOf } from './model';
@@ -104,10 +104,18 @@ function levelMismatches(model: Model, networks: Networks): Finding[] {
 //   - de ce rapport, compris, à « minLoadToSourceRatio », exclu : avertissement « source chargée ».
 // Le défaut et l'avertissement ne se cumulent pas. Les deux sont portés par la sortie et par les
 // entrées du réseau.
+// Les deux seuils se comparent avec une marge relative d'arrondi (contrat du lot L2, partie 8.5,
+// point 27) : une charge au rapport 1 exactement, ramenée par un transformateur, donne toujours
+// l'avertissement, jamais le défaut, quel que soit l'arrondi du calcul.
 interface LoadFindings {
   faults: Finding[];
   // Rangs des ports qui portent l'avertissement « loaded-source ».
   warned: Set<number>;
+}
+
+// La charge est sous « ratio » fois l'impédance de la source, marge d'arrondi déduite.
+function isUnderRatio(loadOhm: number, ratio: number, sourceOhm: number): boolean {
+  return loadOhm < ratio * sourceOhm * (1 - IMPEDANCE_RATIO_MARGIN);
 }
 
 function loadFindings(model: Model, networks: Networks): LoadFindings {
@@ -130,13 +138,13 @@ function loadFindings(model: Model, networks: Networks): LoadFindings {
     }
     // Porté par la sortie et par les entrées du réseau.
     const ports = [source, ...network.loads];
-    if (loadOhm < faultRatio * sourceOhm) {
+    if (isUnderRatio(loadOhm, faultRatio, sourceOhm)) {
       faults.push({
         code: 'impedance',
         ports,
         message: `Impédance inadaptée : la charge vue par la source (${formatNumber(loadOhm)} Ω) est inférieure à ${formatNumber(faultRatio)} fois son impédance (${formatNumber(sourceOhm)} Ω).`,
       });
-    } else if (loadOhm < warningRatio * sourceOhm) {
+    } else if (isUnderRatio(loadOhm, warningRatio, sourceOhm)) {
       for (const index of ports) {
         warned.add(index);
       }

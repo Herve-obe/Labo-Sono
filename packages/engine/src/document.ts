@@ -663,8 +663,8 @@ function invalid(message: string): Refusal {
   return reject('invalid-document', `Document illisible : ${message}.`);
 }
 
-// (a) Forme : format, version, compteur, structure, identifiants, positions manquantes ou sans
-// objet. Rend le document, dont la forme est alors sûre, ou le refus.
+// (a) Forme : format, version, compteur, structure, identifiants, unicité des visées, positions
+// manquantes ou sans objet. Rend le document, dont la forme est alors sûre, ou le refus.
 function checkShape(catalog: Catalog, value: unknown): ProjectDocument | Refusal {
   if (!isRecord(value)) {
     return invalid("ce n'est pas une installation du simulateur");
@@ -717,6 +717,16 @@ function checkShape(catalog: Catalog, value: unknown): ProjectDocument | Refusal
         );
       }
     }
+  }
+
+  // Visées : une au plus par micro (partie 8.5, point 30). « aim-microphone » remplace la visée du
+  // micro : seul un document écrit ailleurs peut en porter deux.
+  const aiming = new Set<string>();
+  for (const placement of installation.placements) {
+    if (aiming.has(placement.microphone)) {
+      return invalid('un même micro y vise deux fois une source');
+    }
+    aiming.add(placement.microphone);
   }
 
   // Positions : une par partie de chaque appareil et une par source, aucune sans objet.
