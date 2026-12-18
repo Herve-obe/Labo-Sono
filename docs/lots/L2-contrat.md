@@ -629,3 +629,27 @@ Le testeur ajoute un test pour chacun des deux cas restés sans preuve au lot L1
 24. **Pose des parties.** Le décalage entre deux parties est de 1 m, ou de `linkLengthM` s'il est plus petit.
 25. **Entrée passive qui déclare son impédance.** Elle porte les défauts et les avertissements de son réseau comme toute autre entrée. Une impédance déclarée sur la sortie d'un chemin passif garde le traitement du lot L1.
 26. **Parties.** Une partie qui cite un port inconnu, ou un port cité deux fois, est refusée par le schéma.
+
+---
+
+## 9. Précisions pour l'interface (18/12/2026, après l'écriture des parcours)
+
+Lectures fixées par le testeur dans ses parcours, confirmées ici, et points tranchés.
+
+### 9.1 Attributs et genres des champs
+
+1. **Choix du câble.** L'option et la longueur choisies portent `data-selected="true"`. Une longueur trop courte est désactivée. L'identifiant d'une longueur s'écrit avec un point décimal : `cable-length-2.5`.
+2. **Champs de l'inspecteur.** `inspector-effort`, `inspector-aim-source` et `inspector-cable-length` sont des listes (`select`) ; leurs valeurs sont le niveau de jeu, l'identifiant de la source (ou une valeur vide pour « aucune »), et la longueur écrite par `String(lengthM)`. `inspector-aim-distance` est un champ numérique, en mètres. Un réglage numérique est un champ `number` ou `range`, un booléen une case à cocher, une énumération une liste.
+3. **`data-faults` et `data-warnings`** : les codes, séparés par une espace ; chaîne vide quand il n'y en a pas.
+4. **`data-zoom`** : proportionnel au nombre de pixels par mètre. L'élément `plan` est le cadre de vue.
+5. **Nouveau plateau.** Pas de boîte de dialogue du navigateur : un premier clic arme le bouton, dont le texte contient alors « Confirmer » ; un second clic vide le plateau ; Échap ou un clic ailleurs désarme.
+6. **Noms accessibles.** Celui d'un port donne le libellé du catalogue, l'état en un mot, et « défaut » ou « avertissement » s'il en porte ; celui d'un câble donne son état.
+7. **`view-plateau`** (lot L0) reste, à côté de `plateau`.
+
+### 9.2 Points tranchés
+
+8. **Aucune longueur ne convient.** Si des câbles conviennent aux deux embases mais qu'aucune longueur ne couvre la distance (toutes les options ont `suggestedLengthM` à `null`), le choix du câble ne s'ouvre pas : l'interface affiche le message de refus avec `data-code="cable-too-short"`.
+9. **Sauvegarde locale.** Elle suit le document présent : elle est réécrite après chaque réponse de session, annuler et rétablir compris. Une sauvegarde vide (aucun texte) vaut absence de sauvegarde, sans message.
+10. **Client du Worker.** Une réponse vide, illisible ou d'identifiant inconnu est ignorée : elle ne rejette aucune requête et ne met pas la barre d'état en erreur. Une requête sans réponse est rejetée au bout de 10 s ; la réponse qui arriverait ensuite est ignorée ; le client reste utilisable. Une panne du Worker (événement d'erreur) rejette toutes les requêtes en attente et passe la barre d'état en erreur : le client expose pour cela un écouteur de panne. Le client obtient son Worker par `spawnEngineWorker()` de `./spawnWorker`.
+11. **Refus venus du moteur.** Distance de visée hors bornes, déplacement au clavier hors du plan : le message du moteur s'affiche, avec son code.
+12. **Ordre de tabulation** : palette, barre d'outils, plan, inspecteur.
