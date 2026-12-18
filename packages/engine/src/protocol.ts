@@ -7,17 +7,27 @@
 // catalogue et l'installation voyagent à chaque requête.
 import { checkConnection } from './connection';
 import type {
+  Action,
+  CableChoice,
   CableInstance,
   Catalog,
   ConnectionCheck,
   Installation,
   InstallationState,
+  PortRef,
+  ProbeReading,
+  ProjectDocument,
+  Rejection,
 } from './domain';
 import { EngineError } from './errors';
 import { evaluate } from './evaluate';
 import { ENGINE_VERSION } from './version';
 
 // Requête envoyée au moteur. « id » sert à apparier la réponse à sa requête.
+//
+// Les trois premières sont celles du lot L1 : sans mémoire, elles portent leur catalogue. Les
+// suivantes (lot L2) passent par une session, ouverte par « open-session » : le catalogue n'y
+// voyage qu'une fois.
 export type EngineRequest =
   | { id: number; type: 'ping' }
   | { id: number; type: 'evaluate'; catalog: Catalog; installation: Installation }
@@ -27,14 +37,38 @@ export type EngineRequest =
       catalog: Catalog;
       installation: Installation;
       cable: CableInstance;
-    };
+    }
+  | {
+      id: number;
+      type: 'open-session';
+      catalog: Catalog;
+      // null : document neuf du plan « plan ».
+      document: ProjectDocument | null;
+      plan: string;
+    }
+  | { id: number; type: 'dispatch'; action: Action; mergeKey?: string }
+  | { id: number; type: 'undo' }
+  | { id: number; type: 'redo' }
+  | { id: number; type: 'list-cables'; a: PortRef; b: PortRef };
 
 // Réponse du moteur. Le message d'une erreur est en français.
 export type EngineResponse =
   | { id: number; type: 'pong'; engineVersion: string }
   | { id: number; type: 'state'; state: InstallationState }
   | { id: number; type: 'connection'; result: ConnectionCheck }
-  | { id: number; type: 'error'; message: string };
+  | { id: number; type: 'error'; message: string }
+  | {
+      id: number;
+      type: 'session';
+      document: ProjectDocument;
+      state: InstallationState;
+      probes: ProbeReading[];
+      canUndo: boolean;
+      canRedo: boolean;
+      // Motif du refus de l'action, ou du document écarté à l'ouverture ; null sinon.
+      rejection: Rejection | null;
+    }
+  | { id: number; type: 'cables'; choice: CableChoice };
 
 // Identifiant renvoyé quand la requête n'en fournit pas d'utilisable.
 const NO_REQUEST_ID = -1;

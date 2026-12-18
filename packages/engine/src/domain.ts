@@ -108,8 +108,11 @@ export const FAULT_CODES = [
 ] as const;
 export type FaultCode = (typeof FAULT_CODES)[number];
 
-// Avertissements : la réserve de niveau est réduite, sans écrêtage (réponse B, D-028).
-export const WARNING_CODES = ['reduced-headroom'] as const;
+// Avertissements. L'ordre de cette liste est celui des avertissements d'un port.
+export const WARNING_CODES = [
+  'reduced-headroom', // la réserve de niveau est réduite, sans écrêtage (réponse B, D-028)
+  'loaded-source', // source chargée : charge inférieure à minLoadToSourceRatio fois son impédance (D-041)
+] as const;
 export type WarningCode = (typeof WARNING_CODES)[number];
 
 // Niveau de jeu d'une source : faible, moyen, fort (D-021).
@@ -136,6 +139,34 @@ export const CONNECTION_REFUSALS = [
   'gender-mismatch',
 ] as const;
 export type ConnectionRefusal = (typeof CONNECTION_REFUSALS)[number];
+
+// Zones d'un plan : scène, salle, régie (contrat du lot L2, partie 2.1).
+export const PLAN_ZONE_KINDS = ['stage', 'audience', 'control'] as const;
+export type PlanZoneKind = (typeof PLAN_ZONE_KINDS)[number];
+
+// Motifs de refus d'une action (contrat du lot L2, partie 2.1 ; partie 8, point 3). Les quatre
+// motifs de CONNECTION_REFUSALS y figurent sous le même nom.
+export const ACTION_REJECTIONS = [
+  'unknown-reference', // appareil, port, câble, source, modèle ou plan introuvable
+  'connector-mismatch', // repris de checkConnection
+  'gender-mismatch', // repris de checkConnection
+  'port-occupied', // repris de checkConnection
+  'no-cable-fits', // aucun câble du catalogue ne relie ces deux embases
+  'cable-too-short', // câble plus court que la distance à couvrir
+  'link-too-short', // parties d'un même appareil plus éloignées que leur liaison
+  'out-of-plan', // position hors du plan
+  'invalid-value', // réglage hors bornes, distance ou longueur inutilisable
+  'not-a-microphone', // viser une source avec un appareil sans capsule
+  'invalid-document', // document importé dont la forme est rompue
+] as const;
+export type ActionRejection = (typeof ACTION_REJECTIONS)[number];
+
+// Format et version d'un document (contrat du lot L2, partie 2.2).
+export const DOCUMENT_FORMAT = 'labo-sono-installation';
+export const DOCUMENT_VERSION = 1;
+
+// Nombre de documents gardés dans le passé de l'historique (contrat du lot L2, partie 2.6).
+export const HISTORY_LIMIT = 100;
 
 // Constantes de définition (PRD, section 6).
 // 0 dBu = 0,775 V eff.
@@ -215,6 +246,22 @@ export interface ValueReference {
   path: string;
   // Identifiant d'une entrée de reference-values.json.
   referenceValue: string;
+  // Clé de la grandeur visée dans la valeur de référence (contrat du lot L2, partie 8, point 15).
+  // Obligatoire pour un rattachement vers une valeur chiffrée ; absent pour un champ sans nombre.
+  quantity?: string;
+}
+
+// Grandeur chiffrée d'une valeur de référence (reference-values.json).
+export interface ReferenceQuantity {
+  // Clé unique dans la valeur de référence : « professional », « consumer ».
+  key: string;
+  value: number;
+  // Unité telle que l'écrit le PRD.
+  unit: string;
+  // Fins de chemin que la grandeur admet pour un rattachement : « nominalLevel », « mean.medium »
+  // (contrat du lot L2, partie 8, point 15). Sans ce champ, la grandeur n'admet aucun rattachement
+  // chiffré.
+  fields?: string[];
 }
 
 // Référence à un paramètre de l'équipement.
@@ -285,6 +332,20 @@ export interface EquipmentDef {
   assumptions: Assumption[];
   // Valeurs rattachées au PRD (règle D-012).
   references?: ValueReference[];
+  // Parties posées séparément sur le plan (contrat du lot L2, parties 2.2 et 2.10). Absent : une
+  // seule partie, d'identifiant « main », qui porte tous les ports.
+  parts?: EquipmentPart[];
+  // Avec « parts » : longueur de la liaison entre les parties (multipaire), en mètres.
+  linkLengthM?: number;
+}
+
+// Partie d'un équipement : un boîtier de scène et son éclaté sont deux parties d'un même appareil.
+export interface EquipmentPart {
+  id: string;
+  // Libellé français : « Boîtier de scène », « Éclaté régie ».
+  label: string;
+  // Identifiants des ports portés par cette partie.
+  ports: string[];
 }
 
 // Extrémité d'un câble.
@@ -294,7 +355,8 @@ export interface CableEnd {
 }
 
 // Description d'un câble (PRD, section 4, « Câbles et adaptateurs »).
-// La longueur n'est pas décrite ici : c'est une donnée de l'installation, pas du modèle de câble.
+// La longueur d'un câble posé est une donnée de l'installation ; le modèle liste les longueurs
+// proposées.
 export interface CableDef {
   id: string;
   // Libellé français.
@@ -304,6 +366,8 @@ export interface CableDef {
   balanced: boolean;
   // Câble croisé (points 2 et 3 inversés).
   invertsPolarity?: boolean;
+  // Longueurs proposées, en mètres, croissantes (contrat du lot L2, partie 7.2).
+  lengthsM: number[];
 }
 
 // Profil de niveau d'une source (D-021) : trois plages de niveau moyen et un facteur de crête.
@@ -337,6 +401,42 @@ export interface EngineSettings {
   minLoadToSourceRatio: number;
   // Distance minimale entre une source acoustique et un micro (réponse G).
   minDistanceM: number;
+  // Sous ce rapport entre la charge et l'impédance de la source, défaut « impedance » (D-041,
+  // D-042). À 0, le défaut n'est jamais levé. Entre ce rapport et minLoadToSourceRatio :
+  // avertissement « loaded-source ».
+  impedanceFaultRatio: number;
+  // Distance maximale entre une source acoustique et le micro qui la vise (D-042).
+  maxAimDistanceM: number;
+  // Pas de la grille du plan, en mètres.
+  gridM: number;
+}
+
+// Position sur le plan, en mètres : origine en haut à gauche, x vers la droite, y vers le bas.
+export interface Point {
+  xM: number;
+  yM: number;
+}
+
+// Zone d'un plan.
+export interface PlanZone {
+  id: string;
+  // Libellé français.
+  label: string;
+  kind: PlanZoneKind;
+  xM: number;
+  yM: number;
+  widthM: number;
+  depthM: number;
+}
+
+// Plan de scène et de salle.
+export interface PlanDef {
+  id: string;
+  // Libellé français.
+  label: string;
+  widthM: number;
+  depthM: number;
+  zones: PlanZone[];
 }
 
 // Catalogue : tout ce que le paquet de contenu décrit et que le moteur lit.
@@ -345,6 +445,7 @@ export interface Catalog {
   cables: CableDef[];
   sourceProfiles: SourceProfile[];
   settings: EngineSettings;
+  plans: PlanDef[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -420,6 +521,8 @@ export interface SignalAtPort {
   polarityInverted: boolean;
   // Le signal a été écrêté en amont ou ici.
   clipped: boolean;
+  // Le signal a traversé au moins un chemin actif (D-041, réponse 4).
+  amplified: boolean;
 }
 
 export interface PortState {
@@ -459,3 +562,116 @@ export interface InstallationState {
 // Résultat du contrôle mécanique d'un branchement.
 export type ConnectionCheck =
   { ok: true } | { ok: false; reason: ConnectionRefusal; message: string };
+
+// ---------------------------------------------------------------------------------------------
+// Document : ce que l'utilisateur construit sur le plateau (contrat du lot L2, partie 2).
+// ---------------------------------------------------------------------------------------------
+
+// Sonde posée sur un câble.
+export interface Probe {
+  id: string;
+  // Identifiant du câble sondé.
+  cable: string;
+}
+
+// Document : un plan, des appareils posés, des câbles, des sources acoustiques, des sondes. Donnée
+// simple, sérialisable en JSON, sans aucune valeur calculée.
+export interface ProjectDocument {
+  format: typeof DOCUMENT_FORMAT;
+  version: typeof DOCUMENT_VERSION;
+  // Identifiant d'un plan du catalogue.
+  plan: string;
+  // Dernier numéro attribué à un identifiant (0 pour un document neuf).
+  seq: number;
+  installation: Installation;
+  layout: {
+    // Position de chaque partie de chaque appareil : appareil, puis partie.
+    devices: Record<string, Record<string, Point>>;
+    // Position de chaque source acoustique.
+    sources: Record<string, Point>;
+  };
+  probes: Probe[];
+}
+
+// Action envoyée par l'interface (contrat du lot L2, partie 2.3).
+export type Action =
+  | { type: 'new-document'; plan: string }
+  // Import, ouverture.
+  | { type: 'replace-document'; document: ProjectDocument }
+  // Les parties sont posées côte à côte à partir de « at ».
+  | { type: 'add-device'; def: string; at: Point }
+  | { type: 'move-device'; device: string; part: string; to: Point }
+  // Retire aussi ses câbles, ses visées et leurs sondes.
+  | { type: 'remove-device'; device: string }
+  | { type: 'set-param'; device: string; param: string; value: boolean | number | string }
+  | { type: 'add-cable'; def: string; lengthM: number; ends: [PortRef, PortRef] }
+  | { type: 'set-cable-length'; cable: string; lengthM: number }
+  // Retire aussi ses sondes.
+  | { type: 'remove-cable'; cable: string }
+  | { type: 'add-source'; profile: string; effort: Effort; at: Point }
+  | { type: 'move-source'; source: string; to: Point }
+  | { type: 'set-source-effort'; source: string; effort: Effort }
+  // Retire aussi ses visées.
+  | { type: 'remove-source'; source: string }
+  // Remplace la visée du micro.
+  | { type: 'aim-microphone'; microphone: string; source: string; distanceM: number }
+  | { type: 'unaim-microphone'; microphone: string }
+  | { type: 'add-probe'; cable: string }
+  | { type: 'remove-probe'; probe: string };
+
+// Motif d'un refus : un code et une phrase en français, sans nom de marque.
+export interface Rejection {
+  code: ActionRejection;
+  message: string;
+}
+
+// Résultat d'une action : le nouveau document, ou le motif du refus.
+export type ActionResult =
+  { ok: true; document: ProjectDocument } | { ok: false; code: ActionRejection; message: string };
+
+// Câble du catalogue qui relie deux embases (contrat du lot L2, partie 2.5).
+export interface CableOption {
+  // Identifiant du câble dans le catalogue.
+  def: string;
+  // Ports, dans l'ordre des extrémités de la description du câble.
+  ends: [PortRef, PortRef];
+  // Toutes les longueurs du câble ; « fits » : la longueur couvre la distance.
+  lengths: { lengthM: number; fits: boolean }[];
+  // La plus courte longueur qui convient ; null si aucune.
+  suggestedLengthM: number | null;
+}
+
+export type CableChoice =
+  { options: CableOption[]; refusal: null } | { options: []; refusal: Rejection };
+
+// Historique des documents (contrat du lot L2, partie 2.6).
+export interface History {
+  // Du plus ancien au plus récent.
+  past: ProjectDocument[];
+  present: ProjectDocument;
+  // future[0] est le prochain document rétabli.
+  future: ProjectDocument[];
+  // Clé du dernier enregistrement.
+  mergeKey: string | null;
+}
+
+// Session : ce que le Worker garde d'un message à l'autre (contrat du lot L2, partie 2.9).
+export interface Session {
+  catalog: Catalog;
+  history: History;
+}
+
+// Lecture d'une sonde (contrat du lot L2, partie 2.8).
+export interface ProbeReading {
+  probe: string;
+  cable: string;
+  unit: 'dBu' | 'dBFS' | null;
+  peak: number | null;
+  mean: number | null;
+  status: PortStatus;
+  // Origine et trajet, comme sur un port.
+  signals: SignalAtPort[];
+  faults: FaultCode[];
+  warnings: WarningCode[];
+  phantom: boolean;
+}
