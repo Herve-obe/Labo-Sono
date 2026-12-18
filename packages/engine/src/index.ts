@@ -113,5 +113,13 @@ export {
 export { checkConnection } from './connection';
 export { evaluate } from './evaluate';
 
+// Document du plateau, actions, choix d'un câble, historique et sondes (lot L2).
+export { createDocument, validateDocument } from './document';
+export { applyAction } from './actions';
+export { listCables } from './cables';
+export { commit, createHistory, redo, undo } from './history';
+export { readProbes } from './probes';
+
 export { handleRequest } from './protocol';
 export type { EngineRequest, EngineResponse } from './protocol';
+export { reduceSession } from './session';

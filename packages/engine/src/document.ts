@@ -170,11 +170,13 @@ function gridOf(catalog: Catalog): number {
 }
 
 // Ramène une position à la grille : au plus proche multiple du pas, la moitié vers le haut (partie
-// 8, point 5). Le zéro négatif devient 0, que JSON écrit de la même façon.
+// 8, point 5). La marge d'arrondi garde cette règle pour un pas que la virgule flottante n'écrit
+// pas exactement (0,35 m sur une grille de 0,1 m est à mi-chemin, et monte). Le zéro négatif
+// devient 0, que JSON écrit de la même façon.
 export function snapToGrid(catalog: Catalog, point: Point): Point {
   const gridM = gridOf(catalog);
   const snap = (value: number): number => {
-    const snapped = Math.floor(value / gridM + 0.5) * gridM;
+    const snapped = Math.floor((value + LENGTH_MARGIN_M) / gridM + 0.5) * gridM;
     return snapped === 0 ? 0 : snapped;
   };
   return { xM: snap(point.xM), yM: snap(point.yM) };
@@ -282,9 +284,10 @@ function listText(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} et ${items[items.length - 1] ?? ''}`;
 }
 
-// Nom d'un câble dans un message : libellé du modèle et longueur (partie 8, point 8).
+// Nom d'un câble dans un message : libellé du modèle et longueur, comme « Câble XLR 3 points de
+// 5 m » (partie 8, point 8).
 export function cableName(def: CableDef, lengthM: number): string {
-  return `« ${def.label} » de ${lengthText(lengthM)}`;
+  return `« ${def.label} de ${lengthText(lengthM)} »`;
 }
 
 function deviceName(def: EquipmentDef): string {
@@ -343,9 +346,13 @@ export function cableLengthRefusal(def: CableDef, lengthM: unknown): Refusal | n
   if (isFiniteNumber(lengthM) && def.lengthsM.includes(lengthM)) {
     return null;
   }
+  const offered =
+    def.lengthsM.length > 0
+      ? `il existe en ${listText(def.lengthsM.map(lengthText))}`
+      : 'son modèle ne propose aucune longueur';
   return reject(
     'invalid-value',
-    `Longueur inutilisable pour le câble « ${def.label} » : il existe en ${listText(def.lengthsM.map(lengthText))}.`,
+    `Longueur inutilisable pour le câble « ${def.label} » : ${offered}.`,
   );
 }
 
@@ -472,10 +479,7 @@ export function partPositions(
   const positions: Record<string, Point> = {};
   let origin: Point | null = null;
   partsOf(def).forEach((part, rank) => {
-    let position = clampToPlan(
-      plan,
-      snapToGrid(catalog, { xM: at.xM + rank * stepM, yM: at.yM }),
-    );
+    let position = clampToPlan(plan, snapToGrid(catalog, { xM: at.xM + rank * stepM, yM: at.yM }));
     if (origin === null) {
       origin = position;
     } else if (linkLengthM !== null && !covers(linkLengthM, distanceM(origin, position))) {
@@ -603,7 +607,9 @@ function isSourceShape(value: unknown): value is { id: string; profile: string }
 }
 
 function isPlacementShape(value: unknown): value is { source: string; microphone: string } {
-  return isRecord(value) && typeof value.source === 'string' && typeof value.microphone === 'string';
+  return (
+    isRecord(value) && typeof value.source === 'string' && typeof value.microphone === 'string'
+  );
 }
 
 function isProbeShape(value: unknown): value is { id: string; cable: string } {
@@ -621,10 +627,6 @@ function isRecordOfRecords(value: unknown): value is Record<string, Record<strin
   return isRecordOf(value, isRecord);
 }
 
-function isPartsLayout(value: unknown): value is Record<string, Record<string, unknown>> {
-  return isRecordOfRecords(value);
-}
-
 function hasSections(value: Record<string, unknown>): value is Record<string, unknown> & {
   plan: string;
   installation: ProjectDocument['installation'];
@@ -640,7 +642,7 @@ function hasSections(value: Record<string, unknown>): value is Record<string, un
     isArrayOf(installation.acousticSources, isSourceShape) &&
     isArrayOf(installation.placements, isPlacementShape) &&
     isRecord(layout) &&
-    isRecordOf(layout.devices, isPartsLayout) &&
+    isRecordOf(layout.devices, isRecordOfRecords) &&
     isRecordOfRecords(layout.sources) &&
     isArrayOf(value.probes, isProbeShape)
   );
@@ -766,7 +768,7 @@ function checkReferences(catalog: Catalog, document: ProjectDocument): Refusal |
     if (def === undefined) {
       return reject(
         'unknown-reference',
-        "Un appareil de ce document cite un modèle absent du catalogue.",
+        'Un appareil de ce document cite un modèle absent du catalogue.',
       );
     }
     if (Object.keys(device.params).some((id) => !def.params.some((param) => param.id === id))) {

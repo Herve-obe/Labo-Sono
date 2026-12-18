@@ -69,7 +69,9 @@ export function plugsFit(cable: CableDef, sockets: readonly [PortDef, PortDef]):
   return cable.ends.every((plug, index) => {
     const socket = sockets[index];
     return (
-      socket !== undefined && plugFits(plug.connector, socket.connector) && !sameGender(plug, socket)
+      socket !== undefined &&
+      plugFits(plug.connector, socket.connector) &&
+      !sameGender(plug, socket)
     );
   });
 }

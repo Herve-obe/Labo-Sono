@@ -2,9 +2,13 @@
 //
 // Le moteur ignore qu'il tourne dans un Web Worker : il reçoit une requête et renvoie une réponse.
 // Requêtes et réponses sont de simples objets de données, sérialisables par postMessage et par
-// JSON. Trois requêtes : « ping » (le moteur répond-il ?), « evaluate » (calcul d'une installation)
-// et « check-connection » (contrôle mécanique d'un branchement). Le moteur est sans mémoire : le
-// catalogue et l'installation voyagent à chaque requête.
+// JSON.
+//
+// handleRequest traite les trois requêtes du lot L1 : « ping » (le moteur répond-il ?), « evaluate »
+// (calcul d'une installation) et « check-connection » (contrôle mécanique d'un branchement). Elles
+// sont sans mémoire : le catalogue et l'installation voyagent à chaque requête. Les requêtes de
+// session du lot L2 (ouverture, action, annuler, rétablir, choix d'un câble) sont décrites ici et
+// traitées par reduceSession (session.ts), qui garde le catalogue d'une requête à l'autre.
 import { checkConnection } from './connection';
 import type {
   Action,
