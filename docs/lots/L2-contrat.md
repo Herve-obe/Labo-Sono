@@ -630,6 +630,14 @@ Le testeur ajoute un test pour chacun des deux cas restés sans preuve au lot L1
 25. **Entrée passive qui déclare son impédance.** Elle porte les défauts et les avertissements de son réseau comme toute autre entrée. Une impédance déclarée sur la sortie d'un chemin passif garde le traitement du lot L1.
 26. **Parties.** Une partie qui cite un port inconnu, ou un port cité deux fois, est refusée par le schéma.
 
+### 8.5 Précisions du 18/12/2026 (après la première relecture, D-045)
+
+27. **Marge des seuils d'impédance.** Les deux seuils du point 12 se comparent avec une marge relative de 1e-9 (`IMPEDANCE_RATIO_MARGIN`), comme les longueurs se comparent avec `LENGTH_MARGIN_M` : défaut `impedance` si charge < seuil de défaut × impédance de source × (1 - 1e-9) ; avertissement `loaded-source` si charge < 5 × impédance de source × (1 - 1e-9). Une charge ramenée par un transformateur au rapport 1 exactement (100 Ω vus à travers un rapport de 3, 4, 5, 7, 10 ou 20) donne donc l'avertissement, jamais le défaut. C'est une marge d'arrondi du calcul, pas une valeur technique.
+28. **Hypothèses d'un câble.** `CableDef` reçoit `assumptions?: Assumption[]`, de même forme que pour un équipement. Chaque câble de `cables.json` porte une hypothèse de chemin `lengthsM` : ses longueurs sont des longueurs courantes du commerce, choisies par le simulateur (D-042). Les câbles des cas de référence n'en portent pas : le champ est facultatif dans le type et dans le schéma, et un test du contenu vérifie sa présence sur chaque câble du catalogue.
+29. **Liaison stéréo.** Les ports mini-jack et RCA de `input-consumer` et de `computer` portent une hypothèse (`assumptions`, chemin du port) : une liaison stéréo est traitée comme un seul signal par connecteur.
+30. **Deux visées pour un même micro.** `validateDocument` refuse un document qui porte deux visées du même micro : `invalid-document`, à l'étape (a) du point 21 (unicité).
+31. **Point 21, lecture.** Une position donnée pour une partie que le modèle n'a pas est une « position sans objet » : `invalid-document`, à l'étape (a). Le mot « parties » de l'étape (b) ne vise que les actions (`move-device` vers une partie inconnue : `unknown-reference`, point 6).
+
 ---
 
 ## 9. Précisions pour l'interface (18/12/2026, après l'écriture des parcours)

@@ -97,7 +97,7 @@ Diffusion par GitHub seulement, avec une version locale (D-020, D-026) ; valeurs
 
 **Critère d'acceptation du PRD** : une chaîne micro, DI, ampli, enceinte se câble à la souris en moins de 2 min.
 
-**État** : valeurs validées par Hervé le 17/12/2026 (D-042), contrat ferme. Tests d'acceptation écrits avant le code (18/12/2026) : 14 fichiers pour le moteur et le contenu, 790 parcours listés et 32 tests du client pour l'interface ; ils échouent tant que le code n'est pas écrit. Contenu livré (1000 tests du paquet au vert, les autres attendent le moteur). Moteur livré (1157 tests sur 1173 ; les 16 restants sont des erreurs de test en cours de correction). Interface en cours d'écriture.
+**État** : valeurs validées par Hervé le 17/12/2026 (D-042), contrat ferme. Tests d'acceptation écrits avant le code (18/12/2026) : 14 fichiers pour le moteur et le contenu, 790 parcours listés et 32 tests du client pour l'interface ; ils échouent tant que le code n'est pas écrit. Contenu livré (1000 tests du paquet au vert, les autres attendent le moteur). Moteur livré : 2348 tests du moteur et du contenu au vert. Première relecture de ces deux paquets rendue le 18/12/2026 : aucune réserve bloquante, quatre points en cours de correction (D-045). Interface en cours d'écriture.
 
 ### Périmètre
 
