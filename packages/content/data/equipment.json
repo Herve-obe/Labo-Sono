@@ -1037,7 +1037,8 @@
     "references": [
       {
         "path": "ports.out.nominalLevel",
-        "referenceValue": "line-levels"
+        "referenceValue": "line-levels",
+        "quantity": "professional"
       },
       {
         "path": "phantomSupplies.0",
@@ -1131,7 +1132,1145 @@
     "references": [
       {
         "path": "ports.out.nominalLevel",
-        "referenceValue": "line-levels"
+        "referenceValue": "line-levels",
+        "quantity": "professional"
+      }
+    ]
+  },
+  {
+    "id": "input-instrument",
+    "family": "console",
+    "label": "Entrée instrument générique",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée instrument",
+        "connector": "jack635-ts",
+        "direction": "in",
+        "signal": "instrument",
+        "balanced": false,
+        "maxLevel": {
+          "value": 17,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 1000000,
+        "accepts": ["instrument", "line"]
+      },
+      {
+        "id": "out",
+        "label": "Sortie ligne",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true,
+        "nominalLevel": {
+          "value": 4,
+          "unit": "dBu"
+        },
+        "maxLevel": {
+          "value": 22,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 100
+      }
+    ],
+    "params": [
+      {
+        "id": "gain",
+        "label": "Gain",
+        "kind": "number",
+        "default": 0,
+        "unit": "dB"
+      }
+    ],
+    "behavior": "input-instrument",
+    "paths": [
+      {
+        "from": "in",
+        "to": "out",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": {
+              "param": "gain"
+            }
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.in.maxLevel",
+        "note": "Hypothèse du simulateur : +17 dBu, valeur publiée pour l'entrée instrument d'un appareil du commerce. Une seule valeur publiée a été lue."
+      },
+      {
+        "path": "ports.in.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'une entrée instrument vaut au moins 470 kΩ, et en général 1 MΩ ou plus ; 1 MΩ retenu."
+      },
+      {
+        "path": "ports.in.accepts",
+        "note": "Hypothèse du simulateur : cette entrée admet un signal de niveau instrument ou de niveau ligne, comme les entrées « instrument ou ligne » des appareils du commerce."
+      },
+      {
+        "path": "ports.out.maxLevel",
+        "note": "Hypothèse du simulateur : +22 dBu retenus pour les entrées et les sorties ligne professionnelles génériques, sans source publiée."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'une sortie ligne professionnelle est de 150 Ω ou moins ; 100 Ω retenus."
+      }
+    ],
+    "references": [
+      {
+        "path": "ports.out.nominalLevel",
+        "referenceValue": "line-levels",
+        "quantity": "professional"
+      }
+    ]
+  },
+  {
+    "id": "input-consumer",
+    "family": "console",
+    "label": "Entrée ligne grand public générique",
+    "ports": [
+      {
+        "id": "in-rca",
+        "label": "Entrée ligne RCA",
+        "connector": "rca",
+        "direction": "in",
+        "signal": "line",
+        "balanced": false,
+        "nominalLevel": {
+          "value": -10,
+          "unit": "dBV"
+        },
+        "maxLevel": {
+          "value": 11.2,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 10000
+      },
+      {
+        "id": "in-minijack",
+        "label": "Entrée ligne mini-jack",
+        "connector": "minijack35",
+        "direction": "in",
+        "signal": "line",
+        "balanced": false,
+        "nominalLevel": {
+          "value": -10,
+          "unit": "dBV"
+        },
+        "maxLevel": {
+          "value": 11.2,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 10000
+      },
+      {
+        "id": "out",
+        "label": "Sortie ligne",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true,
+        "nominalLevel": {
+          "value": 4,
+          "unit": "dBu"
+        },
+        "maxLevel": {
+          "value": 22,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 100
+      }
+    ],
+    "params": [
+      {
+        "id": "gain",
+        "label": "Gain",
+        "kind": "number",
+        "default": 0,
+        "unit": "dB"
+      }
+    ],
+    "behavior": "input-consumer",
+    "paths": [
+      {
+        "from": "in-rca",
+        "to": "out",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": {
+              "param": "gain"
+            }
+          }
+        ]
+      },
+      {
+        "from": "in-minijack",
+        "to": "out",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": {
+              "param": "gain"
+            }
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.in-rca.maxLevel",
+        "note": "Hypothèse du simulateur : une entrée ligne grand public admet au moins 2,8 V eff. avant surcharge (IEC 61938, édition 1996), soit +11,2 dBu ; cette valeur est retenue. +10 dBu sont publiés pour une petite console du commerce."
+      },
+      {
+        "path": "ports.in-rca.impedanceOhm",
+        "note": "Hypothèse du simulateur : 10 kΩ, valeur publiée pour l'entrée ligne grand public d'une petite console du commerce. L'usage va de 10 à 47 kΩ ; la norme demande au moins 22 kΩ (IEC 61938, édition 1996)."
+      },
+      {
+        "path": "ports.in-minijack.maxLevel",
+        "note": "Hypothèse du simulateur : une entrée ligne grand public admet au moins 2,8 V eff. avant surcharge (IEC 61938, édition 1996), soit +11,2 dBu ; cette valeur est retenue. +10 dBu sont publiés pour une petite console du commerce."
+      },
+      {
+        "path": "ports.in-minijack.impedanceOhm",
+        "note": "Hypothèse du simulateur : 10 kΩ, valeur publiée pour l'entrée ligne grand public d'une petite console du commerce. L'usage va de 10 à 47 kΩ ; la norme demande au moins 22 kΩ (IEC 61938, édition 1996)."
+      },
+      {
+        "path": "ports.out.maxLevel",
+        "note": "Hypothèse du simulateur : +22 dBu retenus pour les entrées et les sorties ligne professionnelles génériques, sans source publiée."
+      },
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'une sortie ligne professionnelle est de 150 Ω ou moins ; 100 Ω retenus."
+      },
+      {
+        "path": "params.gain",
+        "note": "Hypothèse du simulateur : les deux entrées, RCA et mini-jack, attaquent le même étage de gain. Si les deux reçoivent un signal, le simulateur retient le plus fort : il ne les mélange pas."
+      }
+    ],
+    "references": [
+      {
+        "path": "ports.in-rca.nominalLevel",
+        "referenceValue": "line-levels",
+        "quantity": "consumer"
+      },
+      {
+        "path": "ports.in-minijack.nominalLevel",
+        "referenceValue": "line-levels",
+        "quantity": "consumer"
+      },
+      {
+        "path": "ports.out.nominalLevel",
+        "referenceValue": "line-levels",
+        "quantity": "professional"
+      }
+    ]
+  },
+  {
+    "id": "computer",
+    "family": "source",
+    "label": "Ordinateur (sortie casque)",
+    "ports": [
+      {
+        "id": "out",
+        "label": "Sortie casque",
+        "connector": "minijack35",
+        "direction": "out",
+        "signal": "line",
+        "balanced": false,
+        "impedanceOhm": 10
+      }
+    ],
+    "params": [
+      {
+        "id": "volume",
+        "label": "Volume",
+        "kind": "enum",
+        "default": "medium",
+        "options": [
+          {
+            "value": "low",
+            "label": "Faible"
+          },
+          {
+            "value": "medium",
+            "label": "Moyen"
+          },
+          {
+            "value": "high",
+            "label": "Fort"
+          }
+        ]
+      }
+    ],
+    "behavior": "source",
+    "paths": [],
+    "generators": [
+      {
+        "kind": "electric",
+        "port": "out",
+        "profile": "computer",
+        "effortParam": "volume"
+      }
+    ],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.out.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance publiée d'une sortie casque d'ordinateur est inférieure à 24 Ω, et le plus souvent à 10 Ω ; 10 Ω retenus. Les valeurs lues viennent d'un seul constructeur."
+      }
+    ]
+  },
+  {
+    "id": "stagebox-analog",
+    "family": "transport",
+    "label": "Boîtier de scène et multipaire 8/4",
+    "ports": [
+      {
+        "id": "box-send-1",
+        "label": "Départ 1",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "box-send-2",
+        "label": "Départ 2",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "box-send-3",
+        "label": "Départ 3",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "box-send-4",
+        "label": "Départ 4",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "box-send-5",
+        "label": "Départ 5",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "box-send-6",
+        "label": "Départ 6",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "box-send-7",
+        "label": "Départ 7",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "box-send-8",
+        "label": "Départ 8",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "box-return-a",
+        "label": "Retour A",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true
+      },
+      {
+        "id": "box-return-b",
+        "label": "Retour B",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true
+      },
+      {
+        "id": "box-return-c",
+        "label": "Retour C",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true
+      },
+      {
+        "id": "box-return-d",
+        "label": "Retour D",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true
+      },
+      {
+        "id": "fan-send-1",
+        "label": "Départ 1",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "fan-send-2",
+        "label": "Départ 2",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "fan-send-3",
+        "label": "Départ 3",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "fan-send-4",
+        "label": "Départ 4",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "fan-send-5",
+        "label": "Départ 5",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "fan-send-6",
+        "label": "Départ 6",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "fan-send-7",
+        "label": "Départ 7",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "fan-send-8",
+        "label": "Départ 8",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true
+      },
+      {
+        "id": "fan-return-a",
+        "label": "Retour A",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "line",
+        "balanced": true
+      },
+      {
+        "id": "fan-return-b",
+        "label": "Retour B",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "line",
+        "balanced": true
+      },
+      {
+        "id": "fan-return-c",
+        "label": "Retour C",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "line",
+        "balanced": true
+      },
+      {
+        "id": "fan-return-d",
+        "label": "Retour D",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "line",
+        "balanced": true
+      }
+    ],
+    "params": [],
+    "behavior": "stagebox-analog",
+    "paths": [
+      {
+        "from": "box-send-1",
+        "to": "fan-send-1",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "box-send-2",
+        "to": "fan-send-2",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "box-send-3",
+        "to": "fan-send-3",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "box-send-4",
+        "to": "fan-send-4",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "box-send-5",
+        "to": "fan-send-5",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "box-send-6",
+        "to": "fan-send-6",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "box-send-7",
+        "to": "fan-send-7",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "box-send-8",
+        "to": "fan-send-8",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "fan-return-a",
+        "to": "box-return-a",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "fan-return-b",
+        "to": "box-return-b",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "fan-return-c",
+        "to": "box-return-c",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      },
+      {
+        "from": "fan-return-d",
+        "to": "box-return-d",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "linkLengthM",
+        "note": "Hypothèse du simulateur : multipaire de 30 m, une des deux longueurs (15 et 30 m) proposées au catalogue d'un fabricant pour un boîtier de 8 départs et 4 retours. Le boîtier de scène et l'éclaté se posent séparément sur le plan et ne s'éloignent pas de plus de 30 m. La liaison est directe, voie par voie et sans perte ; le 48 V fourni par la console passe par le multipaire."
+      }
+    ],
+    "parts": [
+      {
+        "id": "box",
+        "label": "Boîtier de scène",
+        "ports": [
+          "box-send-1",
+          "box-send-2",
+          "box-send-3",
+          "box-send-4",
+          "box-send-5",
+          "box-send-6",
+          "box-send-7",
+          "box-send-8",
+          "box-return-a",
+          "box-return-b",
+          "box-return-c",
+          "box-return-d"
+        ]
+      },
+      {
+        "id": "fan",
+        "label": "Éclaté régie",
+        "ports": [
+          "fan-send-1",
+          "fan-send-2",
+          "fan-send-3",
+          "fan-send-4",
+          "fan-send-5",
+          "fan-send-6",
+          "fan-send-7",
+          "fan-send-8",
+          "fan-return-a",
+          "fan-return-b",
+          "fan-return-c",
+          "fan-return-d"
+        ]
+      }
+    ],
+    "linkLengthM": 30
+  },
+  {
+    "id": "splitter-active",
+    "family": "transport",
+    "label": "Splitter actif",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée micro",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "mic",
+        "balanced": true,
+        "maxLevel": {
+          "value": 21,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 2000
+      },
+      {
+        "id": "out-1",
+        "label": "Sortie 1",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "maxLevel": {
+          "value": 21,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 50
+      },
+      {
+        "id": "out-2",
+        "label": "Sortie 2",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "maxLevel": {
+          "value": 21,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 50
+      },
+      {
+        "id": "out-3",
+        "label": "Sortie 3",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "mic",
+        "balanced": true,
+        "maxLevel": {
+          "value": 21,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 50
+      }
+    ],
+    "params": [
+      {
+        "id": "phantom",
+        "label": "48 V",
+        "kind": "boolean",
+        "default": false
+      }
+    ],
+    "behavior": "splitter-active",
+    "paths": [
+      {
+        "from": "in",
+        "to": "out-1",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": 0
+          }
+        ]
+      },
+      {
+        "from": "in",
+        "to": "out-2",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": 0
+          }
+        ]
+      },
+      {
+        "from": "in",
+        "to": "out-3",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": 0
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [
+      {
+        "ports": ["in"],
+        "when": {
+          "param": "phantom"
+        }
+      }
+    ],
+    "assumptions": [
+      {
+        "path": "ports.in.maxLevel",
+        "note": "Hypothèse du simulateur : +21 dBu en entrée comme en sortie, valeur publiée pour un splitter actif du commerce. Une seule notice a été lue."
+      },
+      {
+        "path": "ports.in.impedanceOhm",
+        "note": "Hypothèse du simulateur : l'impédance d'entrée publiée pour un splitter actif du commerce est « supérieure à 2 kΩ » ; 2 kΩ retenus. Le micro ne voit que cette entrée, quel que soit le nombre de consoles branchées sur les sorties."
+      },
+      {
+        "path": "ports.out-1.maxLevel",
+        "note": "Hypothèse du simulateur : +21 dBu en entrée comme en sortie, valeur publiée pour un splitter actif du commerce. Une seule notice a été lue."
+      },
+      {
+        "path": "ports.out-1.impedanceOhm",
+        "note": "Hypothèse du simulateur : 50 Ω, valeur publiée pour un splitter actif du commerce. Le nombre de sorties, trois (façade, retours, enregistrement), est proposé sans source."
+      },
+      {
+        "path": "ports.out-2.maxLevel",
+        "note": "Hypothèse du simulateur : +21 dBu en entrée comme en sortie, valeur publiée pour un splitter actif du commerce. Une seule notice a été lue."
+      },
+      {
+        "path": "ports.out-2.impedanceOhm",
+        "note": "Hypothèse du simulateur : 50 Ω, valeur publiée pour un splitter actif du commerce. Le nombre de sorties, trois (façade, retours, enregistrement), est proposé sans source."
+      },
+      {
+        "path": "ports.out-3.maxLevel",
+        "note": "Hypothèse du simulateur : +21 dBu en entrée comme en sortie, valeur publiée pour un splitter actif du commerce. Une seule notice a été lue."
+      },
+      {
+        "path": "ports.out-3.impedanceOhm",
+        "note": "Hypothèse du simulateur : 50 Ω, valeur publiée pour un splitter actif du commerce. Le nombre de sorties, trois (façade, retours, enregistrement), est proposé sans source."
+      },
+      {
+        "path": "paths.0.stages.0.db",
+        "note": "Hypothèse du simulateur : gain unité (0 dB), réglage par défaut publié pour un splitter actif du commerce. L'amplification commutable que proposent certains modèles n'est pas simulée."
+      },
+      {
+        "path": "paths.1.stages.0.db",
+        "note": "Hypothèse du simulateur : gain unité (0 dB), réglage par défaut publié pour un splitter actif du commerce. L'amplification commutable que proposent certains modèles n'est pas simulée."
+      },
+      {
+        "path": "paths.2.stages.0.db",
+        "note": "Hypothèse du simulateur : gain unité (0 dB), réglage par défaut publié pour un splitter actif du commerce. L'amplification commutable que proposent certains modèles n'est pas simulée."
+      },
+      {
+        "path": "params.phantom",
+        "note": "Hypothèse du simulateur : le splitter actif fournit lui-même l'alimentation fantôme au micro, par son interrupteur 48 V. Le 48 V d'une console branchée sur une de ses sorties n'atteint pas le micro."
+      }
+    ],
+    "references": [
+      {
+        "path": "phantomSupplies.0",
+        "referenceValue": "phantom-power"
+      }
+    ]
+  },
+  {
+    "id": "amp-2ch",
+    "family": "loudspeaker",
+    "label": "Amplificateur 2 canaux",
+    "ports": [
+      {
+        "id": "in-1",
+        "label": "Entrée 1",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "line",
+        "balanced": true,
+        "maxLevel": {
+          "value": 22,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 20000
+      },
+      {
+        "id": "in-2",
+        "label": "Entrée 2",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "line",
+        "balanced": true,
+        "maxLevel": {
+          "value": 22,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 20000
+      },
+      {
+        "id": "out-1",
+        "label": "Sortie enceinte 1",
+        "connector": "speakon-nl4",
+        "direction": "out",
+        "signal": "speaker",
+        "maxLevel": {
+          "value": 38.2,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 0.04,
+        "powerW": 500
+      },
+      {
+        "id": "out-2",
+        "label": "Sortie enceinte 2",
+        "connector": "speakon-nl4",
+        "direction": "out",
+        "signal": "speaker",
+        "maxLevel": {
+          "value": 38.2,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 0.04,
+        "powerW": 500
+      }
+    ],
+    "params": [
+      {
+        "id": "attenuation-1",
+        "label": "Atténuateur 1",
+        "kind": "number",
+        "default": 0,
+        "min": -40,
+        "max": 0,
+        "step": 1,
+        "unit": "dB"
+      },
+      {
+        "id": "attenuation-2",
+        "label": "Atténuateur 2",
+        "kind": "number",
+        "default": 0,
+        "min": -40,
+        "max": 0,
+        "step": 1,
+        "unit": "dB"
+      }
+    ],
+    "behavior": "amp-2ch",
+    "paths": [
+      {
+        "from": "in-1",
+        "to": "out-1",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": {
+              "param": "attenuation-1"
+            }
+          },
+          {
+            "kind": "gain",
+            "db": 32
+          }
+        ]
+      },
+      {
+        "from": "in-2",
+        "to": "out-2",
+        "coupling": "active",
+        "stages": [
+          {
+            "kind": "gain",
+            "db": {
+              "param": "attenuation-2"
+            }
+          },
+          {
+            "kind": "gain",
+            "db": 32
+          }
+        ]
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.in-1.maxLevel",
+        "note": "Hypothèse du simulateur : +22 dBu, comme les autres entrées ligne professionnelles génériques du simulateur ; +22 et +24 dBu sont publiés pour des amplificateurs du commerce."
+      },
+      {
+        "path": "ports.in-1.impedanceOhm",
+        "note": "Hypothèse du simulateur : 20 kΩ en symétrique, valeur publiée pour des amplificateurs du commerce ; la norme demande au moins 10 kΩ (IEC 61938, édition 1996)."
+      },
+      {
+        "path": "ports.in-2.maxLevel",
+        "note": "Hypothèse du simulateur : +22 dBu, comme les autres entrées ligne professionnelles génériques du simulateur ; +22 et +24 dBu sont publiés pour des amplificateurs du commerce."
+      },
+      {
+        "path": "ports.in-2.impedanceOhm",
+        "note": "Hypothèse du simulateur : 20 kΩ en symétrique, valeur publiée pour des amplificateurs du commerce ; la norme demande au moins 10 kΩ (IEC 61938, édition 1996)."
+      },
+      {
+        "path": "ports.out-1.maxLevel",
+        "note": "Hypothèse du simulateur : valeur calculée à partir de la puissance : 500 W sous 8 Ω donnent une tension de 63,2 V eff. (racine carrée de 500 × 8), soit +38,2 dBu. L'amplificateur écrête quand la crête atteint ce niveau, quelle que soit la charge."
+      },
+      {
+        "path": "ports.out-1.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur calculée à partir d'un facteur d'amortissement de 200 sous 8 Ω, soit 8 Ω divisés par 200 : 0,04 Ω. Les fabricants publient ce facteur, pas l'impédance de sortie."
+      },
+      {
+        "path": "ports.out-1.powerW",
+        "note": "Hypothèse du simulateur : 500 W par canal sous 8 Ω, valeur publiée pour des amplificateurs du commerce ; les documents lus donnent de 200 à 1000 W sous 8 Ω. La charge minimale, la puissance sous 4 Ω et le mode pont ne sont pas simulés."
+      },
+      {
+        "path": "ports.out-2.maxLevel",
+        "note": "Hypothèse du simulateur : valeur calculée à partir de la puissance : 500 W sous 8 Ω donnent une tension de 63,2 V eff. (racine carrée de 500 × 8), soit +38,2 dBu. L'amplificateur écrête quand la crête atteint ce niveau, quelle que soit la charge."
+      },
+      {
+        "path": "ports.out-2.impedanceOhm",
+        "note": "Hypothèse du simulateur : valeur calculée à partir d'un facteur d'amortissement de 200 sous 8 Ω, soit 8 Ω divisés par 200 : 0,04 Ω. Les fabricants publient ce facteur, pas l'impédance de sortie."
+      },
+      {
+        "path": "ports.out-2.powerW",
+        "note": "Hypothèse du simulateur : 500 W par canal sous 8 Ω, valeur publiée pour des amplificateurs du commerce ; les documents lus donnent de 200 à 1000 W sous 8 Ω. La charge minimale, la puissance sous 4 Ω et le mode pont ne sont pas simulés."
+      },
+      {
+        "path": "params.attenuation-1",
+        "note": "Hypothèse du simulateur : atténuateur d'entrée de -40 à 0 dB, par pas de 1 dB, ouvert en grand (0 dB) par défaut. La plage est proposée sans source."
+      },
+      {
+        "path": "params.attenuation-2",
+        "note": "Hypothèse du simulateur : atténuateur d'entrée de -40 à 0 dB, par pas de 1 dB, ouvert en grand (0 dB) par défaut. La plage est proposée sans source."
+      },
+      {
+        "path": "paths.0.stages.1.db",
+        "note": "Hypothèse du simulateur : gain en tension fixe de 32 dB (un rapport de 40), réglage publié pour des amplificateurs du commerce, qui proposent 26 ou 32 dB. Aucune norme lue ne fixe ce gain. La sensibilité s'en déduit : +38,2 dBu moins 32 dB, soit +6,2 dBu (1,59 V eff.) en entrée pour la pleine puissance."
+      },
+      {
+        "path": "paths.1.stages.1.db",
+        "note": "Hypothèse du simulateur : gain en tension fixe de 32 dB (un rapport de 40), réglage publié pour des amplificateurs du commerce, qui proposent 26 ou 32 dB. Aucune norme lue ne fixe ce gain. La sensibilité s'en déduit : +38,2 dBu moins 32 dB, soit +6,2 dBu (1,59 V eff.) en entrée pour la pleine puissance."
+      }
+    ]
+  },
+  {
+    "id": "speaker-passive",
+    "family": "loudspeaker",
+    "label": "Enceinte passive",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée enceinte",
+        "connector": "speakon-nl4",
+        "direction": "in",
+        "signal": "speaker",
+        "impedanceOhm": 8,
+        "sensitivity": {
+          "value": 96,
+          "unit": "dB SPL (1 W, 1 m)"
+        },
+        "powerW": 250
+      }
+    ],
+    "params": [],
+    "behavior": "speaker-passive",
+    "paths": [],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.in.impedanceOhm",
+        "note": "Hypothèse du simulateur : impédance nominale de 8 Ω, valeur publiée pour toutes les enceintes passives lues ; c'est une des valeurs préférées de la norme, avec 4 et 16 Ω (IEC 61938, édition 1996)."
+      },
+      {
+        "path": "ports.in.sensitivity",
+        "note": "Hypothèse du simulateur : 96 dB SPL à 1 m pour 1 W ; les valeurs publiées pour des enceintes à deux voies de 12 pouces vont de 94 à 98 dB. La sensibilité d'une enceinte est définie par l'IEC 60268-5."
+      },
+      {
+        "path": "ports.in.powerW",
+        "note": "Hypothèse du simulateur : puissance admissible de 250 W, au sens de la puissance de bruit de l'IEC 60268-5 ; les valeurs publiées vont de 150 à 250 W. Les fabricants en déduisent la puissance « programme » (le double, 500 W) et la puissance « crête » (le quadruple, 1000 W)."
+      }
+    ]
+  },
+  {
+    "id": "monitor-passive",
+    "family": "loudspeaker",
+    "label": "Retour de scène passif",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée enceinte",
+        "connector": "speakon-nl4",
+        "direction": "in",
+        "signal": "speaker",
+        "impedanceOhm": 8,
+        "sensitivity": {
+          "value": 96,
+          "unit": "dB SPL (1 W, 1 m)"
+        },
+        "powerW": 250
+      }
+    ],
+    "params": [],
+    "behavior": "monitor-passive",
+    "paths": [],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.in.impedanceOhm",
+        "note": "Hypothèse du simulateur : impédance nominale de 8 Ω, valeur publiée pour toutes les enceintes passives lues ; c'est une des valeurs préférées de la norme, avec 4 et 16 Ω (IEC 61938, édition 1996). Le retour de scène reprend les valeurs de l'enceinte passive : les documents lus donnent les mêmes grandeurs électriques aux deux, seules la forme du coffret et la directivité changent."
+      },
+      {
+        "path": "ports.in.sensitivity",
+        "note": "Hypothèse du simulateur : 96 dB SPL à 1 m pour 1 W ; les valeurs publiées pour des enceintes à deux voies de 12 pouces vont de 94 à 98 dB. La sensibilité d'une enceinte est définie par l'IEC 60268-5. Le retour de scène reprend les valeurs de l'enceinte passive : les documents lus donnent les mêmes grandeurs électriques aux deux, seules la forme du coffret et la directivité changent."
+      },
+      {
+        "path": "ports.in.powerW",
+        "note": "Hypothèse du simulateur : puissance admissible de 250 W, au sens de la puissance de bruit de l'IEC 60268-5 ; les valeurs publiées vont de 150 à 250 W. Les fabricants en déduisent la puissance « programme » (le double, 500 W) et la puissance « crête » (le quadruple, 1000 W). Le retour de scène reprend les valeurs de l'enceinte passive : les documents lus donnent les mêmes grandeurs électriques aux deux, seules la forme du coffret et la directivité changent."
+      }
+    ]
+  },
+  {
+    "id": "speaker-active",
+    "family": "loudspeaker",
+    "label": "Enceinte active",
+    "ports": [
+      {
+        "id": "in",
+        "label": "Entrée ligne",
+        "connector": "xlr3",
+        "gender": "female",
+        "direction": "in",
+        "signal": "line",
+        "balanced": true,
+        "maxLevel": {
+          "value": 22,
+          "unit": "dBu"
+        },
+        "impedanceOhm": 10000
+      },
+      {
+        "id": "thru",
+        "label": "Renvoi",
+        "connector": "xlr3",
+        "gender": "male",
+        "direction": "out",
+        "signal": "line",
+        "balanced": true
+      }
+    ],
+    "params": [],
+    "behavior": "speaker-active",
+    "paths": [
+      {
+        "from": "in",
+        "to": "thru",
+        "coupling": "passive",
+        "transparent": true,
+        "stages": []
+      }
+    ],
+    "generators": [],
+    "phantomSupplies": [],
+    "assumptions": [
+      {
+        "path": "ports.in.maxLevel",
+        "note": "Hypothèse du simulateur : +22 dBu, comme les autres entrées ligne professionnelles génériques du simulateur ; +24 dBu sont publiés pour une enceinte active du commerce. Le réglage de niveau et l'amplificateur interne de l'enceinte ne sont pas simulés : l'enceinte reçoit le signal et le renvoie."
+      },
+      {
+        "path": "ports.in.impedanceOhm",
+        "note": "Hypothèse du simulateur : 10 kΩ ; la norme demande au moins 10 kΩ pour une enceinte à amplificateur intégré (IEC 61938, édition 1996), et 12 kΩ sont publiés pour une enceinte active du commerce. Le renvoi est en parallèle sur l'entrée : une seconde enceinte chaînée par le renvoi se met en parallèle avec ces 10 kΩ."
       }
     ]
   }

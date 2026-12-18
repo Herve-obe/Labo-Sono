@@ -187,12 +187,14 @@
       {
         "key": "professional",
         "value": 4,
-        "unit": "dBu"
+        "unit": "dBu",
+        "fields": ["nominalLevel"]
       },
       {
         "key": "consumer",
         "value": -10,
-        "unit": "dBV"
+        "unit": "dBV",
+        "fields": ["nominalLevel", "mean.medium"]
       }
     ],
     "source": {

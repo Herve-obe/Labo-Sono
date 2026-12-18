@@ -423,7 +423,8 @@
     "references": [
       {
         "path": "mean.medium",
-        "referenceValue": "line-levels"
+        "referenceValue": "line-levels",
+        "quantity": "consumer"
       }
     ]
   },
@@ -442,6 +443,28 @@
       {
         "path": "mean",
         "note": "Hypothèse du simulateur : les trois niveaux correspondent au réglage de volume de l'appareil. Fort (volume au maximum) : au moins 150 mV sur 32 Ω publiés pour une sortie casque, soit -14,3 dBu, arrondis à -14 dBu. Les niveaux moyen et faible sont proposés sans source."
+      },
+      {
+        "path": "crestDb",
+        "note": "Hypothèse du simulateur : aucune source trouvée pour cette source ; 10 dB est le bas de la plage mesurée sur des extraits musicaux (10,3 à 21,7 dB)."
+      }
+    ]
+  },
+  {
+    "id": "computer",
+    "label": "Ordinateur (sortie casque)",
+    "kind": "electric",
+    "unit": "dBu",
+    "mean": {
+      "low": -26,
+      "medium": -16,
+      "high": -6
+    },
+    "crestDb": 10,
+    "assumptions": [
+      {
+        "path": "mean",
+        "note": "Hypothèse du simulateur : les trois niveaux correspondent au réglage de volume de l'appareil. Fort (volume au maximum) : la crête atteint +4 dBu ; 1,2 V eff., soit +3,8 dBu, sont publiés pour la sortie casque d'un ordinateur qui lit un signal à pleine échelle. Les niveaux moyen et faible sont proposés sans source."
       },
       {
         "path": "crestDb",

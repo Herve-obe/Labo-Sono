@@ -32,13 +32,31 @@
   "minLoadToSourceRatio": {
     "value": 5,
     "provenance": "hypothese",
-    "source": "Décision D-028, réponse F",
-    "note": "Hypothèse du simulateur : le défaut d'impédance est signalé quand la charge est inférieure à 5 fois l'impédance de la source, soit une perte de plus de 1,6 dB dans le pont diviseur."
+    "source": "Décision D-028, réponse F ; décision D-041, réponse 3",
+    "note": "Hypothèse du simulateur : seuil de l'avertissement « source chargée ». L'avertissement est signalé quand la charge est inférieure à 5 fois l'impédance de la source, soit une perte de plus de 1,6 dB dans le pont diviseur. Ce n'est pas un défaut : le défaut d'impédance a son propre seuil, plus bas."
   },
   "minDistanceM": {
     "value": 0.05,
     "provenance": "hypothese",
     "source": "Décision D-028, réponse G",
     "note": "Hypothèse du simulateur : la loi en 1/r s'applique jusqu'à 0,05 m de la source ; une distance plus courte est ramenée à 0,05 m."
+  },
+  "impedanceFaultRatio": {
+    "value": 1,
+    "provenance": "hypothese",
+    "source": "Décision D-042",
+    "note": "Hypothèse du simulateur : le défaut d'impédance est signalé quand la charge est inférieure à l'impédance de la source (rapport inférieur à 1), soit une perte de plus de 6 dB dans le pont diviseur : plus de la moitié de la tension. Aucun texte officiel ne fixe ce seuil ; le rapport 1 est le cas des impédances égales. Exemple : une guitare passive de 10 kΩ branchée sur une entrée micro de 2 kΩ."
+  },
+  "maxAimDistanceM": {
+    "value": 10,
+    "provenance": "hypothese",
+    "source": "Décision D-042",
+    "note": "Hypothèse du simulateur : la distance entre une source et le micro qui la vise se règle jusqu'à 10 m ; la loi en 1/r s'applique sur toute la plage. Cette distance ne dépend pas des positions sur le plan : une prise de proximité de quelques centimètres ne se dessine pas à l'échelle d'une salle. La borne de 10 m est proposée sans source."
+  },
+  "gridM": {
+    "value": 0.25,
+    "provenance": "hypothese",
+    "source": "Décision D-042",
+    "note": "Hypothèse du simulateur : les positions sur le plan sont ramenées à une grille de 0,25 m. C'est un choix d'affichage, sans valeur technique."
   }
 }

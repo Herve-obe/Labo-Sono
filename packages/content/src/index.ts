@@ -30,6 +30,10 @@ export { sourceProfileSchema, sourceProfiles } from './source-profiles';
 
 export { engineSettingDetails, engineSettings, engineSettingsSchema } from './engine-settings';
 
+export { planSchema, plans } from './plans';
+
+export { parseProjectDocument, projectDocumentSchema } from './document';
+
 export { catalog } from './catalog';
 
 export { referenceCases, referenceCasesSchema } from './reference-cases';

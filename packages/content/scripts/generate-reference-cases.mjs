@@ -16,7 +16,9 @@
 // qui n'est branché à rien, par exemple), le champ reste absent : rien n'est inventé.
 //
 // Deux valeurs n'ont pas de sens physique dans le cahier et sont fixées ici :
-//   - la longueur des câbles, 1 m : les câbles sont sans perte (PRD, section 4) ;
+//   - la longueur des câbles, 1 m : les câbles sont sans perte (PRD, section 4). Depuis le lot L2,
+//     un modèle de câble déclare les longueurs qu'il propose (« lengthsM ») : un câble de test ne
+//     propose que cette longueur. Le moteur de signal ne lit pas cette liste ;
 //   - la distance du micro, 1 m, quand le cahier donne le niveau « à la capsule » : à 1 m, le
 //     niveau à la capsule est celui de la source.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -66,18 +68,21 @@ const XLR = {
     { connector: 'xlr3', gender: 'male' },
   ],
   balanced: true,
+  lengthsM: [CABLE_LENGTH_M],
 };
 const JACK = {
   id: 'jack',
   label: 'Câble jack asymétrique de test',
   ends: [{ connector: 'jack635-ts' }, { connector: 'jack635-ts' }],
   balanced: false,
+  lengthsM: [CABLE_LENGTH_M],
 };
 const COAX = {
   id: 'coax',
   label: 'Câble coaxial numérique de test',
   ends: [{ connector: 'bnc' }, { connector: 'bnc' }],
   balanced: false,
+  lengthsM: [CABLE_LENGTH_M],
 };
 
 // ---------------------------------------------------------------------------------------------

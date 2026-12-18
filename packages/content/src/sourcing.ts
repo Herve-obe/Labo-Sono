@@ -15,13 +15,17 @@
 // désigne jamais un groupe entier : chaque donnée fixe la portée minimale de ses chemins (dans un
 // équipement : un port, un paramètre, un étage ou un générateur).
 //
-// Un rattachement désigne une valeur feuille, jamais un groupe, et la valeur rattachée égale, avec
-// son unité, une grandeur de la valeur de référence citée. Un niveau nominal de 17 dBu ne se
-// rattache donc pas à « +4 dBu ».
+// Un rattachement désigne une valeur feuille, jamais un groupe. Il nomme la grandeur visée dans la
+// valeur de référence (« quantity ») : la valeur rattachée lui est égale, avec son unité, et le
+// chemin du rattachement finit par l'un des champs que cette grandeur admet (« fields »). Un niveau
+// nominal de 17 dBu ne se rattache donc pas à « +4 dBu », et un niveau maximal de +4 dBu ne se
+// rattache pas au niveau nominal d'une ligne professionnelle (contrat du lot L2, partie 3, point 6,
+// et partie 8, points 15 et 19).
 import type { Assumption, ValueReference } from '@labo-sono/engine';
 import { z } from 'zod';
 import { kebabIdSchema, textSchema } from './common';
-import { referenceValues } from './reference-values';
+import type { Expect, SameType } from './common';
+import { quantityKeySchema, referenceValues } from './reference-values';
 
 export const assumptionSchema = z.strictObject({
   // Chemin du champ concerné. Exemple : « ports.out.sensitivity ».
@@ -35,7 +39,16 @@ export const valueReferenceSchema = z.strictObject({
   path: textSchema,
   // Identifiant d'une entrée de data/reference-values.json.
   referenceValue: kebabIdSchema,
+  // Clé de la grandeur visée dans cette valeur de référence. Obligatoire pour une valeur chiffrée,
+  // refusée pour un champ sans nombre : c'est checkSourcing qui en juge, d'après le champ désigné.
+  quantity: quantityKeySchema.optional(),
 }) satisfies z.ZodType<ValueReference>;
+
+// Preuve de conformité aux types du moteur, dans les deux sens (voir equipment.ts).
+export type EngineConformity = [
+  Expect<SameType<z.infer<typeof assumptionSchema>, Assumption>>,
+  Expect<SameType<z.infer<typeof valueReferenceSchema>, ValueReference>>,
+];
 
 // Tableaux de premier niveau dont les éléments se désignent par leur identifiant.
 const ID_KEYED_LISTS = ['ports', 'params'];
@@ -93,14 +106,15 @@ export interface SourcedValue {
   path: string;
   // Emplacement où signaler son défaut de provenance.
   at: PropertyKey[];
-  // Ce que la valeur vaut, avec son unité : c'est ce qui se compare à une valeur de référence.
-  // Absente : la valeur n'a pas d'unité et ne se rattache à aucune valeur de référence (rapport
-  // d'un transformateur).
+  // Ce que la valeur vaut, avec son unité : c'est ce qui se compare à une grandeur d'une valeur de
+  // référence. Absente : la valeur n'a pas d'unité et ne se rattache à aucune valeur de référence
+  // (rapport d'un transformateur).
   quantity?: Quantity;
 }
 
 // Champ sans nombre qui peut se rattacher à une valeur de référence, et à celle-là seulement.
-// Exemple : l'alimentation fantôme fournie par un équipement, rattachée à « phantom-power ».
+// Exemple : l'alimentation fantôme fournie par un équipement, rattachée à « phantom-power ». Un
+// tel rattachement ne nomme pas de grandeur.
 export interface AttachableField {
   pattern: RegExp;
   referenceValue: string;
@@ -139,8 +153,9 @@ function formatQuantity(quantity: Quantity): string {
 // Contrôle la provenance des valeurs chiffrées d'une donnée :
 //  - chaque hypothèse et chaque rattachement désigne un champ qui existe, une seule fois ;
 //  - chaque hypothèse descend au moins jusqu'à la portée minimale de la donnée ;
-//  - chaque rattachement cite une valeur de référence qui existe, désigne une valeur feuille et
-//    lui donne une grandeur égale, valeur et unité ;
+//  - chaque rattachement cite une valeur de référence qui existe et désigne une valeur feuille ;
+//    pour une valeur chiffrée, il nomme une grandeur de cette valeur de référence, égale en valeur
+//    et en unité, qui admet la fin de son chemin ; pour un champ sans nombre, il n'en nomme pas ;
 //  - chaque valeur soumise est couverte par une hypothèse ou par un rattachement, pas par les deux.
 export function checkSourcing(item: Sourced, rules: SourcingRules, ctx: z.RefinementCtx): void {
   const { what, values } = rules;
@@ -184,7 +199,8 @@ export function checkSourcing(item: Sourced, rules: SourcingRules, ctx: z.Refine
     });
   }
 
-  // Rattachements (contrat du lot L1, partie 8, points 33 et 51).
+  // Rattachements (contrat du lot L1, partie 8, points 33 et 51 ; contrat du lot L2, partie 8,
+  // points 15 et 19).
   references.forEach((reference, index) => {
     const entry = referenceValues.find((candidate) => candidate.id === reference.referenceValue);
     if (entry === undefined) {
@@ -198,7 +214,7 @@ export function checkSourcing(item: Sourced, rules: SourcingRules, ctx: z.Refine
       // Déjà signalé plus haut.
       return;
     }
-    const refuse = (reason: string, key: 'path' | 'referenceValue'): void => {
+    const refuse = (reason: string, key: 'path' | 'referenceValue' | 'quantity'): void => {
       ctx.addIssue({
         code: 'custom',
         message: `Rattachement refusé : « ${reference.path} » ${reason}`,
@@ -207,16 +223,22 @@ export function checkSourcing(item: Sourced, rules: SourcingRules, ctx: z.Refine
     };
     const value = values.find((candidate) => candidate.path === reference.path);
     if (value === undefined) {
+      // Champ sans nombre : il se rattache à sa valeur de référence, sans nommer de grandeur.
       const field = (rules.attachableFields ?? []).find((candidate) =>
         candidate.pattern.test(reference.path),
       );
       if (field === undefined) {
         refuse('ne désigne pas une valeur feuille ; un groupe ne se rattache pas', 'path');
-      } else if (field.referenceValue !== reference.referenceValue) {
+        return;
+      }
+      if (field.referenceValue !== reference.referenceValue) {
         refuse(
           `se rattache à « ${field.referenceValue} », pas à « ${reference.referenceValue} »`,
           'referenceValue',
         );
+      }
+      if (reference.quantity !== undefined) {
+        refuse('ne porte pas de nombre : il ne nomme pas de grandeur (quantity)', 'quantity');
       }
       return;
     }
@@ -225,17 +247,43 @@ export function checkSourcing(item: Sourced, rules: SourcingRules, ctx: z.Refine
       refuse("n'a pas d'unité et ne se rattache à aucune valeur de référence", 'path');
       return;
     }
+    if (reference.quantity === undefined) {
+      refuse(
+        'porte une valeur chiffrée : la grandeur visée doit être nommée (quantity)',
+        'quantity',
+      );
+      return;
+    }
     if (entry === undefined) {
       return;
     }
-    const matches = entry.quantities.some(
-      (candidate) => candidate.value === quantity.value && candidate.unit === quantity.unit,
-    );
-    if (!matches) {
-      const known = entry.quantities.map(formatQuantity).join(' ; ');
+    const target = entry.quantities.find((candidate) => candidate.key === reference.quantity);
+    if (target === undefined) {
+      const known = entry.quantities.map((candidate) => candidate.key).join(', ');
       refuse(
-        `vaut ${formatQuantity(quantity)}, qui n'est pas une grandeur de « ${entry.id} » (${known === '' ? 'aucune grandeur chiffrée' : known})`,
-        'referenceValue',
+        `nomme la grandeur « ${reference.quantity} », inconnue de « ${entry.id} » (${known === '' ? 'aucune grandeur chiffrée' : known})`,
+        'quantity',
+      );
+      return;
+    }
+    if (target.value !== quantity.value || target.unit !== quantity.unit) {
+      refuse(
+        `vaut ${formatQuantity(quantity)}, alors que la grandeur « ${target.key} » de « ${entry.id} » vaut ${formatQuantity(target)}`,
+        'quantity',
+      );
+    }
+    // Le champ doit convenir à la grandeur : le chemin finit par l'une des fins de chemin qu'elle
+    // admet. Une grandeur sans « fields » n'admet aucun rattachement chiffré.
+    const fields = target.fields ?? [];
+    const admitted = fields.some(
+      (field) => reference.path === field || reference.path.endsWith(`.${field}`),
+    );
+    if (!admitted) {
+      refuse(
+        fields.length === 0
+          ? `ne se rattache pas à la grandeur « ${target.key} » de « ${entry.id} », qui n'admet aucun rattachement chiffré`
+          : `ne se rattache pas à la grandeur « ${target.key} » de « ${entry.id} », qui n'admet que : ${fields.join(', ')}`,
+        'path',
       );
     }
   });

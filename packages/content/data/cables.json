@@ -6,36 +6,77 @@
       { "connector": "xlr3", "gender": "female" },
       { "connector": "xlr3", "gender": "male" }
     ],
-    "balanced": true
+    "balanced": true,
+    "lengthsM": [1, 2.5, 5, 10, 15, 20, 30]
   },
   {
     "id": "jack635-ts",
     "label": "Câble jack 6,35 mm asymétrique (TS)",
     "ends": [{ "connector": "jack635-ts" }, { "connector": "jack635-ts" }],
-    "balanced": false
+    "balanced": false,
+    "lengthsM": [1.5, 3, 6, 9]
   },
   {
     "id": "jack635-trs",
     "label": "Câble jack 6,35 mm symétrique (TRS)",
     "ends": [{ "connector": "jack635-trs" }, { "connector": "jack635-trs" }],
-    "balanced": true
+    "balanced": true,
+    "lengthsM": [1.5, 3, 6, 9]
   },
   {
     "id": "minijack35",
     "label": "Câble mini-jack 3,5 mm",
     "ends": [{ "connector": "minijack35" }, { "connector": "minijack35" }],
-    "balanced": false
+    "balanced": false,
+    "lengthsM": [0.6, 1.5, 3]
   },
   {
     "id": "rca",
     "label": "Câble RCA",
     "ends": [{ "connector": "rca" }, { "connector": "rca" }],
-    "balanced": false
+    "balanced": false,
+    "lengthsM": [0.6, 1.5, 3, 6]
   },
   {
     "id": "usb-a-b",
     "label": "Câble USB (A vers B)",
     "ends": [{ "connector": "usb-a" }, { "connector": "usb-b" }],
-    "balanced": false
+    "balanced": false,
+    "lengthsM": [1, 2, 3]
+  },
+  {
+    "id": "speakon-nl2",
+    "label": "Câble d'enceinte speakON 2 points",
+    "ends": [{ "connector": "speakon-nl2" }, { "connector": "speakon-nl2" }],
+    "balanced": false,
+    "lengthsM": [1.5, 3, 5, 10, 15, 20]
+  },
+  {
+    "id": "speakon-nl4",
+    "label": "Câble d'enceinte speakON 4 points",
+    "ends": [{ "connector": "speakon-nl4" }, { "connector": "speakon-nl4" }],
+    "balanced": false,
+    "lengthsM": [5, 10, 15, 20]
+  },
+  {
+    "id": "xlr3f-jack635-trs",
+    "label": "Adaptateur XLR femelle vers jack TRS",
+    "ends": [{ "connector": "xlr3", "gender": "female" }, { "connector": "jack635-trs" }],
+    "balanced": true,
+    "lengthsM": [1.5, 3, 6]
+  },
+  {
+    "id": "jack635-trs-xlr3m",
+    "label": "Adaptateur jack TRS vers XLR mâle",
+    "ends": [{ "connector": "jack635-trs" }, { "connector": "xlr3", "gender": "male" }],
+    "balanced": true,
+    "lengthsM": [1.5, 3, 6]
+  },
+  {
+    "id": "minijack35-rca",
+    "label": "Câble mini-jack vers RCA",
+    "ends": [{ "connector": "minijack35" }, { "connector": "rca" }],
+    "balanced": false,
+    "lengthsM": [0.9, 1.5, 3, 6]
   }
 ]

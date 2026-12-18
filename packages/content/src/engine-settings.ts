@@ -6,7 +6,12 @@
 //
 // Provenances : l'alignement vient de l'EBU R 68 ; la fenêtre cible numérique du PRD (section 6) ;
 // la fenêtre cible analogique de l'ITU-R BS.645, retenue par Hervé (D-028) ; les quatre autres
-// réglages sont des hypothèses du simulateur, fixées par Hervé (D-028).
+// réglages du lot L1 sont des hypothèses du simulateur, fixées par Hervé (D-028).
+//
+// Contrat du lot L2, parties 2.2, 3 et 7.4 ; partie 8, point 17 : trois réglages s'ajoutent, tous
+// des hypothèses du simulateur validées par Hervé (D-042) : le seuil du défaut d'impédance, la
+// distance maximale de visée d'un micro et le pas de la grille du plan. Le rapport
+// « minLoadToSourceRatio » devient le seuil de l'avertissement « source chargée » (D-041).
 import type { EngineSettings, Provenance } from '@labo-sono/engine';
 import { z } from 'zod';
 import engineSettingsJson from '../data/engine-settings.json';
@@ -49,12 +54,30 @@ export const engineSettingsSchema = z
     lowPeakBelowDbfs: setting(z.number()),
     // Longueur, en mètres, au-delà de laquelle une liaison asymétrique est signalée.
     unbalancedMaxLengthM: setting(z.number().positive()),
-    // Rapport minimal entre la charge et l'impédance de la source.
+    // Rapport entre la charge et l'impédance de la source sous lequel l'avertissement « source
+    // chargée » est levé.
     minLoadToSourceRatio: setting(z.number().positive()),
     // Distance minimale, en mètres, entre une source acoustique et un micro (loi en 1/r).
     minDistanceM: setting(z.number().positive()),
+    // Rapport entre la charge et l'impédance de la source sous lequel le défaut d'impédance est
+    // levé. À 0, le défaut n'est jamais levé.
+    impedanceFaultRatio: setting(z.number().nonnegative()),
+    // Distance maximale, en mètres, entre une source acoustique et le micro qui la vise.
+    maxAimDistanceM: setting(z.number().positive()),
+    // Pas de la grille du plan, en mètres.
+    gridM: setting(z.number().positive()),
   })
   .superRefine((settings, ctx) => {
+    // La plage de visée d'un micro va de la distance minimale à la distance maximale : elle ne
+    // peut pas être vide.
+    if (settings.maxAimDistanceM.value < settings.minDistanceM.value) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'Distances incohérentes : la distance maximale de visée est inférieure à la distance minimale (minDistanceM)',
+        path: ['maxAimDistanceM', 'value'],
+      });
+    }
     // L'alignement se déduit de la valeur de référence « alignment-level » (EBU R 68) : le niveau
     // analogique qui correspond à la pleine échelle est l'écart entre ses deux grandeurs.
     const analog = referenceQuantity('alignment-level', 'analog').value;
@@ -91,4 +114,7 @@ export const engineSettings: EngineSettings = Object.freeze({
   unbalancedMaxLengthM: engineSettingDetails.unbalancedMaxLengthM.value,
   minLoadToSourceRatio: engineSettingDetails.minLoadToSourceRatio.value,
   minDistanceM: engineSettingDetails.minDistanceM.value,
+  impedanceFaultRatio: engineSettingDetails.impedanceFaultRatio.value,
+  maxAimDistanceM: engineSettingDetails.maxAimDistanceM.value,
+  gridM: engineSettingDetails.gridM.value,
 });

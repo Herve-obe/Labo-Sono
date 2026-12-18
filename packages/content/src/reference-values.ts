@@ -8,21 +8,48 @@
 // hypothèse du simulateur : elle n'a pas sa place ici, mais dans les « assumptions » de
 // l'équipement qui la porte (voir equipment.ts).
 import { PROVENANCES } from '@labo-sono/engine';
+import type { ReferenceQuantity } from '@labo-sono/engine';
 import { z } from 'zod';
 import referenceValuesJson from '../data/reference-values.json';
 import { kebabIdSchema, textSchema } from './common';
+import type { Expect, SameType } from './common';
 import { parseCollection } from './parse';
+
+// Clé d'une grandeur, en camelCase : « nominal », « splAtOnePascal ». Un rattachement la cite dans
+// son champ « quantity » (voir sourcing.ts).
+export const quantityKeySchema = z.string().regex(/^[a-z][A-Za-z0-9]*$/, {
+  error: 'Clé invalide : lettres et chiffres attendus, minuscule en tête (camelCase)',
+});
+
+// Fin de chemin qu'une grandeur admet : une suite de clés séparées par des points, écrite comme la
+// fin d'un chemin de rattachement (« nominalLevel », « mean.medium »).
+const fieldSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*$/, {
+  error: 'Fin de chemin invalide : des clés séparées par des points sont attendues',
+});
 
 // Grandeur chiffrée tirée du texte de la valeur, pour les calculs du moteur et du Mémo.
 const quantitySchema = z.strictObject({
-  // Clé en camelCase, unique dans la valeur de référence : « nominal », « splAtOnePascal ».
-  key: z.string().regex(/^[a-z][A-Za-z0-9]*$/, {
-    error: 'Clé invalide : lettres et chiffres attendus, minuscule en tête (camelCase)',
-  }),
+  // Clé unique dans la valeur de référence.
+  key: quantityKeySchema,
   value: z.number(),
   // Unité telle que l'écrit le PRD : « dBFS », « V eff. », « dB(A) ».
   unit: textSchema,
-});
+  // Fins de chemin que la grandeur admet pour un rattachement (contrat du lot L2, partie 8,
+  // points 15 et 19) : un niveau nominal ne reçoit pas un niveau maximal. Absent : la grandeur
+  // n'admet aucun rattachement chiffré.
+  fields: z
+    .array(fieldSchema)
+    .min(1)
+    .refine((fields) => new Set(fields).size === fields.length, {
+      error: 'Fin de chemin en double',
+    })
+    .optional(),
+}) satisfies z.ZodType<ReferenceQuantity>;
+
+// Preuve de conformité au type du moteur, dans les deux sens (voir equipment.ts).
+export type EngineConformity = [
+  Expect<SameType<z.infer<typeof quantitySchema>, ReferenceQuantity>>,
+];
 
 const sourceSchema = z.strictObject({
   // Nom du texte : « EBU R 128 », « IEC 61938 », « Définition ».

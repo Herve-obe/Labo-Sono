@@ -11,8 +11,9 @@
 // Aucun texte officiel ne fixe ces niveaux : ce sont des hypothèses du simulateur, déclarées dans
 // « assumptions » (règle D-012, voir sourcing.ts). Chemins : « mean.low », « mean.medium »,
 // « mean.high », « crestDb » ; une hypothèse sur « mean » couvre les trois plages. Un rattachement
-// à une valeur de référence, lui, désigne une seule plage (« mean.medium ») et lui donne une
-// grandeur égale, valeur et unité : -10 dBV pour le niveau ligne grand public, par exemple.
+// à une valeur de référence, lui, désigne une seule plage (« mean.medium ») et nomme la grandeur
+// visée (« quantity »), qui lui est égale en valeur et en unité et qui admet ce champ : -10 dBV
+// pour le niveau ligne grand public, grandeur « consumer » de « line-levels », par exemple.
 //
 // Le schéma décrit exactement SourceProfile, type du moteur, ce que la compilation vérifie (voir
 // EngineConformity).

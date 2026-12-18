@@ -19,9 +19,13 @@
 // valeur chiffrée technique est couverte par une hypothèse (« assumptions ») ou rattachée à une
 // valeur de référence du PRD (« references »). Voir sourcing.ts.
 //
+// Contrat du lot L2, parties 2.10 et 3 ; partie 8, points 16 et 26 : un équipement peut se poser
+// en plusieurs parties (« parts »), reliées par une liaison de longueur « linkLengthM » : un
+// boîtier de scène et l'éclaté de son multipaire, par exemple.
+//
 // Les types du domaine vivent dans le moteur : les schémas de ce fichier décrivent exactement
-// PortDef, ParamDef, Stage, InternalPath, GeneratorDef, PhantomSupply et EquipmentDef, ce que la
-// compilation vérifie (voir EngineConformity).
+// PortDef, ParamDef, Stage, InternalPath, GeneratorDef, PhantomSupply, EquipmentPart et
+// EquipmentDef, ce que la compilation vérifie (voir EngineConformity).
 import {
   CONNECTOR_GENDERS,
   CONNECTORS,
@@ -36,6 +40,7 @@ import {
 } from '@labo-sono/engine';
 import type {
   EquipmentDef,
+  EquipmentPart,
   GeneratorDef,
   InternalPath,
   Level,
@@ -349,6 +354,15 @@ const phantomSupplySchema = z.strictObject({
   when: paramRefSchema,
 }) satisfies z.ZodType<PhantomSupply>;
 
+// Partie d'un équipement posée séparément sur le plan, avec les ports qu'elle porte.
+const equipmentPartSchema = z.strictObject({
+  // Identifiant unique dans l'équipement.
+  id: kebabIdSchema,
+  label: textSchema,
+  // Identifiants des ports portés par cette partie.
+  ports: z.array(kebabIdSchema),
+}) satisfies z.ZodType<EquipmentPart>;
+
 const equipmentShape = z.strictObject({
   id: kebabIdSchema,
   family: z.enum(EQUIPMENT_FAMILIES),
@@ -366,6 +380,10 @@ const equipmentShape = z.strictObject({
   // Hypothèses du simulateur et valeurs rattachées au PRD (règle D-012).
   assumptions: z.array(assumptionSchema),
   references: z.array(valueReferenceSchema).optional(),
+  // Parties posées séparément. Absent : une seule partie, « main », qui porte tous les ports.
+  parts: z.array(equipmentPartSchema).optional(),
+  // Avec « parts » : longueur, en mètres, de la liaison entre les parties.
+  linkLengthM: z.number().positive().optional(),
 });
 
 type EquipmentData = z.infer<typeof equipmentShape>;
@@ -374,6 +392,11 @@ type EquipmentData = z.infer<typeof equipmentShape>;
 // analogique vers un port numérique, exactement un étage « adc » ; dans l'autre sens, exactement
 // un étage « dac » ; entre deux ports du même domaine, aucun des deux. Le contrat ne dit rien d'un
 // chemin qui relie un port audio à un port sans niveau audio (réseau, horloge) : il n'est pas jugé.
+//
+// La dernière phrase de ce point 35 (« le port d'entrée d'un chemin passif ne déclare pas
+// d'impédance ») est levée par le contrat du lot L2 (partie 8, point 1) : une telle entrée peut
+// déclarer la sienne, qui se met en parallèle avec la charge ramenée par le chemin. C'est le cas de
+// l'enceinte active, dont l'entrée alimente aussi le renvoi. Le schéma ne refuse donc plus ce cas.
 function checkConversion(
   item: EquipmentData,
   path: EquipmentData['paths'][number],
@@ -420,26 +443,74 @@ function checkConversion(
   }
 }
 
-// Port d'entrée d'un chemin passif (contrat du lot L1, partie 8, point 35) : il ne déclare pas
-// d'impédance. Celle que voit la source est celle de la charge branchée en sortie, ramenée par le
-// chemin ; le moteur la calcule. Une entrée sans chemin interne, elle, est une charge et garde le
-// droit de déclarer la sienne.
-function checkPassiveInput(
-  item: EquipmentData,
-  path: EquipmentData['paths'][number],
-  ctx: z.RefinementCtx,
-): void {
-  if (path.coupling !== 'passive') {
+// Parties d'un équipement (contrat du lot L2, partie 8, points 16 et 26) : au moins deux parties
+// d'identifiants distincts ; chaque port de l'équipement appartient à une partie et à une seule ;
+// une partie ne cite que des ports de l'équipement ; la longueur de la liaison est alors
+// obligatoire. Sans parties, la longueur de la liaison est refusée.
+function checkParts(item: EquipmentData, ctx: z.RefinementCtx): void {
+  const { parts } = item;
+  if (parts === undefined) {
+    if (item.linkLengthM !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Champ réservé à un équipement en plusieurs parties (parts)',
+        path: ['linkLengthM'],
+      });
+    }
     return;
   }
-  const index = item.ports.findIndex((candidate) => candidate.id === path.from);
-  if (index !== -1 && item.ports[index]?.impedanceOhm !== undefined) {
+  if (parts.length < 2) {
     ctx.addIssue({
       code: 'custom',
-      message: `Impédance refusée : « ${path.from} » est l'entrée d'un chemin passif, son impédance est celle de la charge, ramenée par le chemin`,
-      path: ['ports', index, 'impedanceOhm'],
+      message: 'Un équipement en parties compte au moins deux parties',
+      path: ['parts'],
     });
   }
+  if (item.linkLengthM === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Longueur de la liaison attendue : un équipement en parties déclare « linkLengthM »',
+      path: ['linkLengthM'],
+    });
+  }
+  const partIds = parts.map((part) => part.id);
+  // Partie qui porte chaque port déjà cité : un port n'appartient qu'à une partie.
+  const owners = new Map<string, string>();
+  parts.forEach((part, partIndex) => {
+    if (partIds.indexOf(part.id) !== partIndex) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Valeur en double : « ${part.id} »`,
+        path: ['parts', partIndex, 'id'],
+      });
+    }
+    part.ports.forEach((portId, portIndex) => {
+      const at = ['parts', partIndex, 'ports', portIndex];
+      if (!item.ports.some((port) => port.id === portId)) {
+        ctx.addIssue({ code: 'custom', message: `Port inconnu : « ${portId} »`, path: at });
+        return;
+      }
+      const owner = owners.get(portId);
+      if (owner !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Port cité deux fois : « ${portId} » appartient déjà à la partie « ${owner} »`,
+          path: at,
+        });
+        return;
+      }
+      owners.set(portId, part.id);
+    });
+  });
+  item.ports.forEach((port, portIndex) => {
+    if (!owners.has(port.id)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Port sans partie : « ${port.id} » n'appartient à aucune partie`,
+        path: ['ports', portIndex, 'id'],
+      });
+    }
+  });
 }
 
 // Cohérence interne d'un équipement : identifiants uniques, et tout ce qu'un chemin, un générateur
@@ -503,7 +574,6 @@ function checkStructure(item: EquipmentData, ctx: z.RefinementCtx): void {
       });
     }
     checkConversion(item, path, pathIndex, ctx);
-    checkPassiveInput(item, path, ctx);
     path.stages.forEach((stage, stageIndex) => {
       const at = ['paths', pathIndex, 'stages', stageIndex];
       if (stage.kind === 'gain' && typeof stage.db === 'object') {
@@ -568,14 +638,15 @@ function checkStructure(item: EquipmentData, ctx: z.RefinementCtx): void {
 
 // Valeurs chiffrées soumises à la règle D-012 (contrat du lot L1, partie 7, point 15) : niveau
 // nominal, niveau maximal, impédance, sensibilité et puissance d'un port ; gain, atténuation et
-// rapport d'un étage quand ce sont des nombres ; SPL maximal d'une capsule. Les bornes, le pas et
-// la valeur par défaut d'un paramètre ne sont pas soumis.
+// rapport d'un étage quand ce sont des nombres ; SPL maximal d'une capsule ; longueur de la liaison
+// entre les parties (contrat du lot L2, partie 8, point 16). Les bornes, le pas et la valeur par
+// défaut d'un paramètre ne sont pas soumis.
 //
 // Chaque valeur est une feuille, avec son unité (partie 8, point 51). La feuille d'un niveau ou
 // d'une sensibilité est l'objet entier, qui écrit son unité. Pour un champ sans unité écrite,
 // l'unité est celle que porte son nom : « impedanceOhm » en Ω, « powerW » en W, « db » en dB,
-// « maxSplDb » en dB SPL. Le rapport d'un transformateur n'a pas d'unité : il ne se rattache à
-// aucune valeur de référence.
+// « maxSplDb » en dB SPL, « linkLengthM » en m. Le rapport d'un transformateur n'a pas d'unité : il
+// ne se rattache à aucune valeur de référence.
 function sourcedValues(item: EquipmentData): SourcedValue[] {
   const values: SourcedValue[] = [];
   item.ports.forEach((port, index) => {
@@ -621,6 +692,13 @@ function sourcedValues(item: EquipmentData): SourcedValue[] {
       });
     }
   });
+  if (item.linkLengthM !== undefined) {
+    values.push({
+      path: 'linkLengthM',
+      at: ['linkLengthM'],
+      quantity: { value: item.linkLengthM, unit: 'm' },
+    });
+  }
   return values;
 }
 
@@ -639,12 +717,14 @@ const RANK_IN_PATH = '(?:0|[1-9]\\d*)';
 // Portée minimale d'une hypothèse dans un équipement (contrat du lot L1, partie 8, points 34 et
 // 52) : le chemin descend au moins jusqu'à un port, un paramètre, un étage ou un générateur. Les
 // chemins « ports », « params », « paths », « paths.<rang> », « paths.<rang>.stages » et
-// « generators » seuls sont refusés : une seule ligne ne couvre pas tout un appareil.
+// « generators » seuls sont refusés : une seule ligne ne couvre pas tout un appareil. La longueur de
+// la liaison entre les parties, valeur feuille de l'équipement, se désigne par « linkLengthM »
+// (contrat du lot L2, partie 8, point 16).
 const ASSUMPTION_SCOPE = {
   pattern: new RegExp(
-    `^(?:ports\\.${ID_IN_PATH}|params\\.${ID_IN_PATH}|paths\\.${RANK_IN_PATH}\\.stages\\.${RANK_IN_PATH}|generators\\.${RANK_IN_PATH})(?:\\.|$)`,
+    `^(?:(?:ports\\.${ID_IN_PATH}|params\\.${ID_IN_PATH}|paths\\.${RANK_IN_PATH}\\.stages\\.${RANK_IN_PATH}|generators\\.${RANK_IN_PATH})(?:\\.|$)|linkLengthM$)`,
   ),
-  hint: 'un port (ports.<id>), un paramètre (params.<id>), un étage (paths.<rang>.stages.<rang>) ou un générateur (generators.<rang>)',
+  hint: 'un port (ports.<id>), un paramètre (params.<id>), un étage (paths.<rang>.stages.<rang>), un générateur (generators.<rang>) ou la longueur de la liaison (linkLengthM)',
 };
 
 // Champ sans nombre qui peut se rattacher à une valeur de référence (partie 8, points 33 et 51) :
@@ -669,6 +749,7 @@ function sourcingRules(item: EquipmentData, required: boolean): SourcingRules {
 // Équipement du catalogue : cohérence interne et règle D-012.
 export const equipmentSchema = equipmentShape.superRefine((item, ctx) => {
   checkStructure(item, ctx);
+  checkParts(item, ctx);
   checkSourcing(item, sourcingRules(item, true), ctx);
 }) satisfies z.ZodType<EquipmentDef>;
 
@@ -678,6 +759,7 @@ export const equipmentSchema = equipmentShape.superRefine((item, ctx) => {
 // contrôlé comme dans le catalogue.
 export const testEquipmentSchema = equipmentShape.superRefine((item, ctx) => {
   checkStructure(item, ctx);
+  checkParts(item, ctx);
   checkSourcing(item, sourcingRules(item, false), ctx);
 }) satisfies z.ZodType<EquipmentDef>;
 
@@ -691,6 +773,7 @@ export type EngineConformity = [
   Expect<SameType<z.infer<typeof internalPathSchema>, InternalPath>>,
   Expect<SameType<z.infer<typeof generatorSchema>, GeneratorDef>>,
   Expect<SameType<z.infer<typeof phantomSupplySchema>, PhantomSupply>>,
+  Expect<SameType<z.infer<typeof equipmentPartSchema>, EquipmentPart>>,
   Expect<SameType<z.infer<typeof equipmentSchema>, EquipmentDef>>,
   Expect<SameType<z.infer<typeof testEquipmentSchema>, EquipmentDef>>,
 ];

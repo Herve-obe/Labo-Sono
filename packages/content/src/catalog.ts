@@ -2,7 +2,8 @@
 //
 // Contrat du lot L1, partie 1.1 : le catalogue réunit les descriptions (équipements, câbles,
 // profils de source) et les réglages du moteur. Le moteur est sans mémoire : l'interface lui passe
-// le catalogue et l'installation, il rend l'état calculé.
+// le catalogue et l'installation, il rend l'état calculé. Contrat du lot L2, parties 2.2 et 3 : le
+// catalogue porte aussi les plans.
 //
 // Chaque fichier est déjà validé par son schéma. Ce module contrôle ce qu'un schéma seul ne peut
 // pas voir : les renvois d'un fichier à l'autre.
@@ -11,6 +12,7 @@ import { cables } from './cables';
 import { engineSettings } from './engine-settings';
 import { equipment } from './equipment';
 import { ContentError, deepFreeze } from './parse';
+import { plans } from './plans';
 import { sourceProfiles } from './source-profiles';
 
 // Un générateur électrique cite un profil électrique de data/source-profiles.json.
@@ -46,4 +48,5 @@ export const catalog: Catalog = deepFreeze({
   cables: [...cables],
   sourceProfiles: [...sourceProfiles],
   settings: engineSettings,
+  plans: [...plans],
 });

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "small-venue",
+    "label": "Petite salle",
+    "widthM": 16,
+    "depthM": 12,
+    "zones": [
+      {
+        "id": "stage",
+        "label": "Scène",
+        "kind": "stage",
+        "xM": 3,
+        "yM": 0,
+        "widthM": 10,
+        "depthM": 4
+      },
+      {
+        "id": "audience",
+        "label": "Salle",
+        "kind": "audience",
+        "xM": 0,
+        "yM": 4,
+        "widthM": 16,
+        "depthM": 8
+      },
+      {
+        "id": "control",
+        "label": "Régie",
+        "kind": "control",
+        "xM": 6.5,
+        "yM": 10,
+        "widthM": 3,
+        "depthM": 2
+      }
+    ]
+  }
+]
