@@ -130,8 +130,9 @@ function xlr(def: string, from: [string, string], to: [string, string], lengthM 
 describe('lecture d’une sonde', () => {
   // Plateau de base : voix de 94 dB SPL à 1 m, visée à 0,1 m (+20 dB), micro de 2 mV/Pa et 200 Ω
   // sur une entrée de 2 kΩ :
-  //   à vide : 20 log(0,002 / 0,775) + 20 = -31,766 dBu ;
-  //   pont diviseur : 20 log(2000 / 2200) = -0,828 dB ; sur le câble c6 : -32,594 dBu.
+  //   à vide : 20 log(0,002 / 0,775) + 20 = -31,7654 dBu ;
+  //   pont diviseur : 20 log(2000 / 2200) = -0,8279 dB ; sur le câble c6 : -32,5933 dBu.
+  // La valeur attendue est calculée par la formule, sans arrondi intermédiaire.
   const expectedDbu = 20 * Math.log10(0.002 / 0.775) + 20 + 20 * Math.log10(2000 / 2200);
 
   it('rend le niveau du câble, avec son unité, son état, l’origine et le trajet du signal', () => {
@@ -143,7 +144,7 @@ describe('lecture d’une sonde', () => {
     expect(reading.probe).toBe('p8');
     expect(reading.cable).toBe('c6');
     expect(reading.unit).toBe('dBu');
-    expect(expectedDbu).toBeCloseTo(-32.594, 3);
+    expect(expectedDbu).toBeCloseTo(-32.5933, 3);
     expectLevel(reading.peak, expectedDbu, 'crête lue par la sonde');
     expectLevel(reading.mean, expectedDbu, 'niveau moyen lu par la sonde');
     expect(reading.status).toBe('ok');
@@ -275,7 +276,7 @@ describe('lecture d’une sonde', () => {
         run(catalog, rig, [{ type: 'set-param', device: 'd2', param: 'gain', value: 40 }]),
       ).readings,
     );
-    // Sortie du préampli (100 Ω) chargée par 10 kΩ : -32,594 + gain + 20 log(10000 / 10100).
+    // Sortie du préampli (100 Ω) chargée par 10 kΩ : -32,5933 + gain + 20 log(10000 / 10100).
     const loaded = expectedDbu + 20 * Math.log10(10000 / 10100);
     expectLevel(quiet.peak, loaded, 'gain nul');
     expectLevel(loud.peak, loaded + 40, 'gain de 40 dB');

@@ -627,7 +627,7 @@ describe('liaison d’enceinte et port de nature « speaker »', () => {
             cables: [link('c1', cable, 'src.out', 'sp.in', lengthM)],
           }),
         );
-        expect(codesOf(state), cable).not.toContain('unbalanced-long');
+        expect(codesOf(state), cable.id).not.toContain('unbalanced-long');
         expect(portOf(state, 'src.out').faults).not.toContain('unbalanced-long');
         expect(portOf(state, 'sp.in').faults).not.toContain('unbalanced-long');
       }

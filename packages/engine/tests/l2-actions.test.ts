@@ -11,15 +11,25 @@
 // (l2-cable-length), link-too-short (l2-parts), no-cable-fits (l2-list-cables).
 import { describe, expect, it } from 'vitest';
 import { applyAction, createDocument, validateDocument } from '@labo-sono/engine';
-import type { Action, ActionRejection, Catalog, Effort, ProjectDocument } from '@labo-sono/engine';
+import type {
+  Action,
+  ActionRejection,
+  ActionResult,
+  Catalog,
+  Effort,
+  Point,
+  ProjectDocument,
+} from '@labo-sono/engine';
 import { ENGLISH_WORDS, deepFreeze } from './support/l1-fixtures';
 import {
   BASE_ACTIONS,
+  EXPECTED_REJECTIONS,
   accepted,
   at,
   baseDocument,
   clone,
   emptyDocument,
+  expectFrenchSentence,
   expectPoint,
   expectRejected,
   l2Catalog,
@@ -1811,4 +1821,293 @@ describe('« replace-document »', () => {
       refuse(catalog, baseDocument(catalog), { type: 'replace-document', document }, code);
     },
   );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Document relu d'un fichier JSON (D-044, « Document importé »)
+// ---------------------------------------------------------------------------------------------
+
+// JSON n'écrit ni NaN ni l'infini : JSON.stringify les remplace par « null ». Un document dont une
+// coordonnée n'est pas un nombre fini revient donc d'un fichier, ou du stockage du navigateur, avec
+// « null » à cette place. D-044 : « un nombre illisible donne invalid-value » ; l'objet de la
+// position est bien là, c'est son nombre qui manque (partie 8, point 20 : une position non finie
+// est une valeur invalide).
+function nullCoordinate(point: Point | undefined, key: 'xM' | 'yM'): void {
+  if (point === undefined) {
+    throw new Error('position attendue');
+  }
+  Object.assign(point, { [key]: null });
+}
+
+const NULL_COORDINATE = {
+  deviceX: (d) => nullCoordinate(d.layout.devices.d8?.main, 'xM'),
+  deviceY: (d) => nullCoordinate(d.layout.devices.d8?.main, 'yM'),
+  wiredDeviceX: (d) => nullCoordinate(d.layout.devices.d1?.main, 'xM'),
+  sourceX: (d) => nullCoordinate(d.layout.sources.s3, 'xM'),
+  sourceY: (d) => nullCoordinate(d.layout.sources.s3, 'yM'),
+} satisfies Record<string, Damage>;
+
+const NULL_COORDINATES: [string, Damage][] = [
+  ['abscisse d’un appareil sans câble', NULL_COORDINATE.deviceX],
+  ['ordonnée d’un appareil sans câble', NULL_COORDINATE.deviceY],
+  ['abscisse d’un appareil câblé', NULL_COORDINATE.wiredDeviceX],
+  ['abscisse d’une source', NULL_COORDINATE.sourceX],
+  ['ordonnée d’une source', NULL_COORDINATE.sourceY],
+];
+
+describe('document repassé par JSON avec une coordonnée « null »', () => {
+  it.each(NULL_COORDINATES)('%s : validateDocument refuse, « invalid-value »', (_what, damage) => {
+    const catalog = l2Catalog();
+    const document = broken(catalog, damage);
+    const before = JSON.stringify(document);
+    expect(() => validateDocument(catalog, document)).not.toThrow();
+    expectRejected(validateDocument(catalog, document), 'invalid-value');
+    expect(JSON.stringify(document)).toBe(before);
+  });
+
+  it.each(NULL_COORDINATES)(
+    '%s : « replace-document » refuse, « invalid-value », le plateau reste',
+    (_what, damage) => {
+      const catalog = l2Catalog();
+      refuse(
+        catalog,
+        baseDocument(catalog),
+        { type: 'replace-document', document: broken(catalog, damage) },
+        'invalid-value',
+      );
+    },
+  );
+
+  // Le trajet complet : un document porteur d'un NaN ou d'un infini, écrit en JSON puis relu.
+  it.each<[string, Damage, (d: ProjectDocument) => unknown]>([
+    [
+      'NaN dans une position de source',
+      DAMAGE.sourcePositionNotFinite,
+      (d) => d.layout.sources.s3?.xM,
+    ],
+    [
+      'infini dans une position d’appareil',
+      (d) => void (d.layout.devices.d8 = { main: { xM: 10, yM: Number.POSITIVE_INFINITY } }),
+      (d) => d.layout.devices.d8?.main?.yM,
+    ],
+  ])('%s, écrit en JSON puis relu : « invalid-value »', (_what, damage, coordinate) => {
+    const catalog = l2Catalog();
+    const reread = JSON.parse(JSON.stringify(broken(catalog, damage))) as ProjectDocument;
+    // Contrôle du test : le passage par JSON a bien écrit « null ».
+    expect(coordinate(reread)).toBeNull();
+    expectRejected(validateDocument(catalog, reread), 'invalid-value');
+    refuse(
+      catalog,
+      baseDocument(catalog),
+      { type: 'replace-document', document: reread },
+      'invalid-value',
+    );
+  });
+
+  // Ordre des contrôles (partie 8, point 21) : la forme et les références passent avant les
+  // valeurs, les valeurs avant les positions.
+  it.each<[string, Damage, ActionRejection]>([
+    ['forme avant la coordonnée illisible', DAMAGE.version, 'invalid-document'],
+    ['références avant la coordonnée illisible', DAMAGE.unknownPlan, 'unknown-reference'],
+    [
+      'coordonnée illisible avant un appareil hors du plan',
+      DAMAGE.deviceOutOfPlan,
+      'invalid-value',
+    ],
+    ['coordonnée illisible avant un câble trop court', DAMAGE.tooShort, 'invalid-value'],
+  ])('ordre des contrôles, %s', (_what, other, code) => {
+    const catalog = l2Catalog();
+    // La coordonnée illisible est celle de la source : l'autre dégât touche un autre objet.
+    const document = broken(catalog, (d) => {
+      other(d);
+      NULL_COORDINATE.sourceX(d);
+    });
+    expectRejected(validateDocument(catalog, document), code);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Action illisible (D-044)
+// ---------------------------------------------------------------------------------------------
+
+// D-044 : « Action ou requête illisible : refus invalid-value ou réponse error, jamais
+// d'exception ». Une action arrive d'un message du Worker : rien ne garantit sa forme.
+// Le plateau est celui de purityRig, gelé : d8 est un préampli sans câble, en (10 ; 6).
+function applyUnreadable(given: unknown): ActionResult {
+  const catalog = l2Catalog();
+  const document = deepFreeze(purityRig(catalog));
+  const before = JSON.stringify(document);
+  let result: ActionResult;
+  try {
+    result = applyAction(catalog, document, given as Action);
+  } catch (error) {
+    throw new Error(`exception au lieu d'un refus : ${String(error)}`, { cause: error });
+  }
+  expect(JSON.stringify(document), 'le document reçu a changé').toBe(before);
+  return result;
+}
+
+describe('action illisible : un refus, jamais une exception', () => {
+  it.each<[string, unknown]>([
+    ['null', null],
+    ['undefined', undefined],
+    ['un nombre', 42],
+    ['un texte', 'add-device'],
+    ['un booléen', true],
+    ['une liste vide', []],
+    ['une liste d’actions', [{ type: 'add-device', def: 'mic', at: at(1, 1) }]],
+    ['un objet vide', {}],
+    ['un objet sans « type »', { def: 'mic', at: at(1, 1) }],
+    ['un « type » null', { type: null, def: 'mic', at: at(1, 1) }],
+    ['un « type » qui est un nombre', { type: 3, def: 'mic', at: at(1, 1) }],
+    ['un « type » vide', { type: '', def: 'mic', at: at(1, 1) }],
+    ['un « type » inconnu', { type: 'paint-device', device: 'd1' }],
+    ['un « type » en majuscules', { type: 'ADD-DEVICE', def: 'mic', at: at(1, 1) }],
+    ['un « type » du protocole, pas une action', { type: 'undo' }],
+  ])('%s : « invalid-value », le document reste', (_what, given) => {
+    expectRejected(applyUnreadable(given), 'invalid-value');
+  });
+
+  // Action d'un genre connu, références justes, mais une valeur manque ou n'a pas le bon genre :
+  // c'est une valeur invalide (partie 8, point 3 : réglage du mauvais genre, distance, longueur,
+  // niveau de jeu ; point 20 : position qui n'est pas un nombre fini).
+  it.each<[string, unknown]>([
+    ['« add-device » sans position', { type: 'add-device', def: 'mic' }],
+    ['« add-device », position null', { type: 'add-device', def: 'mic', at: null }],
+    ['« add-device », position en texte', { type: 'add-device', def: 'mic', at: '4;2' }],
+    [
+      '« add-device », abscisse en texte',
+      { type: 'add-device', def: 'mic', at: { xM: '4', yM: 2 } },
+    ],
+    [
+      '« add-device », ordonnée null (NaN repassé par JSON)',
+      { type: 'add-device', def: 'mic', at: { xM: 4, yM: null } },
+    ],
+    ['« add-device », position sans ordonnée', { type: 'add-device', def: 'mic', at: { xM: 4 } }],
+    ['« move-device » sans position', { type: 'move-device', device: 'd8', part: 'main' }],
+    [
+      '« move-device », abscisse null',
+      { type: 'move-device', device: 'd8', part: 'main', to: { xM: null, yM: 6 } },
+    ],
+    ['« move-source » sans position', { type: 'move-source', source: 's3' }],
+    ['« move-source », position en texte', { type: 'move-source', source: 's3', to: 'ici' }],
+    ['« add-source » sans position', { type: 'add-source', profile: 'voice', effort: 'low' }],
+    ['« add-source » sans niveau de jeu', { type: 'add-source', profile: 'voice', at: at(4, 1) }],
+    [
+      '« add-source », niveau de jeu en nombre',
+      { type: 'add-source', profile: 'voice', effort: 2, at: at(4, 1) },
+    ],
+    ['« set-source-effort » sans niveau de jeu', { type: 'set-source-effort', source: 's3' }],
+    ['« set-param » sans valeur', { type: 'set-param', device: 'd2', param: 'gain' }],
+    ['« set-param », valeur null', { type: 'set-param', device: 'd2', param: 'gain', value: null }],
+    [
+      '« set-param », valeur en objet',
+      { type: 'set-param', device: 'd2', param: 'gain', value: { dB: 12 } },
+    ],
+    // d5.out vers d8.in : 3 m, les deux ports sont libres, le câble XLR existe en 5 m.
+    [
+      '« add-cable » sans longueur',
+      { type: 'add-cable', def: 'xlr', ends: [port('d5', 'out'), port('d8', 'in')] },
+    ],
+    [
+      '« add-cable », longueur en texte',
+      { type: 'add-cable', def: 'xlr', lengthM: '5', ends: [port('d5', 'out'), port('d8', 'in')] },
+    ],
+    [
+      '« add-cable », longueur null',
+      { type: 'add-cable', def: 'xlr', lengthM: null, ends: [port('d5', 'out'), port('d8', 'in')] },
+    ],
+    ['« set-cable-length » sans longueur', { type: 'set-cable-length', cable: 'c6' }],
+    [
+      '« set-cable-length », longueur en texte',
+      { type: 'set-cable-length', cable: 'c6', lengthM: '10' },
+    ],
+    [
+      '« aim-microphone » sans distance',
+      { type: 'aim-microphone', microphone: 'd1', source: 's3' },
+    ],
+    [
+      '« aim-microphone », distance en texte',
+      { type: 'aim-microphone', microphone: 'd1', source: 's3', distanceM: 'près' },
+    ],
+    [
+      '« aim-microphone », distance null',
+      { type: 'aim-microphone', microphone: 'd1', source: 's3', distanceM: null },
+    ],
+  ])('%s : « invalid-value », le document reste', (_what, given) => {
+    expectRejected(applyUnreadable(given), 'invalid-value');
+  });
+
+  // D-044, « Document importé » : « un objet manquant ou mal typé donne invalid-document ».
+  it.each<[string, unknown]>([
+    ['sans document', { type: 'replace-document' }],
+    ['document null', { type: 'replace-document', document: null }],
+    ['document en texte', { type: 'replace-document', document: '{}' }],
+    ['document en nombre', { type: 'replace-document', document: 7 }],
+    ['document en liste', { type: 'replace-document', document: [] }],
+    ['document vide', { type: 'replace-document', document: {} }],
+  ])('« replace-document », %s : « invalid-document », le plateau reste', (_what, given) => {
+    expectRejected(applyUnreadable(given), 'invalid-document');
+  });
+
+  // Action d'un genre connu dont une référence manque ou n'est pas un texte. Le contrat ne dit pas
+  // lequel des deux motifs s'applique : action illisible (« invalid-value », D-044) ou référence
+  // introuvable (« unknown-reference », partie 8, point 6). Le test exige ce qui est sûr : un refus,
+  // d'un motif de la liste, une phrase en français, aucune exception, le document intact.
+  it.each<[string, unknown]>([
+    ['« new-document » sans plan', { type: 'new-document' }],
+    ['« new-document », plan null', { type: 'new-document', plan: null }],
+    ['« add-device » sans modèle', { type: 'add-device', at: at(1, 1) }],
+    ['« add-device », modèle en nombre', { type: 'add-device', def: 4, at: at(1, 1) }],
+    ['« add-device » sans rien', { type: 'add-device' }],
+    ['« move-device » sans appareil', { type: 'move-device', part: 'main', to: at(1, 1) }],
+    ['« move-device » sans partie', { type: 'move-device', device: 'd8', to: at(1, 1) }],
+    ['« remove-device » sans appareil', { type: 'remove-device' }],
+    ['« remove-device », appareil null', { type: 'remove-device', device: null }],
+    ['« set-param » sans appareil', { type: 'set-param', param: 'gain', value: 12 }],
+    ['« set-param » sans réglage', { type: 'set-param', device: 'd2', value: 12 }],
+    ['« add-cable » sans rien', { type: 'add-cable' }],
+    ['« add-cable » sans extrémités', { type: 'add-cable', def: 'xlr', lengthM: 5 }],
+    ['« add-cable », extrémités vides', { type: 'add-cable', def: 'xlr', lengthM: 5, ends: [] }],
+    [
+      '« add-cable », une seule extrémité',
+      { type: 'add-cable', def: 'xlr', lengthM: 5, ends: [port('d5', 'out')] },
+    ],
+    [
+      '« add-cable », extrémités null',
+      { type: 'add-cable', def: 'xlr', lengthM: 5, ends: [null, null] },
+    ],
+    [
+      '« add-cable », extrémités en texte',
+      { type: 'add-cable', def: 'xlr', lengthM: 5, ends: 'd5.out-d8.in' },
+    ],
+    [
+      '« add-cable », extrémité sans port',
+      { type: 'add-cable', def: 'xlr', lengthM: 5, ends: [{ device: 'd5' }, port('d8', 'in')] },
+    ],
+    [
+      '« add-cable » sans modèle',
+      { type: 'add-cable', lengthM: 5, ends: [port('d5', 'out'), port('d8', 'in')] },
+    ],
+    ['« set-cable-length » sans câble', { type: 'set-cable-length', lengthM: 10 }],
+    ['« remove-cable » sans câble', { type: 'remove-cable' }],
+    ['« add-source » sans profil', { type: 'add-source', effort: 'low', at: at(4, 1) }],
+    ['« move-source » sans source', { type: 'move-source', to: at(3, 1) }],
+    ['« set-source-effort » sans source', { type: 'set-source-effort', effort: 'high' }],
+    ['« remove-source » sans source', { type: 'remove-source' }],
+    ['« aim-microphone » sans rien', { type: 'aim-microphone' }],
+    ['« aim-microphone » sans source', { type: 'aim-microphone', microphone: 'd1', distanceM: 1 }],
+    ['« unaim-microphone » sans micro', { type: 'unaim-microphone' }],
+    ['« add-probe » sans câble', { type: 'add-probe' }],
+    ['« add-probe », câble en nombre', { type: 'add-probe', cable: 6 }],
+    ['« remove-probe » sans sonde', { type: 'remove-probe' }],
+  ])('%s : refus d’un motif de la liste, le document reste', (what, given) => {
+    const result = applyUnreadable(given);
+    if (result.ok) {
+      throw new Error(`${what} : un refus est attendu, l'action a été acceptée`);
+    }
+    expect(Object.keys(result).sort()).toEqual(['code', 'message', 'ok']);
+    expect(EXPECTED_REJECTIONS).toContain(result.code);
+    expectFrenchSentence(result.message, what);
+  });
 });

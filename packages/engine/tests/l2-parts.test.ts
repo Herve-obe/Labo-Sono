@@ -177,6 +177,75 @@ describe('pose et positions', () => {
     expect(validateDocument(catalog, document).ok).toBe(true);
   });
 
+  // D-044, « Pose d'un appareil en plusieurs parties » : « si le retour à la grille éloignait une
+  // partie au-delà de la liaison, elle est posée sur la première ».
+  // Pas de grille de 2 m, liaison de 1 m : deux points distincts de la grille sont à 2 m au moins,
+  // plus loin que la liaison. La seconde partie finit donc toujours sur la première.
+  //   « at » (4,4 ; 2) : rang 0, 4,4 / 2 = 2,2, arrondi à 2, soit 4 m ; yM : 2 / 2 = 1, soit 2 m ;
+  //                      rang 1, décalage de 1 m : 5,4 / 2 = 2,7, arrondi à 3, soit 6 m, à 2 m de
+  //                      la première pour 1 m de liaison : posée sur la première, en (4 ; 2).
+  //   « at » (4,8 ; 2) : rang 0, 4,8 / 2 = 2,4, soit 4 m ; rang 1, 5,8 / 2 = 2,9, soit 6 m, trop
+  //                      loin : posée en (4 ; 2).
+  //   « at » (5,2 ; 3,2) : rang 0, 5,2 / 2 = 2,6, soit 6 m ; yM : 3,2 / 2 = 1,6, soit 4 m ;
+  //                      rang 1, 6,2 / 2 = 3,1, soit 6 m : la grille la pose déjà en (6 ; 4).
+  it.each<[number, number, number, number]>([
+    [4.4, 2, 4, 2],
+    [4.8, 2, 4, 2],
+    [5.2, 3.2, 6, 4],
+  ])(
+    'pas de grille de 2 m, liaison de 1 m, pose en (%d ; %d) : les deux parties en (%d ; %d)',
+    (atX, atY, xM, yM) => {
+      const base = l2Catalog({ gridM: 2 });
+      const catalog: Catalog = { ...base, equipment: [...base.equipment, stageBox('tight', 1)] };
+      const document = run(catalog, emptyDocument(), [
+        { type: 'add-device', def: 'tight', at: at(atX, atY) },
+      ]);
+      expectPoint(partPosition(document, 'd1', 'box'), xM, yM, 'partie « box »');
+      expectPoint(partPosition(document, 'd1', 'fan'), xM, yM, 'partie « fan »');
+      // Le document rendu respecte la liaison.
+      expect(validateDocument(catalog, document).ok).toBe(true);
+    },
+  );
+
+  // Même règle avec une liaison de 0,5 m (décalage de 0,5 m, partie 8, point 24) et un pas de 2 m.
+  //   « at » (4,8 ; 2) : rang 0, 4,8 / 2 = 2,4, soit 4 m ; rang 1, 5,3 / 2 = 2,65, arrondi à 3,
+  //                      soit 6 m, à 2 m pour 0,5 m de liaison : posée en (4 ; 2).
+  it('pas de grille de 2 m, liaison de 0,5 m : la seconde partie est posée sur la première', () => {
+    const base = l2Catalog({ gridM: 2 });
+    const catalog: Catalog = { ...base, equipment: [...base.equipment, stageBox('short', 0.5)] };
+    const document = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'short', at: at(4.8, 2) },
+    ]);
+    expectPoint(partPosition(document, 'd1', 'box'), 4, 2, 'partie « box »');
+    expectPoint(partPosition(document, 'd1', 'fan'), 4, 2, 'partie « fan »');
+    expect(validateDocument(catalog, document).ok).toBe(true);
+  });
+
+  // La règle ne tient pas à la taille du pas, mais à l'écart après le retour à la grille. Pas de
+  // 0,4 m, liaison de 0,5 m (décalage de 0,5 m) :
+  //   « at » (4 ; 2) :    rang 0, 4 / 0,4 = 10, soit 4 m ; rang 1, 4,5 / 0,4 = 11,25, arrondi à 11,
+  //                       soit 4,4 m, à 0,4 m de la première : la liaison suffit, la partie y reste.
+  //   « at » (4,15 ; 2) : rang 0, 4,15 / 0,4 = 10,375, arrondi à 10, soit 4 m ; rang 1,
+  //                       4,65 / 0,4 = 11,625, arrondi à 12, soit 4,8 m, à 0,8 m de la première
+  //                       pour 0,5 m de liaison : posée sur la première, en (4 ; 2).
+  it('pas de grille de 0,4 m, liaison de 0,5 m : la partie reste à 0,4 m, ou revient sur la première à 0,8 m', () => {
+    const base = l2Catalog({ gridM: 0.4 });
+    const catalog: Catalog = { ...base, equipment: [...base.equipment, stageBox('short', 0.5)] };
+    const near = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'short', at: at(4, 2) },
+    ]);
+    expectPoint(partPosition(near, 'd1', 'box'), 4, 2, 'partie « box »');
+    expectPoint(partPosition(near, 'd1', 'fan'), 4.4, 2, 'partie « fan »');
+    const far = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'short', at: at(4.15, 2) },
+    ]);
+    expectPoint(partPosition(far, 'd1', 'box'), 4, 2, 'partie « box »');
+    expectPoint(partPosition(far, 'd1', 'fan'), 4, 2, 'partie « fan »');
+    for (const document of [near, far]) {
+      expect(validateDocument(catalog, document).ok).toBe(true);
+    }
+  });
+
   // Plan de 20 m de large. Une partie qui sort du plan y est ramenée : sur le bord droit.
   //   « at » en (19,5 ; 6) : rang 1 en 20,5 m, ramené à 20 m.
   //   « at » en (20 ; 6), sur le bord : rang 1 en 21 m, ramené à 20 m.
@@ -393,7 +462,7 @@ describe('règle de longueur : la distance part de la partie qui porte le port',
 
 describe('signal et 48 V à travers le multipaire', () => {
   // Micro de 2 mV/Pa et 200 Ω, voix de 94 dB SPL visée à 1 m, entrée de 2 kΩ au bout du multipaire :
-  //   20 log(0,002 / 0,775) + 20 log(2000 / 2200) = -51,766 - 0,828 = -52,594 dBu.
+  //   20 log(0,002 / 0,775) + 20 log(2000 / 2200) = -51,7654 - 0,8279 = -52,5933 dBu.
   // Le boîtier est transparent : mêmes valeurs qu'un branchement direct, sur tout le trajet.
   const expectedDbu = 20 * Math.log10(0.002 / 0.775) + 20 * Math.log10(2000 / 2200);
 

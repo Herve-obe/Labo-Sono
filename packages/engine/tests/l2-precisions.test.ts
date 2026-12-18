@@ -229,8 +229,8 @@ describe('entrée d’un chemin passif qui déclare son impédance (partie 8, po
   // déclare 100 kΩ, préampli de 2 kΩ au secondaire :
   //   charge ramenée au primaire : 2000 × 10² = 200 kΩ ;
   //   en parallèle avec 100 kΩ : 200 × 100 / 300 = 66,667 kΩ ;
-  //   au primaire : -10 + 20 log(66667 / 76667) = -11,2139 dBu ;
-  //   au secondaire : 20 dB de moins, -31,2139 dBu.
+  //   au primaire : -10 + 20 log(66667 / 76667) = -11,2140 dBu (-11,21396) ;
+  //   au secondaire : 20 dB de moins, -31,2140 dBu.
   // Sans impédance déclarée : -10 + 20 log(200 / 210) = -10,4238 dBu, puis -30,4238 dBu.
   it('à travers un transformateur : en parallèle avec la charge ramenée au primaire', () => {
     const run = (di: EquipmentDef): InstallationState =>
@@ -251,7 +251,7 @@ describe('entrée d’un chemin passif qui déclare son impédance (partie 8, po
     const parallelOhm = (200000 * 100000) / 300000;
     expect(portOf(declared, 'g.out').loadOhm).toBeCloseTo(parallelOhm, 3);
     const primary = -10 + 20 * Math.log10(parallelOhm / (parallelOhm + 10000));
-    expect(primary).toBeCloseTo(-11.2139, 4);
+    expect(primary).toBeCloseTo(-11.214, 3);
     expectLevel(portOf(declared, 'g.out').peak, primary, 'g.out');
     expectLevel(portOf(declared, 'd.in').peak, primary, 'd.in');
     expectLevel(portOf(declared, 'd.out').peak, primary - 20, 'd.out');

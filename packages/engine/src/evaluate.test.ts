@@ -25,6 +25,9 @@ import type {
 import { EngineError } from './errors';
 import { evaluate } from './evaluate';
 
+// Lot L2 (contrat du lot L2, parties 2.2 et 7.4 ; D-041, D-042) : trois réglages s'ajoutent aux
+// sept du lot L1. Sans eux, le moteur lève une EngineError pour réglages incomplets (contrat du
+// lot L1, partie 8, point 55).
 const SETTINGS: Catalog['settings'] = {
   alignmentDbuAt0Dbfs: 18,
   targetPeakDbfs: { min: -18, max: -6 },
@@ -33,6 +36,9 @@ const SETTINGS: Catalog['settings'] = {
   unbalancedMaxLengthM: 6,
   minLoadToSourceRatio: 5,
   minDistanceM: 0.05,
+  impedanceFaultRatio: 1,
+  maxAimDistanceM: 10,
+  gridM: 0.25,
 };
 
 function port(
@@ -112,11 +118,14 @@ function hub(id: string, inputs: string[], outputs: string[]): EquipmentDef {
   });
 }
 
+// Lot L2 (contrat du lot L2, partie 2.2) : un câble porte la liste de ses longueurs. Les câbles de
+// ces tests mesurent 3 m.
 const WIRE: CableDef = {
   id: 'wire',
   label: 'Câble de test',
   ends: [{ connector: 'xlr3' }, { connector: 'xlr3' }],
   balanced: true,
+  lengthsM: [3],
 };
 
 function catalogOf(defs: EquipmentDef[]): Catalog {
@@ -144,6 +153,9 @@ function catalogOf(defs: EquipmentDef[]): Catalog {
       },
     ],
     settings: SETTINGS,
+    // Lot L2 (contrat du lot L2, partie 2.2) : le catalogue porte « plans » ; evaluate ne les lit
+    // pas.
+    plans: [],
   };
 }
 
@@ -343,7 +355,11 @@ describe('domaines', () => {
 // (0 Ω) ; une entrée sans impédance déclarée ne charge pas le réseau ».
 describe('impédances absentes ou nulles', () => {
   // Source parfaite sur 10 kΩ : aucune perte, +4 dBu. La charge vue reste celle de l'entrée
-  // (partie 7, point 4). Une charge de 10 kΩ n'est pas inférieure à 5 × 0 Ω : pas de défaut.
+  // (partie 7, point 4).
+  //
+  // Lot L2 (contrat du lot L2, partie 2.7 ; D-041) : le défaut « impedance » se lève sous 1 fois
+  // l'impédance de la source, l'avertissement « loaded-source » entre 1 et 5 fois. Une charge de
+  // 10 kΩ n'est inférieure ni à 1 × 0 Ω ni à 5 × 0 Ω : ni défaut ni avertissement.
   it('une source sans impédance déclarée ne perd rien, et ne porte jamais le défaut d’impédance', () => {
     const state = evaluate(
       catalogOf([source('ideal'), stage('unity')]),
@@ -352,6 +368,8 @@ describe('impédances absentes ou nulles', () => {
     expect(portOf(state, 'e.in').peak).toBeCloseTo(4, 9);
     expect(portOf(state, 's.out').loadOhm).toBeCloseTo(10000, 6);
     expect(state.faults).toEqual([]);
+    expect(portOf(state, 's.out').warnings).not.toContain('loaded-source');
+    expect(portOf(state, 'e.in').warnings).not.toContain('loaded-source');
   });
 
   it('une entrée sans impédance déclarée ne charge pas la source', () => {

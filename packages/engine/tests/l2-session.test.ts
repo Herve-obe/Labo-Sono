@@ -645,3 +645,185 @@ describe('pureté de reduceSession', () => {
     expect(JSON.stringify(second)).toBe(JSON.stringify(first));
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Requête illisible (D-044)
+// ---------------------------------------------------------------------------------------------
+
+// D-044 : « Action ou requête illisible : refus invalid-value ou réponse error, jamais
+// d'exception ». Une requête arrive d'un message du Worker : rien ne garantit sa forme.
+function sendUnreadable(session: Session | null, given: unknown): ReturnType<typeof reduceSession> {
+  try {
+    return reduceSession(session, given as EngineRequest);
+  } catch (error) {
+    throw new Error(`exception au lieu d'une réponse : ${String(error)}`, { cause: error });
+  }
+}
+
+function expectError(response: EngineResponse, what: string): void {
+  if (response.type !== 'error') {
+    throw new Error(`${what} : réponse « error » attendue, « ${response.type} » reçue`);
+  }
+  expect(Object.keys(response).sort(), what).toEqual(['id', 'message', 'type']);
+  expect(response.message.trim().length, what).toBeGreaterThan(0);
+  expect(response.message, what).not.toMatch(ENGLISH_WORDS);
+}
+
+const UNREADABLE_REQUESTS: [string, unknown][] = [
+  ['null', null],
+  ['undefined', undefined],
+  ['un nombre', 42],
+  ['un texte', 'undo'],
+  ['une liste', [{ id: 60, type: 'undo' }]],
+  ['un objet vide', {}],
+  ['un objet sans « type »', { id: 61 }],
+  ['un « type » null', { id: 62, type: null }],
+  ['un « type » qui est un nombre', { id: 63, type: 7 }],
+  ['un « type » inconnu', { id: 64, type: 'rewind' }],
+  ['un « type » qui est une action, pas une requête', { id: 65, type: 'add-device' }],
+  ['un objet sans « id »', { type: 'undo' }],
+  ['un « id » en texte', { id: '66', type: 'undo' }],
+  ['un « id » null', { id: null, type: 'undo' }],
+];
+
+describe('requête illisible : une réponse « error », jamais une exception', () => {
+  it.each(UNREADABLE_REQUESTS)(
+    '%s, session ouverte : « error », la session reste',
+    (what, given) => {
+      const catalog = l2Catalog();
+      const session = deepFreeze(played(catalog).session);
+      const before = JSON.stringify(session);
+      const result = sendUnreadable(session, given);
+      expect(Object.keys(result).sort()).toEqual(['response', 'session']);
+      expectError(result.response, what);
+      expect(result.session).toEqual(session);
+      expect(JSON.stringify(result.session)).toBe(before);
+    },
+  );
+
+  it.each(UNREADABLE_REQUESTS)(
+    '%s, sans session : « error », toujours aucune session',
+    (what, given) => {
+      const result = sendUnreadable(null, given);
+      expectError(result.response, what);
+      expect(result.session).toBeNull();
+    },
+  );
+
+  // La réponse porte l'identifiant de la requête quand il est lisible.
+  it('un « type » inconnu avec un « id » lisible : la réponse « error » porte cet identifiant', () => {
+    const catalog = l2Catalog();
+    const result = sendUnreadable(played(catalog).session, { id: 64, type: 'rewind' });
+    expectError(result.response, 'type inconnu');
+    expect(result.response.id).toBe(64);
+  });
+
+  // L'enveloppe est lisible, l'action ne l'est pas : la réponse est une réponse « session », et le
+  // refus porte « invalid-value » (D-044). Le document et l'historique ne changent pas (contrat,
+  // partie 2.9 : « action refusée, le document et l'historique ne changent pas »).
+  it.each<[string, Record<string, unknown>]>([
+    ['sans action', {}],
+    ['action null', { action: null }],
+    ['action en texte', { action: 'add-device' }],
+    ['action en liste', { action: [] }],
+    ['action vide', { action: {} }],
+    ['action d’un genre inconnu', { action: { type: 'paint-device', device: 'd1' } }],
+  ])('« dispatch », %s : refus « invalid-value », rien ne change', (what, fields) => {
+    const catalog = l2Catalog();
+    const before = played(catalog);
+    const frozen = deepFreeze(before.session);
+    const result = sendUnreadable(frozen, { id: 67, type: 'dispatch', ...fields });
+    if (result.response.type !== 'session') {
+      throw new Error(`${what} : réponse « session » attendue, « ${result.response.type} » reçue`);
+    }
+    expect(result.response.id).toBe(67);
+    expect(result.response.rejection?.code).toBe('invalid-value');
+    expectFrenchSentence(result.response.rejection?.message, what);
+    expect(result.response.document).toEqual(before.response.document);
+    expect(result.response.canUndo).toBe(before.response.canUndo);
+    expect(result.response.canRedo).toBe(before.response.canRedo);
+    expect(result.session?.history).toEqual(before.session.history);
+  });
+
+  // Une requête du bon genre dont un champ manque. Le contrat ne dit pas si la réponse est
+  // « error » (requête illisible, D-044) ou la réponse ordinaire porteuse d'un refus : le test exige
+  // ce qui est sûr, aucune exception, une réponse du protocole au même identifiant, et un plateau
+  // qui ne change pas.
+  it.each<[string, Record<string, unknown>]>([
+    ['« list-cables » sans ports', { type: 'list-cables' }],
+    ['« list-cables », ports null', { type: 'list-cables', a: null, b: null }],
+    ['« list-cables », un seul port', { type: 'list-cables', a: { device: 'd5', port: 'out' } }],
+    ['« dispatch », action sans ses champs', { type: 'dispatch', action: { type: 'add-device' } }],
+    ['« dispatch », clé de fusion en nombre', { type: 'dispatch', action: null, mergeKey: 3 }],
+  ])('%s : une réponse, pas d’exception, le plateau reste', (what, fields) => {
+    const catalog = l2Catalog();
+    const before = played(catalog);
+    const result = sendUnreadable(deepFreeze(before.session), { id: 68, ...fields });
+    expect(result.response.id, what).toBe(68);
+    expect(['cables', 'error', 'session'], what).toContain(result.response.type);
+    expect(result.session?.history.present, what).toEqual(before.response.document);
+    expect(result.session?.history.past, what).toEqual(before.session.history.past);
+  });
+});
+
+describe('« open-session » illisible', () => {
+  it.each<[string, Record<string, unknown>]>([
+    ['sans catalogue', { document: null, plan: 'hall' }],
+    ['catalogue null', { catalog: null, document: null, plan: 'hall' }],
+    ['catalogue vide', { catalog: {}, document: null, plan: 'hall' }],
+    ['catalogue en texte', { catalog: 'catalogue', document: null, plan: 'hall' }],
+  ])('%s : réponse « error », aucune session', (what, fields) => {
+    const result = sendUnreadable(null, { id: 69, type: 'open-session', ...fields });
+    expectError(result.response, what);
+    expect(result.response.id).toBe(69);
+    expect(result.session).toBeNull();
+  });
+
+  it('sans plan et sans document : réponse « error », aucune session', () => {
+    const result = sendUnreadable(null, { id: 70, type: 'open-session', catalog: l2Catalog() });
+    expectError(result.response, 'open-session sans plan');
+    expect(result.session).toBeNull();
+  });
+
+  // D-044, « Document importé » : « un objet manquant ou mal typé donne invalid-document ». Comme
+  // tout document refusé, il est écarté et la session s'ouvre sur un document neuf (contrat,
+  // partie 2.9).
+  it.each<[string, unknown]>([
+    ['un texte', '{"format":"labo-sono-installation"}'],
+    ['un nombre', 12],
+    ['une liste', []],
+    ['un objet vide', {}],
+  ])('document qui est %s : document neuf, refus « invalid-document »', (what, document) => {
+    const catalog = l2Catalog();
+    const result = sendUnreadable(null, {
+      id: 71,
+      type: 'open-session',
+      catalog,
+      document,
+      plan: 'club',
+    });
+    if (result.response.type !== 'session') {
+      throw new Error(`${what} : réponse « session » attendue, « ${result.response.type} » reçue`);
+    }
+    expect(result.response.document).toEqual(emptyDocument('club'));
+    expect(result.response.rejection?.code).toBe('invalid-document');
+    expectFrenchSentence(result.response.rejection?.message, what);
+    expect(result.session?.history.past).toEqual([]);
+  });
+
+  // Le plateau gardé par le navigateur est relu d'un texte JSON, où un nombre non fini est devenu
+  // « null » (D-044 : « un nombre illisible donne invalid-value »).
+  it('document relu de JSON avec une coordonnée « null » : document neuf, refus « invalid-value »', () => {
+    const catalog = l2Catalog();
+    const damaged = clone(baseDocument(catalog));
+    damaged.layout.sources.s3 = { xM: Number.NaN, yM: 1 };
+    const reread = JSON.parse(JSON.stringify(damaged)) as ProjectDocument;
+    // Contrôle du test : le passage par JSON a bien écrit « null ».
+    expect(reread.layout.sources.s3?.xM).toBeNull();
+    const { session, response } = open(catalog, reread, 'club');
+    expect(response.document).toEqual(emptyDocument('club'));
+    expect(response.rejection?.code).toBe('invalid-value');
+    expectFrenchSentence(response.rejection?.message, 'open-session');
+    expect(session.history.past).toEqual([]);
+  });
+});

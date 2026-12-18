@@ -272,18 +272,20 @@ describe('au déplacement', () => {
 describe('la longueur ne change aucun niveau', () => {
   // PRD, section 4. Micro de 2 mV/Pa et 200 Ω, voix de 94 dB SPL à 1 m (1 Pa), visée à 1 m, sur
   // une entrée de 2 kΩ :
-  //   à vide : 20 log(0,002 / 0,775) = -51,766 dBu ;
-  //   pont diviseur : 20 log(2000 / 2200) = -0,828 dB ; à l'entrée : -52,594 dBu.
+  //   à vide : 20 log(0,002 / 0,775) = -51,7654 dBu ;
+  //   pont diviseur : 20 log(2000 / 2200) = -0,8279 dB ; à l'entrée : -52,5933 dBu.
+  // La valeur attendue est calculée par la formule, sans arrondi intermédiaire ; le repère ci-dessous
+  // ne fait que contrôler la formule elle-même.
   const expectedDbu = 20 * Math.log10(0.002 / 0.775) + 20 * Math.log10(2000 / 2200);
 
-  it.each([5, 10, 20])('câble de %s m : -52,594 dBu à l’entrée du préampli', (lengthM) => {
+  it.each([5, 10, 20])('câble de %s m : -52,593 dBu à l’entrée du préampli', (lengthM) => {
     const catalog = l2Catalog();
     const document = run(catalog, pair(catalog, [2, 2], [5, 6]), [
       xlr('xlr', lengthM),
       { type: 'add-source', profile: 'voice', effort: 'medium', at: at(2, 1) },
       { type: 'aim-microphone', microphone: 'd1', source: 's4', distanceM: 1 },
     ]);
-    expect(expectedDbu).toBeCloseTo(-52.594, 3);
+    expect(expectedDbu).toBeCloseTo(-52.5933, 3);
     expectLevel(portOf(stateOf(catalog, document), 'd2.in').peak, expectedDbu, 'd2.in');
   });
 });

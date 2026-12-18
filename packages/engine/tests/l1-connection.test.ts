@@ -127,12 +127,21 @@ function panel(id: string, ports: PortSpec[]): EquipmentDef {
   };
 }
 
+// Lot L2 (contrat du lot L2, partie 2.2) : un câble porte la liste de ses longueurs (les câbles de
+// ces tests mesurent 2 m) et le catalogue porte « plans ». checkConnection ne lit ni l'un ni
+// l'autre.
 function cableDef(id: string, first: CableEnd, second: CableEnd): CableDef {
-  return { id, label: `Câble de test ${id}`, ends: [first, second], balanced: true };
+  return {
+    id,
+    label: `Câble de test ${id}`,
+    ends: [first, second],
+    balanced: true,
+    lengthsM: [2],
+  };
 }
 
 function catalogOf(equipment: EquipmentDef[], cables: CableDef[]): Catalog {
-  return { equipment, cables, sourceProfiles: [], settings: SETTINGS };
+  return { equipment, cables, sourceProfiles: [], settings: SETTINGS, plans: [] };
 }
 
 function cableBetween(id: string, def: string, first: string, second: string): CableInstance {

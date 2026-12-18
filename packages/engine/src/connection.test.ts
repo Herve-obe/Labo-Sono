@@ -32,9 +32,13 @@ const CATALOG: Catalog = {
         { connector: 'xlr3', gender: 'male' },
       ],
       balanced: true,
+      // Lot L2 (contrat du lot L2, partie 2.2) : un câble porte la liste de ses longueurs ; les
+      // câbles de ces tests mesurent 2 m.
+      lengthsM: [2],
     },
   ],
   sourceProfiles: [],
+  // Lot L2 (contrat du lot L2, parties 2.2 et 7.4) : trois réglages ajoutés, et « plans ».
   settings: {
     alignmentDbuAt0Dbfs: 18,
     targetPeakDbfs: { min: -18, max: -6 },
@@ -43,7 +47,11 @@ const CATALOG: Catalog = {
     unbalancedMaxLengthM: 6,
     minLoadToSourceRatio: 5,
     minDistanceM: 0.05,
+    impedanceFaultRatio: 1,
+    maxAimDistanceM: 10,
+    gridM: 0.25,
   },
+  plans: [],
 };
 
 const PLACED: CableInstance = {

@@ -254,11 +254,13 @@ describe('types du domaine', () => {
     };
     const femaleEnd: CableEnd = { connector: 'xlr3', gender: 'female' };
     const maleEnd: CableEnd = { connector: 'xlr3', gender: 'male' };
+    // Lot L2 (contrat du lot L2, parties 2.2 et 7.2) : un câble porte la liste de ses longueurs.
     const cable: CableDef = {
       id: 'xlr3-mf',
       label: 'Câble XLR 3 points',
       ends: [femaleEnd, maleEnd],
       balanced: true,
+      lengthsM: [1, 2.5, 5, 10, 15, 20, 30],
     };
 
     expect(EQUIPMENT_FAMILIES).toContain(equipment.family);
