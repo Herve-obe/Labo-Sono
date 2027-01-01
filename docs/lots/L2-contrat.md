@@ -637,6 +637,8 @@ Le testeur ajoute un test pour chacun des deux cas restés sans preuve au lot L1
 29. **Liaison stéréo.** Tout port mini-jack ou RCA d'un équipement du catalogue porte une hypothèse (`assumptions`) : une liaison stéréo est traitée comme un seul signal par connecteur. Sont concernés `input-consumer`, `computer`, `line-player` et `smartphone`. Le chemin de l'hypothèse est le connecteur du port (`ports.<port>.connector`) : un chemin qui couvrirait le port entier contredirait le rattachement de son niveau nominal à une valeur de référence.
 30. **Deux visées pour un même micro.** `validateDocument` refuse un document qui porte deux visées du même micro : `invalid-document`, à l'étape (a) du point 21 (unicité).
 31. **Point 21, lecture.** Une position donnée pour une partie que le modèle n'a pas est une « position sans objet » : `invalid-document`, à l'étape (a). Le mot « parties » de l'étape (b) ne vise que les actions (`move-device` vers une partie inconnue : `unknown-reference`, point 6).
+32. **Champ en trop dans un fichier.** Le format du fichier est exact : `parseProjectDocument` refuse une clé inconnue, au premier niveau comme aux suivants. La sauvegarde locale et l'import passent par lui (partie 4.6) : un fichier qui porte un champ en trop est donc refusé avec son motif, et le plateau en place est gardé. La tolérance de `validateDocument` (D-044 : il ignore un champ en trop et rend le document sans lui) n'est qu'une seconde barrière, atteinte seulement par un appel direct au moteur.
+33. **`impedanceFaultRatio` nul.** Confirmé : 0 est admis et signifie « jamais de défaut » (parties 2.2 et 2.7) ; seule une valeur négative est refusée par le schéma.
 
 ---
 
