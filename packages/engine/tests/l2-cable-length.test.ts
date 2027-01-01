@@ -269,6 +269,104 @@ describe('au déplacement', () => {
   });
 });
 
+// D-044 : « Distance écrite dans un message : arrondie au centimètre supérieur, pour ne jamais
+// écrire qu'un câble de 5 m est trop court pour 5 m. » Les distances sont choisies pour que
+// l'arrondi au centimètre supérieur et l'arrondi au plus proche donnent deux textes différents :
+//   (2 ; 2) vers (3 ; 3)      : racine(1² + 1²)      = 1,41421 m  : « 1,42 m », et non « 1,41 m »
+//   (2 ; 2) vers (12 ; 2,25)  : racine(10² + 0,25²)  = 10,00312 m : « 10,01 m », et non « 10 m »
+//   (2 ; 2) vers (5 ; 6,25)   : racine(3² + 4,25²)   = 5,20216 m  : « 5,21 m », et non « 5,2 m »
+// Les longueurs et les distances s'écrivent avec une virgule décimale (partie 8, point 8).
+describe('distance écrite dans un message de refus : arrondie au centimètre supérieur (D-044)', () => {
+  // Le texte « <nombre> m », qui n'est pas la fin d'un nombre plus long (« 10 m » dans « 110 m »,
+  // « 5 m » dans « 2,5 m »).
+  const written = (text: string): RegExp =>
+    new RegExp(`(^|[^0-9.,])${text} m(?![\\p{L}\\p{N}])`, 'u');
+
+  it('à la pose : 1,41421 m à couvrir s’écrit « 1,42 m »', () => {
+    const catalog = l2Catalog();
+    const message = refuse(
+      catalog,
+      pair(catalog, [2, 2], [3, 3]),
+      xlr('xlr', 1),
+      'cable-too-short',
+    );
+    expect(message).toMatch(written('1,42'));
+    expect(message).not.toMatch(written('1,41'));
+  });
+
+  // Le cas que la règle veut éviter : un câble de 10 m, trop court de 3 mm, dont le message dirait
+  // qu'il y a « 10 m » à couvrir.
+  it('à la pose : un câble de 10 m pour 10,00312 m est trop court pour « 10,01 m », pas pour « 10 m »', () => {
+    const catalog = l2Catalog();
+    const message = refuse(
+      catalog,
+      pair(catalog, [2, 2], [12, 2.25]),
+      xlr('xlr', 10),
+      'cable-too-short',
+    );
+    expect(message).toMatch(written('10,01'));
+    // « 10 m » n'est écrit qu'une fois : c'est la longueur du câble, pas la distance.
+    expect(message.match(new RegExp(written('10').source, 'gu')) ?? []).toHaveLength(1);
+  });
+
+  it('au changement de longueur : la même distance s’écrit « 1,42 m »', () => {
+    const catalog = l2Catalog();
+    const before = run(catalog, pair(catalog, [2, 2], [3, 3]), [xlr('xlr', 2.5)]);
+    const message = refuse(
+      catalog,
+      before,
+      { type: 'set-cable-length', cable: 'c3', lengthM: 1 },
+      'cable-too-short',
+    );
+    expect(message).toMatch(written('1,42'));
+    expect(message).not.toMatch(written('1,41'));
+  });
+
+  // Plateau de base : c6, XLR de 5 m, de d1 en (2 ; 2) à d2 en (5 ; 6). d2 part en (5 ; 6,25).
+  it('au déplacement : 5,20216 m à couvrir s’écrit « 5,21 m »', () => {
+    const catalog = l2Catalog();
+    const message = refuse(
+      catalog,
+      baseDocument(catalog),
+      { type: 'move-device', device: 'd2', part: 'main', to: at(5, 6.25) },
+      'cable-too-short',
+    );
+    expect(message).toMatch(written('5,21'));
+    expect(message).not.toMatch(written('5,2'));
+  });
+
+  // Boîtier de scène de test : liaison de 10 m entre ses deux parties. Boîtier en (4 ; 2), éclaté
+  // envoyé en (14 ; 2,5) : racine(10² + 0,5²) = 10,01249 m, « 10,02 m » et non « 10,01 m ».
+  it('liaison entre deux parties : 10,01249 m s’écrit « 10,02 m »', () => {
+    const catalog = l2Catalog();
+    const placed = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'box', at: at(4, 2) },
+    ]);
+    const message = refuse(
+      catalog,
+      placed,
+      { type: 'move-device', device: 'd1', part: 'fan', to: at(14, 2.5) },
+      'link-too-short',
+    );
+    expect(message).toMatch(written('10,02'));
+    expect(message).not.toMatch(written('10,01'));
+  });
+
+  // Une distance qui tombe juste n'est pas poussée au centimètre suivant : (2 ; 2) vers (5 ; 6),
+  // 5 m exactement, pour un câble de 2,5 m.
+  it('une distance exacte s’écrit telle quelle : 5 m, pas « 5,01 m »', () => {
+    const catalog = l2Catalog();
+    const message = refuse(
+      catalog,
+      pair(catalog, [2, 2], [5, 6]),
+      xlr('xlr', 2.5),
+      'cable-too-short',
+    );
+    expect(message).toMatch(written('5'));
+    expect(message).not.toMatch(written('5,01'));
+  });
+});
+
 describe('la longueur ne change aucun niveau', () => {
   // PRD, section 4. Micro de 2 mV/Pa et 200 Ω, voix de 94 dB SPL à 1 m (1 Pa), visée à 1 m, sur
   // une entrée de 2 kΩ :

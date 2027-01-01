@@ -355,6 +355,77 @@ describe('défauts et avertissements : réunion des deux ports', () => {
   });
 });
 
+// Partie 2.8 : « Défauts et avertissements : réunion de ceux des deux ports. » Les deux bouts d'un
+// câble sont sur le même réseau, mais ne portent pas toujours les mêmes avertissements : « marge
+// réduite » ne concerne qu'un port de nature ligne (lot L1, réponses A et B).
+//
+//   d1 : source ligne (100 Ω), effort fort : +14 dBu à vide
+//   d2 : splitter passif, ports de nature micro, chemins transparents (fils)
+//   d3 : étage ligne, entrée de 10 kΩ
+//   c4 : d1.out (ligne) vers d2.in (micro) ; c5 : d2.direct (micro) vers d3.in (ligne)
+//   niveau du réseau : 14 + 20 log(10000 / 10100) = 13,91 dBu, au-dessus de la fenêtre (+9 dBu)
+// Sur c5, l'extrémité 0 (d2.direct, nature micro) ne porte aucun avertissement ; l'extrémité 1
+// (d3.in, nature ligne) porte « reduced-headroom ». Sur c4, c'est l'inverse.
+describe('avertissement porté par un seul bout du câble', () => {
+  function hotLineThroughSplitter(catalog: Catalog): ProjectDocument {
+    return run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'line', at: at(2, 2) },
+      { type: 'add-device', def: 'split', at: at(2, 3) },
+      { type: 'add-device', def: 'stage', at: at(2, 4) },
+      { type: 'set-param', device: 'd1', param: 'effort', value: 'high' },
+      xlr('xlr', ['d1', 'out'], ['d2', 'in']),
+      xlr('xlr', ['d2', 'direct'], ['d3', 'in']),
+    ]);
+  }
+
+  it('avertissement présent seulement à l’extrémité 1 : la sonde le porte', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, hotLineThroughSplitter(catalog), [
+      { type: 'add-probe', cable: 'c5' },
+    ]);
+    expect(document.installation.cables[1]?.ends).toEqual([
+      { device: 'd2', port: 'direct' },
+      { device: 'd3', port: 'in' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    // Le montage donne bien un avertissement au seul bout 1.
+    expect(portOf(state, 'd2.direct').warnings).toEqual([]);
+    expect(portOf(state, 'd3.in').warnings).toEqual(['reduced-headroom']);
+    const reading = single(readings);
+    expectLevel(reading.peak, 14 + 20 * Math.log10(10000 / 10100), 'ligne à l’effort fort');
+    expect(reading.warnings).toEqual(['reduced-headroom']);
+  });
+
+  it('avertissement présent seulement à l’extrémité 0 : la sonde le porte aussi', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, hotLineThroughSplitter(catalog), [
+      { type: 'add-probe', cable: 'c4' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    expect(portOf(state, 'd1.out').warnings).toEqual(['reduced-headroom']);
+    expect(portOf(state, 'd2.in').warnings).toEqual([]);
+    expect(single(readings).warnings).toEqual(['reduced-headroom']);
+  });
+
+  it('une sonde sur chaque câble : chacune porte la réunion des deux bouts du sien', () => {
+    const catalog = l2Catalog();
+    const document = run(catalog, hotLineThroughSplitter(catalog), [
+      { type: 'add-probe', cable: 'c5' },
+      { type: 'add-probe', cable: 'c4' },
+    ]);
+    const { state, readings } = read(catalog, document);
+    expect(readings.map((reading) => reading.cable)).toEqual(['c5', 'c4']);
+    expect(readings.map((reading) => reading.warnings)).toEqual([
+      union(WARNING_CODES, portOf(state, 'd2.direct').warnings, portOf(state, 'd3.in').warnings),
+      union(WARNING_CODES, portOf(state, 'd1.out').warnings, portOf(state, 'd2.in').warnings),
+    ]);
+    expect(readings.map((reading) => reading.warnings)).toEqual([
+      ['reduced-headroom'],
+      ['reduced-headroom'],
+    ]);
+  });
+});
+
 describe('câble qui relie deux domaines', () => {
   // d1 : source ligne (+4 dBu, 100 Ω) ; d2 : convertisseur A/N (entrée 10 kΩ) ; d3 : entrée ligne
   // analogique sur embase coaxiale. Le câble coaxial relie la sortie numérique de d2 à l'entrée

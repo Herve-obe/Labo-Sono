@@ -933,6 +933,59 @@ describe('« aim-microphone » et « unaim-microphone »', () => {
     ]);
   });
 
+  // D-044 : « la visée est remplacée à sa place ». Deux micros visés ; viser de nouveau l'un d'eux
+  // ne change pas l'ordre de la liste, que ce soit le premier ou le second, vers la même source ou
+  // vers une autre.
+  it('remplace la visée à sa place dans la liste : l’ordre des visées ne change pas', () => {
+    const catalog = l2Catalog();
+    // d8 : micro statique en (3 ; 2) ; s9 : seconde voix en (4 ; 1).
+    const two = run(catalog, baseDocument(catalog), [
+      { type: 'add-device', def: 'cond', at: at(3, 2) },
+      { type: 'add-source', profile: 'voice', effort: 'medium', at: at(4, 1) },
+      { type: 'aim-microphone', microphone: 'd8', source: 's3', distanceM: 1 },
+    ]);
+    const order = two.installation.placements.map((placement) => placement.microphone);
+    expect([...order].sort()).toEqual(['d1', 'd8']);
+    for (const [microphone, source, distanceM] of [
+      ['d1', 's3', 0.5],
+      ['d1', 's9', 2],
+      ['d8', 's3', 0.25],
+      ['d8', 's9', 3],
+    ] as const) {
+      const again = accepted(
+        applyAction(catalog, two, { type: 'aim-microphone', microphone, source, distanceM }),
+        `viser de nouveau ${microphone}`,
+      );
+      // Le document d'avant, où seule la visée de ce micro est réécrite, à son rang.
+      const expected = clone(two);
+      expected.installation.placements = two.installation.placements.map((placement) =>
+        placement.microphone === microphone ? { source, microphone, distanceM } : placement,
+      );
+      expect(again, microphone).toEqual(expected);
+      expect(
+        again.installation.placements.map((placement) => placement.microphone),
+        microphone,
+      ).toEqual(order);
+    }
+  });
+
+  // Le premier micro visé d'abord, puis le second : viser de nouveau le premier le laisse en tête.
+  it('viser de nouveau le premier micro le laisse au premier rang', () => {
+    const catalog = l2Catalog();
+    const two = run(catalog, emptyDocument(), [
+      { type: 'add-device', def: 'mic', at: at(2, 2) },
+      { type: 'add-device', def: 'cond', at: at(3, 2) },
+      { type: 'add-source', profile: 'voice', effort: 'medium', at: at(2, 1) },
+      { type: 'aim-microphone', microphone: 'd1', source: 's3', distanceM: 0.1 },
+      { type: 'aim-microphone', microphone: 'd2', source: 's3', distanceM: 1 },
+      { type: 'aim-microphone', microphone: 'd1', source: 's3', distanceM: 0.5 },
+    ]);
+    expect(two.installation.placements).toEqual([
+      { source: 's3', microphone: 'd1', distanceM: 0.5 },
+      { source: 's3', microphone: 'd2', distanceM: 1 },
+    ]);
+  });
+
   it('deux micros visent la même source : deux visées', () => {
     const catalog = l2Catalog();
     const after = run(catalog, baseDocument(catalog), [

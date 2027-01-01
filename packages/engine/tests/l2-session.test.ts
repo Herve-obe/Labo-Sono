@@ -5,6 +5,7 @@
 // l'appel suivant, comme le fera le Worker.
 import { describe, expect, it } from 'vitest';
 import {
+  applyAction,
   evaluate,
   handleRequest,
   listCables,
@@ -20,10 +21,11 @@ import type {
   ProjectDocument,
   Session,
 } from '@labo-sono/engine';
-import { ENGLISH_WORDS, deepFreeze } from './support/l1-fixtures';
+import { ENGLISH_WORDS, activeStage, deepFreeze } from './support/l1-fixtures';
 import {
   BASE_ACTIONS,
   EXPECTED_REJECTIONS,
+  accepted,
   at,
   baseDocument,
   clone,
@@ -365,6 +367,104 @@ describe('« dispatch »', () => {
     });
     const moved = [10, 11, 12].reduce((step, value) => dispatch(step, gain(value)), before);
     expect(moved.session.history.past).toHaveLength(before.session.history.past.length + 3);
+  });
+});
+
+// D-044 : « Erreur du calcul après une action acceptée : réponse error, session inchangée. »
+//
+// Le cas se provoque par l'API publique avec un modèle mal décrit. Contrat du lot L1, partie 8,
+// points 30 et 50 : un transformateur sur un chemin actif lève une EngineError au calcul, pour un
+// appareil posé seulement ; « un modèle fautif présent au catalogue mais non posé ne gêne pas ».
+// La session s'ouvre donc avec ce catalogue ; l'action « add-device » de ce modèle est acceptée (une
+// action ne lit pas les chemins internes) ; c'est le calcul de l'état du nouveau document qui échoue.
+describe('erreur du calcul après une action acceptée (D-044)', () => {
+  function faultyCatalog(): Catalog {
+    const base = l2Catalog();
+    return {
+      ...base,
+      equipment: [
+        ...base.equipment,
+        activeStage({ id: 'faulty', stages: [{ kind: 'transformer', ratio: 2 }] }),
+      ],
+    };
+  }
+  const addFaulty: Action = { type: 'add-device', def: 'faulty', at: at(4, 4) };
+
+  it('prémisses : le modèle fautif n’empêche ni l’ouverture ni l’action, seul le calcul échoue', () => {
+    const catalog = faultyCatalog();
+    const before = played(catalog);
+    expect(before.response.rejection).toBeNull();
+    const after = accepted(applyAction(catalog, before.response.document, addFaulty));
+    expect(after.installation.devices.map((device) => device.def)).toContain('faulty');
+    expect(() => evaluate(catalog, after.installation)).toThrow();
+  });
+
+  it('réponse « error » en français, session inchangée, qui répond toujours', () => {
+    const catalog = faultyCatalog();
+    const before = played(catalog);
+    const snapshot = JSON.stringify(before.session);
+    let result: ReturnType<typeof reduceSession> | undefined;
+    expect(() => {
+      result = reduceSession(before.session, { id: 31, type: 'dispatch', action: addFaulty });
+    }).not.toThrow();
+    if (result === undefined) {
+      throw new Error('une réponse est attendue');
+    }
+    expect(result.response.id).toBe(31);
+    expect(result.response.type).toBe('error');
+    if (result.response.type !== 'error') {
+      throw new Error('réponse « error » attendue');
+    }
+    expect(Object.keys(result.response).sort()).toEqual(['id', 'message', 'type']);
+    expect(result.response.message.trim().length).toBeGreaterThan(0);
+    expect(result.response.message).not.toMatch(ENGLISH_WORDS);
+    // La session rendue est celle d'avant : ni document, ni historique nouveaux.
+    expect(result.session).toEqual(before.session);
+    expect(JSON.stringify(result.session)).toBe(snapshot);
+    expect(JSON.stringify(before.session)).toBe(snapshot);
+    if (result.session === null) {
+      throw new Error('la session d’avant est attendue');
+    }
+    // Elle répond toujours : le document présent est celui d'avant, l'appareil fautif n'y est pas,
+    // et une action saine s'enchaîne sur le même historique.
+    const next = dispatch(
+      { session: result.session, response: before.response },
+      { type: 'add-device', def: 'spk', at: at(4, 4) },
+    );
+    expect(next.response.rejection).toBeNull();
+    expect(next.response.document.installation.devices.map((device) => device.def)).not.toContain(
+      'faulty',
+    );
+    expect(next.session.history.past).toHaveLength(before.session.history.past.length + 1);
+    expect(next.session.history.past.at(-1)).toEqual(before.response.document);
+  });
+
+  it('avec une clé de fusion : l’action fautive ne laisse pas de clé en cours', () => {
+    const catalog = faultyCatalog();
+    const before = played(catalog);
+    const result = reduceSession(before.session, {
+      id: 32,
+      type: 'dispatch',
+      action: addFaulty,
+      mergeKey: 'pose',
+    });
+    expect(result.response.type).toBe('error');
+    expect(result.session).toEqual(before.session);
+    expect(result.session?.history.mergeKey).toBe(before.session.history.mergeKey);
+  });
+
+  it('sur une session neuve : rien à annuler après l’erreur', () => {
+    const catalog = faultyCatalog();
+    const start = open(catalog);
+    const result = reduceSession(start.session, { id: 33, type: 'dispatch', action: addFaulty });
+    expect(result.response.type).toBe('error');
+    expect(result.session).toEqual(start.session);
+    if (result.session === null) {
+      throw new Error('la session d’avant est attendue');
+    }
+    const undone = send(result.session, { id: 34, type: 'undo' });
+    expect(undone.response.canUndo).toBe(false);
+    expect(undone.response.document).toEqual(emptyDocument());
   });
 });
 

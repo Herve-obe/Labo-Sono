@@ -543,6 +543,70 @@ describe('défaut « phantom-missing » : seulement pour un micro relié', () =>
     expect(portOf(state, 'm.out').status).toBe('absent');
   });
 
+  // Partie 2.7 et partie 8, point 11 : l'entrée doit être celle d'un AUTRE appareil. Micro statique
+  // de test qui porte aussi un port « aux », de sens « in » ou « bidir », sans chemin interne : un
+  // câble de sa sortie à ce port ne le relie à rien d'autre que lui-même.
+  describe('relié seulement à un port de son propre appareil', () => {
+    function condWithAux(direction: 'in' | 'bidir'): EquipmentDef {
+      const base = microphone({ id: 'cond-aux', sensitivityMvPa: 10, phantom: 'required' });
+      return {
+        ...base,
+        ports: [
+          ...base.ports,
+          {
+            id: 'aux',
+            label: 'Accès auxiliaire',
+            connector: 'xlr3',
+            gender: 'female',
+            direction,
+            signal: 'mic',
+            balanced: true,
+            impedanceOhm: 2000,
+          },
+        ],
+      };
+    }
+
+    function auxRig(
+      direction: 'in' | 'bidir',
+      cables: ReturnType<typeof link>[],
+    ): InstallationState {
+      return evaluate(
+        catalogWith([condWithAux(direction), preamp({ id: 'pre' })]),
+        installationOf({
+          devices: [device('m', 'cond-aux'), device('p', 'pre')],
+          cables,
+          acousticSources: [acousticSource('v', 'voice')],
+          placements: [placement('v', 'm', 0.3)],
+        }),
+      );
+    }
+
+    it.each(['in', 'bidir'] as const)(
+      'sa sortie sur son propre port de sens « %s » : le micro ne signale rien',
+      (direction) => {
+        const state = auxRig(direction, [link('c1', XLR, 'm.out', 'm.aux')]);
+        expect(portOf(state, 'm.out').faults).not.toContain('phantom-missing');
+        expect(portOf(state, 'm.aux').faults).not.toContain('phantom-missing');
+        expect(codesOf(state)).not.toContain('phantom-missing');
+        // Il ne produit toujours aucun signal : le 48 V manque.
+        expect(portOf(state, 'm.out').phantom).toBe(false);
+        expect(portOf(state, 'm.out').status).toBe('absent');
+        expect(portOf(state, 'm.out').signals).toEqual([]);
+      },
+    );
+
+    // Témoin : le même micro, relié à l'entrée d'un autre appareil sans 48 V, lève bien le défaut.
+    it.each(['in', 'bidir'] as const)(
+      'témoin (port « aux » de sens « %s ») : sa sortie sur l’entrée d’un préampli sans 48 V lève le défaut',
+      (direction) => {
+        const state = auxRig(direction, [link('c1', XLR, 'm.out', 'p.in')]);
+        expect(portOf(state, 'm.out').faults).toContain('phantom-missing');
+        expect(codesOf(state)).toContain('phantom-missing');
+      },
+    );
+  });
+
   // Micro, splitter passif, puis le préampli sur la sortie directe : l'entrée du préampli est reliée
   // à la sortie du micro par deux câbles et un chemin passif.
   it('à travers le splitter, relié à une entrée sans 48 V : le défaut est levé', () => {

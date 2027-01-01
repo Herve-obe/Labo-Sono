@@ -13,6 +13,7 @@ import {
   cableSchema,
   cables,
   catalog,
+  engineSettingsSchema,
   equipment,
   equipmentSchema,
   parseProjectDocument,
@@ -173,6 +174,63 @@ describe('planSchema', () => {
     for (const value of [null, 'small-venue', 12, [PLAN]]) {
       expect(accepts(planSchema, value)).toBe(false);
     }
+  });
+
+  // Une zone tient dans le plan, bords compris. Plan de test : 20 m sur 12 m. La première zone, la
+  // scène, part de (0 ; 0) et mesure 20 m sur 4 m : elle touche les bords gauche, haut et droit.
+  //   largeur 20,25 m             : 0 + 20,25 > 20, dépasse à droite
+  //   décalée de 0,25 m à droite  : 0,25 + 20 > 20, dépasse à droite
+  //   profondeur 12,25 m          : 0 + 12,25 > 12, dépasse en bas
+  //   descendue à yM = 8,25 m     : 8,25 + 4 > 12, dépasse en bas
+  it.each<[string, JsonObject]>([
+    ['trop large de 0,25 m', { widthM: 20.25 }],
+    ['décalée de 0,25 m vers la droite', { xM: 0.25 }],
+    ['trop profonde', { depthM: 12.25 }],
+    ['descendue de 0,25 m de trop', { yM: 8.25 }],
+    ['entièrement hors du plan, à droite', { xM: 30, widthM: 2 }],
+    ['entièrement hors du plan, en bas', { yM: 20, depthM: 1 }],
+  ])('refuse une zone hors du plan : %s', (_what, zoneChanges) => {
+    expect(accepts(planSchema, planWith({}, zoneChanges))).toBe(false);
+  });
+
+  // Témoins : la même zone, poussée jusqu'au bord sans le dépasser, est acceptée.
+  //   yM = 8 m : 8 + 4 = 12, le bas de la zone est le bas du plan ;
+  //   xM = 5 m et largeur de 15 m : 5 + 15 = 20, le bord droit.
+  it('accepte une zone qui touche le bord du plan sans le dépasser', () => {
+    expect(accepts(planSchema, planWith({}, { yM: 8 }))).toBe(true);
+    expect(accepts(planSchema, planWith({}, { xM: 5, widthM: 15 }))).toBe(true);
+    expect(accepts(planSchema, planWith({}, { xM: 0, yM: 0, widthM: 20, depthM: 12 }))).toBe(true);
+  });
+
+  // Le même contrôle, vu du plan : réduit à 19 m de large, il ne contient plus la scène (20 m) ;
+  // réduit à 11 m de profondeur, il ne contient plus la régie (de 10 m à 12 m).
+  it('refuse un plan plus petit que ses zones', () => {
+    expect(accepts(planSchema, planWith({ widthM: 19 }))).toBe(false);
+    expect(accepts(planSchema, planWith({ depthM: 11 }))).toBe(false);
+    // Témoin : agrandi, le plan garde ses zones.
+    expect(accepts(planSchema, planWith({ widthM: 30, depthM: 20 }))).toBe(true);
+  });
+
+  // L'identifiant d'une zone est unique dans le plan.
+  it('refuse deux zones de même identifiant', () => {
+    const plan = clone(PLAN);
+    plan.zones = listOf(plan.zones).map((zone, index) =>
+      index === 2 ? { ...zone, id: 'stage' } : zone,
+    );
+    expect(listOf(plan.zones).map((zone) => zone.id)).toEqual(['stage', 'audience', 'stage']);
+    expect(accepts(planSchema, plan)).toBe(false);
+    // Une zone recopiée telle quelle à la suite des autres porte aussi un identifiant en double.
+    const doubled = clone(PLAN);
+    doubled.zones = [...listOf(doubled.zones), listOf(doubled.zones)[0]];
+    expect(accepts(planSchema, doubled)).toBe(false);
+  });
+
+  // Témoin : deux zones du même genre et de même emprise, d'identifiants distincts, sont admises ;
+  // seul l'identifiant en double est refusé.
+  it('accepte deux zones identiques en tout sauf leur identifiant', () => {
+    const plan = clone(PLAN);
+    plan.zones = [...listOf(plan.zones), { ...listOf(plan.zones)[0], id: 'stage-2' }];
+    expect(accepts(planSchema, plan)).toBe(true);
   });
 });
 
@@ -835,9 +893,12 @@ describe('règle D-012 resserrée : un rattachement nomme la grandeur visée', (
       expect(accepts(referenceValueSchema, withFields(['nominalLevel', 'mean.medium']))).toBe(true);
     });
 
+    // Une liste vide ne dit rien : une grandeur qui n'admet aucun rattachement n'écrit pas
+    // « fields » du tout (point 15 : « une grandeur sans fields n'admet aucun rattachement »).
     it.each<[string, unknown]>([
       ['un texte au lieu d’une liste', 'nominalLevel'],
       ['une liste de nombres', [4]],
+      ['une liste vide', []],
     ])('referenceValueSchema refuse des « fields » mal formés : %s', (_what, fields) => {
       expect(accepts(referenceValueSchema, withFields(fields))).toBe(false);
     });
@@ -1179,6 +1240,79 @@ describe('provenance des valeurs ajoutées au lot L2 (D-036)', () => {
         path,
       ).toBe(true);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// engineSettingsSchema : réglages ajoutés au lot L2
+// ---------------------------------------------------------------------------------------------
+
+// Contrat, partie 2.2 : « impedanceFaultRatio : sous ce rapport charge/source, défaut impedance
+// (1, validé ; 0 : jamais) » ; « maxAimDistanceM : distance maximale entre une source et le micro
+// qui la vise ». Partie 2.3 : la distance d'une visée va de minDistanceM à maxAimDistanceM.
+describe('engineSettingsSchema : bornes des réglages du lot L2', () => {
+  // Le fichier de données, dont un réglage reçoit une autre valeur.
+  function settingsWith(values: Record<string, number>): JsonObject {
+    const raw = readJson('engine-settings.json');
+    if (!isRecord(raw)) {
+      throw new Error('engine-settings.json doit contenir un objet');
+    }
+    const changed: JsonObject = { ...raw };
+    for (const [key, value] of Object.entries(values)) {
+      const entry = raw[key];
+      if (!isRecord(entry)) {
+        throw new Error(`réglage absent de engine-settings.json : ${key}`);
+      }
+      changed[key] = { ...entry, value };
+    }
+    return changed;
+  }
+
+  it('témoin : le fichier de données est accepté, avec ou sans réécriture de ses propres valeurs', () => {
+    expect(accepts(engineSettingsSchema, readJson('engine-settings.json'))).toBe(true);
+    // Valeurs du contrat, partie 7.4 et lot L1 : 10 m, 0,05 m, rapport de 1.
+    expect(
+      accepts(
+        engineSettingsSchema,
+        settingsWith({ maxAimDistanceM: 10, minDistanceM: 0.05, impedanceFaultRatio: 1 }),
+      ),
+    ).toBe(true);
+  });
+
+  // La plage de visée va de minDistanceM (0,05 m) à maxAimDistanceM : elle ne peut pas être vide.
+  it.each<[string, Record<string, number>]>([
+    ['maximum de 0,04 m sous le minimum de 0,05 m', { maxAimDistanceM: 0.04 }],
+    ['maximum de 0,01 m', { maxAimDistanceM: 0.01 }],
+    ['minimum de 11 m au-dessus du maximum de 10 m', { minDistanceM: 11 }],
+    ['minimum de 2 m et maximum de 1 m', { minDistanceM: 2, maxAimDistanceM: 1 }],
+  ])(
+    'refuse une distance maximale de visée inférieure à la distance minimale : %s',
+    (_w, values) => {
+      expect(accepts(engineSettingsSchema, settingsWith(values))).toBe(false);
+    },
+  );
+
+  // Témoins : à égalité, la plage se réduit à une seule distance, mais elle n'est pas vide.
+  it('accepte une distance maximale égale ou supérieure à la distance minimale', () => {
+    expect(accepts(engineSettingsSchema, settingsWith({ maxAimDistanceM: 0.05 }))).toBe(true);
+    expect(accepts(engineSettingsSchema, settingsWith({ maxAimDistanceM: 0.06 }))).toBe(true);
+    expect(
+      accepts(engineSettingsSchema, settingsWith({ minDistanceM: 2, maxAimDistanceM: 2 })),
+    ).toBe(true);
+    expect(
+      accepts(engineSettingsSchema, settingsWith({ minDistanceM: 1, maxAimDistanceM: 2 })),
+    ).toBe(true);
+  });
+
+  // « 0 : jamais » : un rapport nul est une valeur admise, elle éteint le défaut d'impédance.
+  it('impedanceFaultRatio : 0 est accepté (le défaut n’est alors jamais levé)', () => {
+    expect(accepts(engineSettingsSchema, settingsWith({ impedanceFaultRatio: 0 }))).toBe(true);
+    expect(accepts(engineSettingsSchema, settingsWith({ impedanceFaultRatio: 0.5 }))).toBe(true);
+    expect(accepts(engineSettingsSchema, settingsWith({ impedanceFaultRatio: 2 }))).toBe(true);
+  });
+
+  it.each([-1, -0.001])('impedanceFaultRatio : un rapport négatif (%s) est refusé', (value) => {
+    expect(accepts(engineSettingsSchema, settingsWith({ impedanceFaultRatio: value }))).toBe(false);
   });
 });
 

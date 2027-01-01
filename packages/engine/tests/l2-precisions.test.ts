@@ -373,6 +373,62 @@ describe('entrée d’un chemin passif qui déclare son impédance (partie 8, po
   it('la description n’est pas refusée : aucune exception pour une entrée passive de 10 kΩ', () => {
     expect(() => chain(['spk', 'bare', 'spk'])).not.toThrow();
   });
+
+  // Partie 8, point 25, seconde phrase : « Une impédance déclarée sur la sortie d'un chemin passif
+  // garde le traitement du lot L1. » Seul le port d'entrée du chemin (point 1) devient une charge ;
+  // le port de sortie, même s'il déclare une impédance, n'en est pas une.
+  //
+  // Boîtier passif dont le renvoi « thru » déclare 50 Ω et dont l'entrée ne déclare rien. Source de
+  // 100 Ω, +4 dBu à vide. Si les 50 Ω comptaient comme charge, le rapport serait de 0,5 (défaut
+  // « impedance ») et le niveau tomberait à 4 + 20 log(50 / 150) = -5,54 dBu.
+  describe('la sortie d’un chemin passif qui déclare une impédance n’est pas une charge', () => {
+    const outputDeclares = withPort(activeSpeaker('out-z'), 'thru', (port) => ({
+      ...port,
+      impedanceOhm: 50,
+    }));
+    const rig = (withStage: boolean): InstallationState =>
+      evaluate(
+        catalogWith([
+          electricSource({ id: 'source-100', profile: 'tone', impedanceOhm: 100 }),
+          outputDeclares,
+          activeStage({ id: 'stage' }),
+        ]),
+        installationOf({
+          devices: [device('src', 'source-100'), device('b', 'out-z'), device('st', 'stage')],
+          cables: [
+            link('c1', XLR, 'src.out', 'b.in'),
+            ...(withStage ? [link('c2', XLR, 'b.thru', 'st.in')] : []),
+          ],
+        }),
+      );
+
+    // Rien derrière le renvoi : la source ne débite dans rien, elle garde son niveau à vide.
+    it('seule derrière la source : aucune charge, niveau à vide, ni défaut ni avertissement', () => {
+      const state = rig(false);
+      expect(portOf(state, 'src.out').loadOhm).toBeNull();
+      for (const name of ['src.out', 'b.in', 'b.thru']) {
+        expectLevel(portOf(state, name).peak, 4, name);
+        expect(portOf(state, name).faults, name).toEqual([]);
+        expect(portOf(state, name).warnings, name).toEqual([]);
+      }
+      expect(state.faults).toEqual([]);
+    });
+
+    // Un étage ligne de 10 kΩ sur le renvoi : la charge est celle que le chemin ramène, 10 kΩ, et
+    // non 10 kΩ en parallèle avec 50 Ω (49,75 Ω).
+    //   niveau : 4 + 20 log(10000 / 10100) = 3,9136 dBu ; rapport de 100 : rien à signaler.
+    it('suivie d’un étage de 10 kΩ : la source voit 10 kΩ, pas 10 kΩ en parallèle avec les 50 Ω', () => {
+      const state = rig(true);
+      expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(10000, 6);
+      const expected = 4 + 20 * Math.log10(10000 / 10100);
+      for (const name of ['src.out', 'b.in', 'b.thru', 'st.in']) {
+        expectLevel(portOf(state, name).peak, expected, name);
+        expect(portOf(state, name).faults, name).toEqual([]);
+        expect(portOf(state, name).warnings, name).toEqual([]);
+      }
+      expect(state.faults).toEqual([]);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------------------------

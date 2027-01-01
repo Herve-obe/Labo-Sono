@@ -59,6 +59,22 @@ describe('commit', () => {
     expect(same).toEqual(history);
   });
 
+  // Partie 8, point 9 : « rend l'historique reçu ». C'est le même objet, pas une copie : la session
+  // s'en sert pour savoir que rien n'a changé.
+  it('un document égal au présent rend l’historique reçu lui-même, pas une copie', () => {
+    const history = filled(2);
+    expect(commit(history, doc(2))).toBe(history);
+    expect(commit(history, doc(2), 'gain:d2')).toBe(history);
+    // Avec une clé en cours, avec un avenir, et sur un historique gelé.
+    const keyed = commit(createHistory(doc(0)), doc(1), 'gain:d2');
+    expect(commit(keyed, doc(1), 'gain:d2')).toBe(keyed);
+    expect(commit(keyed, doc(1))).toBe(keyed);
+    const back = undo(filled(3));
+    expect(commit(back, doc(2))).toBe(back);
+    const frozen = deepFreeze(filled(2));
+    expect(commit(frozen, doc(2))).toBe(frozen);
+  });
+
   it('un document égal au présent ne change pas la clé du dernier enregistrement', () => {
     const keyed = commit(createHistory(doc(0)), doc(1), 'gain:d2');
     expect(commit(keyed, doc(1))).toEqual(keyed);
@@ -169,6 +185,43 @@ describe('undo et redo', () => {
     const again = redo(back);
     expect(shape(again)).toEqual({ past: [0], present: 2, future: [] });
     expect(again.mergeKey).toBeNull();
+  });
+
+  // Le test précédent passe par « undo », qui a déjà remis la clé à null : il ne dit rien de
+  // « redo ». Ici l'historique est écrit à la main, avec un document à rétablir ET une clé en
+  // cours : c'est « redo » seul qui doit la remettre à null (partie 8, point 9).
+  it('redo remet la clé de fusion à null sur un historique qui en porte une', () => {
+    const history: History = {
+      past: [doc(0)],
+      present: doc(1),
+      future: [doc(2)],
+      mergeKey: 'gain:d2',
+    };
+    const again = redo(history);
+    expect(shape(again)).toEqual({ past: [0, 1], present: 2, future: [] });
+    expect(again.mergeKey).toBeNull();
+    // Conséquence : un enregistrement de même clé ouvre une nouvelle entrée au lieu de remplacer le
+    // document rétabli.
+    expect(shape(commit(again, doc(3), 'gain:d2'))).toEqual({
+      past: [0, 1, 2],
+      present: 3,
+      future: [],
+    });
+    // L'historique reçu garde sa clé : il n'est pas modifié.
+    expect(history.mergeKey).toBe('gain:d2');
+  });
+
+  // Même montage pour « undo », sans passer par « commit ».
+  it('undo remet la clé de fusion à null sur un historique écrit à la main', () => {
+    const history: History = {
+      past: [doc(0)],
+      present: doc(1),
+      future: [doc(2)],
+      mergeKey: 'gain:d2',
+    };
+    const back = undo(history);
+    expect(shape(back)).toEqual({ past: [], present: 0, future: [1, 2] });
+    expect(back.mergeKey).toBeNull();
   });
 
   it('après annuler puis rétablir, la même clé ne fusionne plus avec le geste d’avant', () => {
