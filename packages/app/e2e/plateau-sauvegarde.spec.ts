@@ -58,7 +58,12 @@ const OUT_OF_PLAN = handDocument({
 });
 
 // Micro en (2 ; 6) et entrée en (14 ; 6) : 12 m à couvrir, pour un câble de 5 m (motif
-// « cable-too-short », contrat, partie 2.4).
+// « cable-too-short », contrat, partie 2.4). Le document est juste en tout sauf la longueur :
+// « ends[i] reçoit l'extrémité i de la description du câble » (contrat, partie 2.3), et
+// l'extrémité 0 du câble XLR est femelle (partie 7.2). Elle va donc sur la sortie du micro, une
+// embase mâle, et l'extrémité 1, mâle, sur l'entrée, une embase femelle. Écrit dans l'autre sens,
+// le document serait refusé pour ses branchements (« gender-mismatch »), contrôlés avant les
+// longueurs.
 const CABLE_TOO_SHORT = handDocument({
   seq: 3,
   installation: {
@@ -72,8 +77,8 @@ const CABLE_TOO_SHORT = handDocument({
         def: 'xlr3-mf',
         lengthM: 5,
         ends: [
-          { device: 'd2', port: 'in' },
           { device: 'd1', port: 'out' },
+          { device: 'd2', port: 'in' },
         ],
       },
     ],
@@ -133,7 +138,8 @@ const INVALID_DOCUMENT = 'invalid-document';
 
 // Micro en (4 ; 3) et entrée en (7 ; 3) : 3 m à couvrir. Le câble de 4 m suffirait, mais le câble
 // XLR n'existe qu'en 1 ; 2,5 ; 5 ; 10 ; 15 ; 20 et 30 m (contrat, partie 7.2) : « invalid-value »
-// (partie 8.1, point 7).
+// (partie 8.1, point 7). Les extrémités sont dans le sens du câble, comme ci-dessus : seule la
+// longueur est en cause.
 const LENGTH_OUT_OF_LIST = handDocument({
   seq: 3,
   installation: {
@@ -147,8 +153,8 @@ const LENGTH_OUT_OF_LIST = handDocument({
         def: 'xlr3-mf',
         lengthM: 4,
         ends: [
-          { device: 'd2', port: 'in' },
           { device: 'd1', port: 'out' },
+          { device: 'd2', port: 'in' },
         ],
       },
     ],

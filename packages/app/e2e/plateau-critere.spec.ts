@@ -22,6 +22,16 @@ import {
 // La chaîne compte 33 gestes de souris, joués un à un : ces parcours sont plus longs que les autres.
 test.describe.configure({ timeout: 90_000 });
 
+// Ports de la chaîne du critère, comptés dans le catalogue (contrat, partie 7.1) :
+//   micro chant                  1  (out)
+//   guitare électrique passive   1  (out)
+//   boîte de direct passive      2  (in, out)
+//   deux entrées micro           4  (in et out, deux fois)
+//   ampli 2 canaux               4  (in-1, in-2, out-1, out-2)
+//   deux enceintes passives      2  (in, deux fois)
+//   total : 1 + 1 + 2 + 4 + 4 + 2 = 14
+const CRITERION_PORTS = 14;
+
 test.describe('critère du lot L2 : la chaîne se câble à la souris seule', () => {
   test('la chaîne de D-041 est posée et câblée en 60 gestes au plus : signal aux bornes des deux enceintes, aucun défaut', async ({
     page,
@@ -38,11 +48,10 @@ test.describe('critère du lot L2 : la chaîne se câble à la souris seule', ()
     await plateau.expectStatus({ device: chain.speakerLeft, port: 'in' }, 'ok');
     await plateau.expectStatus({ device: chain.speakerRight, port: 'in' }, 'ok');
 
-    // Aucun défaut, sur aucun port du plateau : 13 ports (micro 1, guitare 1, boîte de direct 2,
-    // deux entrées micro 4, ampli 4, deux enceintes 2), tous avec un attribut « data-faults » vide.
+    // Aucun défaut, sur aucun port du plateau, tous avec un attribut « data-faults » vide.
     await expect
       .poll(async () => Object.values(await plateau.marksByPort('data-faults')))
-      .toEqual(Array.from({ length: 13 }, () => ''));
+      .toEqual(Array.from({ length: CRITERION_PORTS }, () => ''));
 
     // Tout est sur le plateau : 8 appareils, 1 source, 7 câbles, 1 visée.
     expect(await plateau.objectIds('device')).toHaveLength(8);
@@ -125,10 +134,10 @@ test.describe('chaîne du critère réglée (contrat, partie 7.5)', () => {
 
     await expect
       .poll(async () => Object.values(await plateau.marksByPort('data-faults')))
-      .toEqual(Array.from({ length: 13 }, () => ''));
+      .toEqual(Array.from({ length: CRITERION_PORTS }, () => ''));
     await expect
       .poll(async () => Object.values(await plateau.marksByPort('data-warnings')))
-      .toEqual(Array.from({ length: 13 }, () => ''));
+      .toEqual(Array.from({ length: CRITERION_PORTS }, () => ''));
   });
 
   test("l'inspecteur donne la crête aux bornes de chaque enceinte, à 0,1 dB du calcul à la main", async ({
