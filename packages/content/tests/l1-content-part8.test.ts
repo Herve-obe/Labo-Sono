@@ -1170,7 +1170,9 @@ describe('point 38 : les notes destinées au Mémo ne parlent pas du projet', ()
     ['un numéro de décision', /\bD-0\d+/],
     ['une confirmation attendue', /confirmation|à confirmer/i],
   ];
-  const FILES = ['equipment.json', 'source-profiles.json', 'engine-settings.json'];
+  // « cables.json » : ses notes d'hypothèse (longueurs) sont reprises par le Mémo comme les autres
+  // (contrat du lot L2, partie 8.5, point 28).
+  const FILES = ['equipment.json', 'source-profiles.json', 'engine-settings.json', 'cables.json'];
 
   const notesOf = (file: string): string[] =>
     valuesUnderKey(readJson(file), 'note').filter(

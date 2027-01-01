@@ -11,7 +11,7 @@
 //   (2 ; 2) vers (8 ; 10)  : racine(6² + 8²)     = 10 m exactement
 import { describe, expect, it } from 'vitest';
 import { applyAction } from '@labo-sono/engine';
-import type { Action, Catalog, ProjectDocument } from '@labo-sono/engine';
+import type { Action, CableDef, Catalog, ProjectDocument } from '@labo-sono/engine';
 import {
   INTERNAL_ID,
   LONG_DASHES,
@@ -287,5 +287,37 @@ describe('la longueur ne change aucun niveau', () => {
     ]);
     expect(expectedDbu).toBeCloseTo(-52.5933, 3);
     expectLevel(portOf(stateOf(catalog, document), 'd2.in').peak, expectedDbu, 'd2.in');
+  });
+});
+
+// Contrat, partie 8.5, point 28 (D-045) : « CableDef reçoit assumptions?: Assumption[] ». Le champ
+// sert au Mémo : il ne change ni le choix d'un câble, ni la règle de longueur, ni les niveaux.
+describe('hypothèses d’un câble : un champ facultatif, sans effet sur le moteur', () => {
+  // Le catalogue de test, dont chaque câble porte une hypothèse sur ses longueurs.
+  function notedCatalog(): Catalog {
+    const base = l2Catalog();
+    return {
+      ...base,
+      cables: base.cables.map((cable): CableDef => ({
+        ...cable,
+        assumptions: [{ path: 'lengthsM', note: 'Hypothèse du simulateur : longueurs de test.' }],
+      })),
+    };
+  }
+
+  it('le plateau de base se construit de la même façon, avec le même état calculé', () => {
+    const plain = l2Catalog();
+    const noted = notedCatalog();
+    for (const cable of plain.cables) {
+      expect(Object.hasOwn(cable, 'assumptions'), cable.id).toBe(false);
+    }
+    expect(baseDocument(noted)).toEqual(baseDocument(plain));
+    expect(stateOf(noted, baseDocument(noted))).toEqual(stateOf(plain, baseDocument(plain)));
+  });
+
+  it('la règle de longueur ne change pas : 5 m pour 5 m accepté, 2,5 m refusé', () => {
+    const noted = notedCatalog();
+    expect(applyAction(noted, pair(noted, [2, 2], [5, 6]), xlr('xlr', 5)).ok).toBe(true);
+    refuse(noted, pair(noted, [2, 2], [5, 6]), xlr('xlr', 2.5), 'cable-too-short');
   });
 });

@@ -1366,6 +1366,10 @@ const DAMAGE = {
   seqTooLow: (d) => void (d.seq = 8),
   seqNotInteger: (d) => void (d.seq = 9.5),
   missingPosition: (d) => void delete d.layout.devices.d2,
+  // Partie 8.5, point 30 : une seconde visée pour le micro d1, qui vise déjà s3 à 0,1 m. La
+  // distance de 0,5 m est dans les bornes : seule l'unicité est en cause.
+  twoAimsForOneMicrophone: (d) =>
+    void d.installation.placements.push({ source: 's3', microphone: 'd1', distanceM: 0.5 }),
   // Références.
   unknownPlan: (d) => void (d.plan = 'stadium'),
   unknownModel: (d) => void (deviceOf(d, 'd8').def = 'theremin'),
@@ -1508,6 +1512,31 @@ const BROKEN: [string, Damage, ActionRejection][] = [
   [
     'sonde d’identifiant mal formé (« p09 »)',
     (d) => void (d.probes = [{ id: 'p09', cable: 'c6' }]),
+    'invalid-document',
+  ],
+
+  // Partie 8.5, point 30 (D-045) : deux visées du même micro, à l'étape (a) du point 21 (unicité).
+  // L'action « aim-microphone » remplace la visée du micro : un document qui en porte deux pour le
+  // même micro ne peut venir que d'un fichier écrit à la main.
+  [
+    'deux visées du même micro, vers la même source',
+    DAMAGE.twoAimsForOneMicrophone,
+    'invalid-document',
+  ],
+  [
+    'deux visées du même micro, écrites à l’identique',
+    (d) => void d.installation.placements.push({ source: 's3', microphone: 'd1', distanceM: 0.1 }),
+    'invalid-document',
+  ],
+  [
+    'deux visées du même micro, vers deux sources',
+    // Seconde voix s10 en (3 ; 1), bien formée par ailleurs ; le compteur suit.
+    (d) => {
+      d.installation.acousticSources.push({ id: 's10', profile: 'voice', effort: 'medium' });
+      d.layout.sources.s10 = { xM: 3, yM: 1 };
+      d.installation.placements.push({ source: 's10', microphone: 'd1', distanceM: 0.5 });
+      d.seq = 10;
+    },
     'invalid-document',
   ],
 
@@ -1709,6 +1738,31 @@ const BROKEN_TWICE: [string, Damage, Damage, ActionRejection][] = [
     'invalid-value',
   ],
   ['valeurs avant longueurs', DAMAGE.gainTooHigh, DAMAGE.tooShort, 'invalid-value'],
+  // Partie 8.5, point 30 : deux visées du même micro sont une rupture de forme, étape (a).
+  [
+    'forme (deux visées du même micro) avant références',
+    DAMAGE.twoAimsForOneMicrophone,
+    DAMAGE.unknownModel,
+    'invalid-document',
+  ],
+  [
+    'forme (deux visées du même micro) avant valeurs',
+    DAMAGE.twoAimsForOneMicrophone,
+    DAMAGE.gainTooHigh,
+    'invalid-document',
+  ],
+  [
+    'forme (deux visées du même micro) avant positions',
+    DAMAGE.twoAimsForOneMicrophone,
+    DAMAGE.deviceOutOfPlan,
+    'invalid-document',
+  ],
+  [
+    'forme (deux visées du même micro) avant longueurs',
+    DAMAGE.twoAimsForOneMicrophone,
+    DAMAGE.tooShort,
+    'invalid-document',
+  ],
 ];
 
 describe('validateDocument', () => {
@@ -1748,6 +1802,22 @@ describe('validateDocument', () => {
     rig.layout.devices.d8 = { main: { xM: 20, yM: 12 } };
     rig.layout.sources.s3 = { xM: 0, yM: 0 };
     expect(validateDocument(catalog, rig).ok).toBe(true);
+  });
+
+  // Partie 8.5, point 30 : l'unicité porte sur le micro, pas sur la source. Deux micros qui visent
+  // la même source restent un document valide (témoin du refus « deux visées du même micro »).
+  it('accepte deux micros qui visent la même source', () => {
+    const catalog = l2Catalog();
+    // Micro statique d10 en (3 ; 2), qui vise s3 à 1 m ; d1 vise déjà s3 à 0,1 m.
+    const rig = run(catalog, purityRig(catalog), [
+      { type: 'add-device', def: 'cond', at: at(3, 2) },
+      { type: 'aim-microphone', microphone: 'd10', source: 's3', distanceM: 1 },
+    ]);
+    expect(rig.installation.placements).toEqual([
+      { source: 's3', microphone: 'd1', distanceM: 0.1 },
+      { source: 's3', microphone: 'd10', distanceM: 1 },
+    ]);
+    expect(validateDocument(catalog, rig)).toEqual({ ok: true, document: rig });
   });
 
   it.each(BROKEN)('%s : refus', (_what, damage, code) => {

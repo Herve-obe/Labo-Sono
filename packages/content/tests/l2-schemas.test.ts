@@ -1181,3 +1181,184 @@ describe('provenance des valeurs ajoutées au lot L2 (D-036)', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Partie 8.5, point 28 : hypothèses d'un câble
+// ---------------------------------------------------------------------------------------------
+
+// Contrat, partie 8.5, point 28 (D-045) : « CableDef reçoit assumptions?: Assumption[], de même
+// forme que pour un équipement. Chaque câble de cables.json porte une hypothèse de chemin lengthsM.
+// Les câbles des cas de référence n'en portent pas : le champ est facultatif dans le type et dans
+// le schéma, et un test du contenu vérifie sa présence sur chaque câble du catalogue. »
+describe('hypothèses d’un câble (partie 8.5, point 28)', () => {
+  const LENGTHS_NOTE = 'Hypothèse du simulateur : longueurs de test.';
+  const LENGTHS_ASSUMPTION = { path: 'lengthsM', note: LENGTHS_NOTE };
+
+  // Hypothèses de chemin « lengthsM » d'un câble lu dans le fichier ou dans un export.
+  const lengthAssumptions = (cable: { assumptions?: unknown }): JsonObject[] =>
+    listOf(cable.assumptions).filter((entry) => entry.path === 'lengthsM');
+
+  it('le schéma accepte un câble sans « assumptions », comme ceux des cas de référence', () => {
+    expect(Object.hasOwn(CABLE, 'assumptions')).toBe(false);
+    expect(accepts(cableSchema, CABLE)).toBe(true);
+  });
+
+  it('le schéma accepte un câble qui porte une hypothèse de chemin « lengthsM »', () => {
+    expect(accepts(cableSchema, { ...CABLE, assumptions: [LENGTHS_ASSUMPTION] })).toBe(true);
+  });
+
+  it('le schéma rend l’hypothèse telle quelle, et n’en ajoute pas à un câble qui n’en porte pas', () => {
+    const withNote = cableSchema.safeParse({ ...clone(CABLE), assumptions: [LENGTHS_ASSUMPTION] });
+    expect(withNote.success ? withNote.data.assumptions : null).toEqual([LENGTHS_ASSUMPTION]);
+    const bare = cableSchema.safeParse(clone(CABLE));
+    expect(bare.success).toBe(true);
+    expect(bare.success ? Object.hasOwn(bare.data, 'assumptions') : null).toBe(false);
+  });
+
+  // « De même forme que pour un équipement » : un chemin et une note, deux textes non vides.
+  it.each<[string, unknown]>([
+    ['hypothèse sans note', [{ path: 'lengthsM' }]],
+    ['hypothèse sans chemin', [{ note: LENGTHS_NOTE }]],
+    ['note vide', [{ path: 'lengthsM', note: '' }]],
+    ['note qui n’est pas un texte', [{ path: 'lengthsM', note: 3 }]],
+    ['champ inconnu dans l’hypothèse', [{ ...LENGTHS_ASSUMPTION, source: 'catalogue' }]],
+    ['autre chose qu’une liste', LENGTHS_ASSUMPTION],
+    ['liste de textes', ['lengthsM']],
+  ])('le schéma refuse des hypothèses mal formées : %s', (_what, assumptions) => {
+    expect(accepts(cableSchema, { ...CABLE, assumptions })).toBe(false);
+  });
+
+  it('le type CableDef du moteur accepte le champ, et s’en passe', () => {
+    // Contrôle de compilation (pnpm typecheck) : ces affectations n'existent que pour le typage.
+    const bare: CableDef = {
+      id: 'test-cable',
+      label: 'Câble de test',
+      ends: [
+        { connector: 'xlr3', gender: 'female' },
+        { connector: 'xlr3', gender: 'male' },
+      ],
+      balanced: true,
+      lengthsM: [1, 2.5, 5],
+    };
+    const noted: CableDef = { ...bare, assumptions: [LENGTHS_ASSUMPTION] };
+    expect(accepts(cableSchema, bare)).toBe(true);
+    expect(accepts(cableSchema, noted)).toBe(true);
+    expect(noted.assumptions).toEqual([LENGTHS_ASSUMPTION]);
+  });
+
+  it('données : chaque câble de data/cables.json porte une hypothèse de chemin « lengthsM », et une seule', () => {
+    const file = listOf(readJson('cables.json'));
+    expect(file.length).toBeGreaterThan(0);
+    for (const cable of file) {
+      expect(lengthAssumptions(cable), String(cable.id)).toHaveLength(1);
+    }
+  });
+
+  it('données : la note de cette hypothèse est un texte non vide, sans tiret long', () => {
+    for (const cable of listOf(readJson('cables.json'))) {
+      const note = lengthAssumptions(cable)[0]?.note;
+      expect(typeof note, String(cable.id)).toBe('string');
+      expect(String(note).trim().length, String(cable.id)).toBeGreaterThan(0);
+      expect(String(note), String(cable.id)).not.toMatch(/[\u2013\u2014]/);
+    }
+  });
+
+  it('l’export « cables » et le catalogue rendent cette hypothèse sur chaque câble', () => {
+    const file = listOf(readJson('cables.json'));
+    expect(cables.map((cable) => cable.id)).toEqual(file.map((cable) => cable.id));
+    expect(catalog.cables).toEqual(cables);
+    for (const cable of cables) {
+      expect(lengthAssumptions(cable), cable.id).toHaveLength(1);
+      expect(cable.assumptions, cable.id).toEqual(
+        file.find((candidate) => candidate.id === cable.id)?.assumptions,
+      );
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Partie 8.5, point 29 : liaison stéréo
+// ---------------------------------------------------------------------------------------------
+
+// Contrat, partie 8.5, point 29 (D-045) : « Tout port mini-jack ou RCA d'un équipement du catalogue
+// porte une hypothèse (assumptions) : une liaison stéréo est traitée comme un seul signal par
+// connecteur. Sont concernés input-consumer, computer, line-player et smartphone. Le chemin de
+// l'hypothèse est le connecteur du port (ports.<port>.connector). »
+describe('liaison stéréo : hypothèse sur chaque port mini-jack ou RCA (partie 8.5, point 29)', () => {
+  const STEREO_CONNECTORS = ['rca', 'minijack35'];
+
+  // Ports mini-jack et RCA d'un équipement lu dans le fichier.
+  const stereoPorts = (item: JsonObject): JsonObject[] =>
+    listOf(item.ports).filter((port) => STEREO_CONNECTORS.includes(String(port.connector)));
+
+  // Notes des hypothèses de chemin « ports.<port>.connector » de l'équipement.
+  const connectorNotes = (item: { assumptions?: unknown }, portId: string): string[] =>
+    listOf(item.assumptions)
+      .filter((entry) => entry.path === `ports.${portId}.connector`)
+      .map((entry) => String(entry.note ?? ''));
+
+  it('les équipements qui portent un port mini-jack ou RCA sont les quatre du contrat', () => {
+    const concerned = listOf(readJson('equipment.json'))
+      .filter((item) => stereoPorts(item).length > 0)
+      .map((item) => String(item.id));
+    expect([...concerned].sort()).toEqual(
+      ['computer', 'input-consumer', 'line-player', 'smartphone'].sort(),
+    );
+  });
+
+  it.each(['input-consumer', 'computer', 'line-player', 'smartphone'])(
+    '%s : chaque port mini-jack ou RCA porte une hypothèse « ports.<port>.connector » dont la note parle de stéréo',
+    (id) => {
+      const item = rawEquipment(id);
+      const ports = stereoPorts(item);
+      expect(ports.length, `${id} : au moins un port mini-jack ou RCA`).toBeGreaterThan(0);
+      for (const port of ports) {
+        const notes = connectorNotes(item, String(port.id));
+        expect(notes, `${id}.${String(port.id)} : une hypothèse, et une seule`).toHaveLength(1);
+        expect(notes[0]?.toLowerCase(), `${id}.${String(port.id)}`).toContain('stéréo');
+      }
+    },
+  );
+
+  // La règle est générale : elle vaut pour tout équipement du catalogue, présent ou à venir.
+  it('données : aucun port mini-jack ou RCA de data/equipment.json n’est sans cette hypothèse', () => {
+    const missing = listOf(readJson('equipment.json')).flatMap((item) =>
+      stereoPorts(item)
+        .filter(
+          (port) =>
+            !connectorNotes(item, String(port.id)).some((note) =>
+              note.toLowerCase().includes('stéréo'),
+            ),
+        )
+        .map((port) => `${String(item.id)}.${String(port.id)}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('l’export « equipment » rend cette hypothèse sur chaque port mini-jack ou RCA', () => {
+    const missing = equipment.flatMap((item) =>
+      item.ports
+        .filter((port) => STEREO_CONNECTORS.includes(port.connector))
+        .filter(
+          (port) =>
+            !connectorNotes(item, port.id).some((note) => note.toLowerCase().includes('stéréo')),
+        )
+        .map((port) => `${item.id}.${port.id}`),
+    );
+    expect(missing).toEqual([]);
+    expect(catalog.equipment).toEqual(equipment);
+  });
+
+  // Le rattachement du niveau nominal à une valeur de référence reste en place : l'hypothèse ne
+  // couvre que le connecteur, pas le port entier.
+  it('aucune hypothèse ne couvre un port mini-jack ou RCA entier', () => {
+    const whole = listOf(readJson('equipment.json')).flatMap((item) =>
+      stereoPorts(item)
+        .filter((port) =>
+          listOf(item.assumptions).some((entry) => entry.path === `ports.${String(port.id)}`),
+        )
+        .map((port) => `${String(item.id)}.${String(port.id)}`),
+    );
+    expect(whole).toEqual([]);
+  });
+});

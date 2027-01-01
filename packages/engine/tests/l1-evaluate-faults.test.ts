@@ -5,7 +5,9 @@
 //
 // Repères de calcul :
 //   source de 100 Ω sur une entrée de 2 kΩ : rapport 20, pas de défaut d'impédance
-//   seuil d'impédance (réponse F) : défaut si la charge est inférieure à 5 fois l'impédance de source
+//   seuils d'impédance (réponse F, revue par D-041) : avertissement « loaded-source » si la charge
+//   est inférieure à 5 fois l'impédance de la source (minLoadToSourceRatio), défaut « impedance »
+//   si elle est inférieure à 1 fois cette impédance (impedanceFaultRatio)
 //   seuil de longueur (réponse E) : défaut au-delà de 6 m
 import { describe, expect, it } from 'vitest';
 import { FAULT_CODES, evaluate } from '@labo-sono/engine';
@@ -315,9 +317,11 @@ describe('charge et impédance de la source (réponse F ; lot L2 : avertissement
     expect(faultsOf(state, 'pre-a.in')).toEqual([]);
   });
 
-  // La charge est ramenée du bon côté du transformateur (D-023).
-  //   DI 12:1 sur 1,5 kΩ : 12² × 1500 = 216 kΩ ; seuil : 5 × 10 kΩ = 50 kΩ ; pas de défaut
-  //   DI 2:1 sur 1,5 kΩ  : 2² × 1500 = 6 kΩ ; 6 kΩ < 50 kΩ : défaut
+  // La charge est ramenée du bon côté du transformateur (D-023). Guitare de 10 kΩ.
+  //   seuil du défaut : impedanceFaultRatio × 10 kΩ = 1 × 10 kΩ = 10 kΩ (rapport 1)
+  //   seuil de l'avertissement : minLoadToSourceRatio × 10 kΩ = 5 × 10 kΩ = 50 kΩ (rapport 5)
+  //   DI 12:1 sur 1,5 kΩ : 12² × 1500 = 216 kΩ ; 216 kΩ ≥ 50 kΩ : ni défaut ni avertissement
+  //   DI 2:1 sur 1,5 kΩ  : 2² × 1500 = 6 kΩ ; 6 kΩ < 10 kΩ (rapport de 0,6) : défaut
   it('la charge est jugée une fois ramenée au primaire du transformateur', () => {
     const through = (di: string): InstallationState =>
       evaluate(
@@ -329,6 +333,7 @@ describe('charge et impédance de la source (réponse F ; lot L2 : avertissement
       );
     expect(faultsOf(through('di-12'), 'gtr.out')).toEqual([]);
     expect(faultsOf(through('di-12'), 'pre.in')).toEqual([]);
+    expect(portOf(through('di-12'), 'gtr.out').warnings).not.toContain('loaded-source');
     expect(faultsOf(through('di-2'), 'gtr.out')).toEqual(['impedance']);
     expect(faultsOf(through('di-2'), 'pre.in')).toEqual(['impedance']);
   });
@@ -337,11 +342,13 @@ describe('charge et impédance de la source (réponse F ; lot L2 : avertissement
   // l'envers : source ligne de 100 Ω sur « out », entrée de 10 kΩ sur « in ».
   //   seuil de l'avertissement : 5 × 100 Ω = 500 Ω de charge vue par la source ; défaut sous 100 Ω
   //   DI 12:1 : 10000 / 12² = 69,4 Ω ; rapport de 0,69 : défaut « impedance »
-  //   DI 10:1 : 10000 / 10² = 100 Ω ; rapport de 1, à la frontière : signalé d'une des deux façons
-  //   DI 2:1  : 10000 / 2² = 2500 Ω ; rien
-  // Lot L2 (D-041) : avant, la DI 10:1 (rapport de 1) levait le défaut. Le rapport tombe ici sur
-  // le seuil exact, à travers un transformateur : le test demande que la source soit signalée, par
-  // le défaut ou par l'avertissement, jamais par les deux. La DI 12:1 porte le cas de défaut.
+  //   DI 10:1 : 10000 / 10² = 100 Ω ; rapport de 1 exactement : avertissement, pas de défaut
+  //   DI 2:1  : 10000 / 2² = 2500 Ω ; rapport de 25 : rien
+  // Lot L2 (D-041) : avant, la DI 10:1 (rapport de 1) levait le défaut. Contrat du lot L2, partie
+  // 8, point 12 : « au rapport 1 exactement : avertissement, pas défaut ». Partie 8.5, point 27
+  // (D-045) : les seuils se comparent avec une marge relative de 1e-9, le résultat ne dépend donc
+  // pas de l'arrondi du calcul à travers le transformateur. Ce test a été un temps affaibli en
+  // « défaut ou avertissement, pas les deux » ; il est de nouveau strict.
   // Même jugement vu du primaire : la source y vaut 100 × n² (10 kΩ, puis 400 Ω) pour une charge
   // de 10 kΩ, soit un rapport de 1, puis de 25.
   it('la source placée au secondaire est jugée avec la charge ramenée de son côté', () => {
@@ -356,12 +363,14 @@ describe('charge et impédance de la source (réponse F ; lot L2 : avertissement
     expect(faultsOf(reversed('di-12'), 'src.out')).toEqual(['impedance']);
     expect(faultsOf(reversed('di-12'), 'load.in')).toEqual(['impedance']);
     expect(portOf(reversed('di-12'), 'src.out').warnings).not.toContain('loaded-source');
+    const exact = reversed('di-10');
     for (const text of ['src.out', 'load.in']) {
-      const port = portOf(reversed('di-10'), text);
-      const fault = port.faults.includes('impedance');
-      const warning = port.warnings.includes('loaded-source');
-      expect(fault !== warning, `${text} : défaut ou avertissement, pas les deux`).toBe(true);
+      expect(faultsOf(exact, text), `${text} : pas de défaut au rapport 1`).toEqual([]);
+      expect(portOf(exact, text).warnings, `${text} : avertissement au rapport 1`).toContain(
+        'loaded-source',
+      );
     }
+    expect(exact.faults.map((fault) => fault.code)).not.toContain('impedance');
     expect(faultsOf(reversed('di-2'), 'src.out')).toEqual([]);
     expect(faultsOf(reversed('di-2'), 'load.in')).toEqual([]);
     expect(portOf(reversed('di-2'), 'src.out').warnings).not.toContain('loaded-source');
@@ -370,6 +379,151 @@ describe('charge et impédance de la source (réponse F ; lot L2 : avertissement
   it("négatif : une sortie où rien n'est branché", () => {
     const state = evaluate(CATALOG, installationOf({ devices: [device('src', 'line-10k')] }));
     expect(faultsOf(state, 'src.out')).toEqual([]);
+  });
+});
+
+// Contrat du lot L2, partie 8.5, point 27 (D-045) : les deux seuils se comparent avec une marge
+// relative de 1e-9, pour que le résultat ne dépende pas de l'arrondi du calcul.
+//   défaut « impedance »            si charge < impedanceFaultRatio × Zs × (1 - 1e-9)
+//   avertissement « loaded-source » si charge < minLoadToSourceRatio × Zs × (1 - 1e-9)
+// Réglages du catalogue de test : impedanceFaultRatio = 1, minLoadToSourceRatio = 5.
+//
+// Montage : source ligne de Zs = 100 Ω branchée sur la sortie « out » d'une boîte de direct de
+// rapport n:1, prise à l'envers ; une entrée de R Ω sur « in ». Le transformateur divise par n² la
+// charge vue du secondaire : la source voit R / n².
+//   R = 100 × n²  : charge vue de 100 Ω, rapport de 1 exactement : avertissement, jamais défaut
+//   R = 500 × n²  : charge vue de 500 Ω, rapport de 5 exactement : ni défaut ni avertissement
+// Avant la correction, n = 7 donnait le défaut : 4900 / 7² se calculait 99,99999999999999 Ω.
+describe('seuils d’impédance : marge d’arrondi de 1e-9 (lot L2, partie 8.5, point 27)', () => {
+  const SOURCE_OHM = 100;
+  const FAULT_RATIO = 1; // impedanceFaultRatio des réglages de test
+  const WARNING_RATIO = 5; // minLoadToSourceRatio des réglages de test
+  const TRANSFORMER_RATIOS = [3, 4, 5, 7, 10, 20];
+  const LOADED_PORTS = ['src.out', 'load.in'];
+
+  // Source de 100 Ω au secondaire d'un transformateur n:1, entrée de « loadOhm » au primaire.
+  function behindTransformer(n: number, loadOhm: number): InstallationState {
+    return evaluate(
+      catalogOf(
+        [
+          electricSource({ id: 'source', profile: 'tone', impedanceOhm: SOURCE_OHM }),
+          passiveDi('transformer', n),
+          activeStage({ id: 'input', impedanceOhm: loadOhm }),
+        ],
+        [electricProfile('tone', 4)],
+      ),
+      installationOf({
+        devices: [device('src', 'source'), device('di', 'transformer'), device('load', 'input')],
+        cables: [link('c1', XLR, 'src.out', 'di.out'), link('c2', JACK_TS, 'di.in', 'load.in')],
+      }),
+    );
+  }
+
+  // La même source, branchée directement sur l'entrée de « loadOhm ».
+  function direct(loadOhm: number): InstallationState {
+    return evaluate(
+      catalogOf(
+        [
+          electricSource({ id: 'source', profile: 'tone', impedanceOhm: SOURCE_OHM }),
+          activeStage({ id: 'input', impedanceOhm: loadOhm }),
+        ],
+        [electricProfile('tone', 4)],
+      ),
+      installationOf({
+        devices: [device('src', 'source'), device('load', 'input')],
+        cables: [link('c1', XLR, 'src.out', 'load.in')],
+      }),
+    );
+  }
+
+  function expectWarningOnly(state: InstallationState, what: string): void {
+    for (const text of LOADED_PORTS) {
+      expect(faultsOf(state, text), `${what}, ${text} : aucun défaut`).toEqual([]);
+      expect(portOf(state, text).warnings, `${what}, ${text} : avertissement`).toContain(
+        'loaded-source',
+      );
+    }
+    expect(state.faults, what).toEqual([]);
+  }
+
+  function expectFaultOnly(state: InstallationState, what: string): void {
+    for (const text of LOADED_PORTS) {
+      expect(faultsOf(state, text), `${what}, ${text} : défaut`).toEqual(['impedance']);
+      expect(portOf(state, text).warnings, `${what}, ${text} : pas d'avertissement`).not.toContain(
+        'loaded-source',
+      );
+    }
+  }
+
+  function expectNothing(state: InstallationState, what: string): void {
+    for (const text of LOADED_PORTS) {
+      expect(faultsOf(state, text), `${what}, ${text} : aucun défaut`).toEqual([]);
+      expect(portOf(state, text).warnings, `${what}, ${text} : pas d'avertissement`).not.toContain(
+        'loaded-source',
+      );
+    }
+    expect(state.faults, what).toEqual([]);
+  }
+
+  // Rapport de 1 exactement, à travers le transformateur : R = 100 × n².
+  //   n = 3 : 900 Ω ; n = 4 : 1600 Ω ; n = 5 : 2500 Ω ; n = 7 : 4900 Ω ; n = 10 : 10 kΩ ;
+  //   n = 20 : 40 kΩ. Charge vue : 100 Ω à chaque fois.
+  it.each(TRANSFORMER_RATIOS)(
+    'rapport de 1 exactement derrière un transformateur de rapport %s : avertissement, pas de défaut',
+    (n) => {
+      const state = behindTransformer(n, FAULT_RATIO * SOURCE_OHM * n * n);
+      expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(FAULT_RATIO * SOURCE_OHM, 6);
+      expectWarningOnly(state, `n = ${n}`);
+    },
+  );
+
+  // Rapport de 5 exactement, à travers le transformateur : R = 500 × n², charge vue de 500 Ω.
+  it.each(TRANSFORMER_RATIOS)(
+    'rapport de 5 exactement derrière un transformateur de rapport %s : ni défaut ni avertissement',
+    (n) => {
+      const state = behindTransformer(n, WARNING_RATIO * SOURCE_OHM * n * n);
+      expect(portOf(state, 'src.out').loadOhm).toBeCloseTo(WARNING_RATIO * SOURCE_OHM, 6);
+      expectNothing(state, `n = ${n}`);
+    },
+  );
+
+  // Juste sous les seuils : écart relatif de 1e-6, mille fois la marge. La marge ne cache pas un
+  // vrai dépassement.
+  //   R = 100 × n² × (1 - 1e-6) : charge vue de 99,9999 Ω, rapport de 0,999999 : défaut
+  //   R = 500 × n² × (1 - 1e-6) : charge vue de 499,9995 Ω, rapport de 4,999995 : avertissement
+  it.each(TRANSFORMER_RATIOS)(
+    'juste sous le rapport 1 (écart relatif de 1e-6) derrière un transformateur de rapport %s : défaut',
+    (n) => {
+      expectFaultOnly(
+        behindTransformer(n, FAULT_RATIO * SOURCE_OHM * n * n * (1 - 1e-6)),
+        `n = ${n}`,
+      );
+    },
+  );
+
+  it.each(TRANSFORMER_RATIOS)(
+    'juste sous le rapport 5 (écart relatif de 1e-6) derrière un transformateur de rapport %s : avertissement',
+    (n) => {
+      expectWarningOnly(
+        behindTransformer(n, WARNING_RATIO * SOURCE_OHM * n * n * (1 - 1e-6)),
+        `n = ${n}`,
+      );
+    },
+  );
+
+  // Sans transformateur, mêmes bornes : la marge vaut pour toute charge, pas pour les seules
+  // charges ramenées.
+  //   100 Ω × (1 - 1e-12) : dans la marge de 1e-9, tenu pour le rapport 1 : avertissement
+  //   500 Ω × (1 - 1e-12) : dans la marge, tenu pour le rapport 5 : rien
+  //   100 Ω × (1 - 1e-6)  : hors de la marge : défaut
+  //   500 Ω × (1 - 1e-6)  : hors de la marge : avertissement
+  it('sans transformateur : un écart relatif de 1e-12 reste dans la marge, un écart de 1e-6 en sort', () => {
+    expectWarningOnly(direct(FAULT_RATIO * SOURCE_OHM), 'rapport de 1 exactement');
+    expectWarningOnly(direct(FAULT_RATIO * SOURCE_OHM * (1 - 1e-12)), 'rapport 1, écart de 1e-12');
+    expectFaultOnly(direct(FAULT_RATIO * SOURCE_OHM * (1 - 1e-6)), 'rapport 1, écart de 1e-6');
+    expectNothing(direct(WARNING_RATIO * SOURCE_OHM), 'rapport de 5 exactement');
+    expectNothing(direct(WARNING_RATIO * SOURCE_OHM * (1 - 1e-12)), 'rapport 5, écart de 1e-12');
+    expectWarningOnly(direct(WARNING_RATIO * SOURCE_OHM * (1 - 1e-6)), 'rapport 5, écart de 1e-6');
   });
 });
 
