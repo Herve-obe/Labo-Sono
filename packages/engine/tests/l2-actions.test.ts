@@ -1818,6 +1818,44 @@ const BROKEN_TWICE: [string, Damage, Damage, ActionRejection][] = [
   ],
 ];
 
+// L'objet attendu à cet endroit du plateau ; son absence est une erreur du test, pas un cas.
+function present<T extends object>(value: T | undefined): T {
+  if (value === undefined) {
+    throw new Error('objet attendu dans le plateau');
+  }
+  return value;
+}
+
+// Champs en trop, un par niveau du document. Plateau « purityRig » : d1 mic, c6 d1-d2, s3, p9.
+const EXTRA_FIELDS: [string, Damage][] = [
+  ['au premier niveau', (d) => void Object.assign(d, { comment: 'note du formateur' })],
+  ['dans l’installation', (d) => void Object.assign(d.installation, { comment: 'note' })],
+  ['dans la disposition', (d) => void Object.assign(d.layout, { comment: 2 })],
+  ['dans un appareil', (d) => void Object.assign(deviceOf(d, 'd1'), { comment: 'note' })],
+  ['dans un câble', (d) => void Object.assign(cableOf(d, 'c6'), { comment: 'note' })],
+  [
+    'dans une extrémité de câble',
+    (d) => void Object.assign(cableOf(d, 'c6').ends[0], { comment: 'note' }),
+  ],
+  [
+    'dans une source acoustique',
+    (d) => void Object.assign(present(d.installation.acousticSources[0]), { comment: 'note' }),
+  ],
+  [
+    'dans une visée',
+    (d) => void Object.assign(present(d.installation.placements[0]), { comment: 'note' }),
+  ],
+  ['dans une sonde', (d) => void Object.assign(present(d.probes[0]), { comment: 'note' })],
+  [
+    'dans la position d’une source',
+    (d) => void Object.assign(present(d.layout.sources.s3), { comment: 0 }),
+  ],
+  [
+    'dans la position d’un appareil',
+    (d) => void Object.assign(present(d.layout.devices.d1?.main), { comment: 0 }),
+  ],
+];
+
 describe('validateDocument', () => {
   it('accepte un document vide et un plateau construit par des actions', () => {
     const catalog = l2Catalog();
@@ -1873,6 +1911,45 @@ describe('validateDocument', () => {
     expect(validateDocument(catalog, rig)).toEqual({ ok: true, document: rig });
   });
 
+  // D-044, « Document importé » : « les champs en trop sont ignorés ». Partie 8.5, point 32 :
+  // validateDocument « ignore un champ en trop et rend le document sans lui ». C'est une seconde
+  // barrière, atteinte par un appel direct au moteur (le fichier, lui, est refusé par le schéma).
+  it.each(EXTRA_FIELDS)('champ en trop %s : accepté, et rendu sans ce champ', (_where, add) => {
+    const catalog = l2Catalog();
+    const rig = purityRig(catalog);
+    const document = broken(catalog, add);
+    // Le dégât a bien ajouté un champ, et rien d'autre.
+    expect(JSON.stringify(document)).toContain('"comment"');
+    expect(document).not.toEqual(rig);
+    const before = JSON.stringify(document);
+    const result = validateDocument(catalog, document);
+    const checked = accepted(result);
+    expect(checked).toEqual(rig);
+    expect(JSON.stringify(checked)).toBe(JSON.stringify(rig));
+    expect(JSON.stringify(checked)).not.toContain('"comment"');
+    // Le document reçu n'est pas modifié : c'est le rendu qui est nettoyé.
+    expect(JSON.stringify(document)).toBe(before);
+  });
+
+  it('champs en trop à tous les niveaux à la fois : rendu sans aucun d’eux', () => {
+    const catalog = l2Catalog();
+    const rig = purityRig(catalog);
+    const document = broken(catalog, (d) => EXTRA_FIELDS.forEach(([, add]) => add(d)));
+    const checked = accepted(validateDocument(catalog, document));
+    expect(JSON.stringify(checked)).toBe(JSON.stringify(rig));
+  });
+
+  // Un champ en trop n'excuse rien : le même document, avec en plus un invariant rompu, est refusé
+  // pour cet invariant.
+  it('champ en trop et invariant rompu : le refus reste celui de l’invariant', () => {
+    const catalog = l2Catalog();
+    const document = broken(catalog, (d) => {
+      Object.assign(d, { comment: 'note du formateur' });
+      DAMAGE.format(d);
+    });
+    expectRejected(validateDocument(catalog, document), 'invalid-document');
+  });
+
   it.each(BROKEN)('%s : refus', (_what, damage, code) => {
     const catalog = l2Catalog();
     const document = broken(catalog, damage);
@@ -1917,6 +1994,20 @@ describe('« replace-document »', () => {
     expect(
       accepted(applyAction(catalog, other, { type: 'replace-document', document: given })),
     ).toEqual(given);
+  });
+
+  // Même seconde barrière par l'action : le plateau posé est le document donné, sans le champ en
+  // trop.
+  it.each(EXTRA_FIELDS)('document donné avec un champ en trop %s : posé sans lui', (_w, add) => {
+    const catalog = l2Catalog();
+    const rig = purityRig(catalog);
+    const after = accepted(
+      applyAction(catalog, emptyDocument('club'), {
+        type: 'replace-document',
+        document: broken(catalog, add),
+      }),
+    );
+    expect(JSON.stringify(after)).toBe(JSON.stringify(rig));
   });
 
   it.each(BROKEN)(

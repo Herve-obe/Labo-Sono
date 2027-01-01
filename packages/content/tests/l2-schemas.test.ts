@@ -289,6 +289,18 @@ const layoutOf = (document: JsonObject): JsonObject =>
 const firstCable = (document: JsonObject): JsonObject =>
   listOf(installationOf(document).cables)[0] ?? {};
 
+// Nom du champ en trop des cas « champ inconnu » : il ne figure nulle part dans le format.
+const EXTRA_KEY = 'comment';
+
+// L'objet attendu à cet endroit du document garni ; son absence est une erreur du test, pas un cas.
+function recordOf(value: unknown): JsonObject {
+  if (!isRecord(value)) {
+    throw new Error('objet attendu dans le document garni');
+  }
+  return value;
+}
+const firstOf = (list: unknown): JsonObject => recordOf(listOf(list)[0]);
+
 const MALFORMED: [string, Damage][] = [
   ['format inconnu', (d) => void (d.format = 'autre')],
   ['version 2', (d) => void (d.version = 2)],
@@ -326,6 +338,37 @@ const MALFORMED: [string, Damage][] = [
     (d) => void (installationOf(d).placements = [{ source: 's3', microphone: 'd1' }]),
   ],
   ['appareil sans modèle', (d) => void (installationOf(d).devices = [{ id: 'd1', params: {} }])],
+  // Partie 8.5, point 32 : le format du fichier est exact, une clé inconnue est refusée « au
+  // premier niveau comme aux suivants ».
+  ['champ inconnu au premier niveau', (d) => void (d[EXTRA_KEY] = 'note du formateur')],
+  ['champ inconnu dans l’installation', (d) => void (installationOf(d)[EXTRA_KEY] = 'note')],
+  ['champ inconnu dans la disposition', (d) => void (layoutOf(d)[EXTRA_KEY] = 2)],
+  [
+    'champ inconnu dans un appareil',
+    (d) => void (firstOf(installationOf(d).devices)[EXTRA_KEY] = 'note'),
+  ],
+  ['champ inconnu dans un câble', (d) => void (firstCable(d)[EXTRA_KEY] = 'note')],
+  [
+    'champ inconnu dans une extrémité de câble',
+    (d) => void (firstOf(firstCable(d).ends)[EXTRA_KEY] = 'note'),
+  ],
+  [
+    'champ inconnu dans une source acoustique',
+    (d) => void (firstOf(installationOf(d).acousticSources)[EXTRA_KEY] = 'note'),
+  ],
+  [
+    'champ inconnu dans une visée',
+    (d) => void (firstOf(installationOf(d).placements)[EXTRA_KEY] = 'note'),
+  ],
+  ['champ inconnu dans une sonde', (d) => void (firstOf(d.probes)[EXTRA_KEY] = 'note')],
+  [
+    'champ inconnu dans la position d’une source',
+    (d) => void (recordOf(recordOf(layoutOf(d).sources).s3)[EXTRA_KEY] = 0),
+  ],
+  [
+    'champ inconnu dans la position d’un appareil',
+    (d) => void (recordOf(recordOf(recordOf(layoutOf(d).devices).d1).main)[EXTRA_KEY] = 0),
+  ],
 ];
 
 // Copie du document garni, en donnée libre, abîmée par « damage ».
@@ -411,6 +454,27 @@ describe('parseProjectDocument', () => {
 
   it.each(MALFORMED)('refuse un document mal formé : %s', (_what, damage) => {
     expect(parseProjectDocument(malformed(damage)).success).toBe(false);
+  });
+
+  // Partie 8.5, point 32 : un fichier qui porte un champ en trop est refusé « avec son motif ».
+  // Le document garni, sans ce champ, est accepté (test plus haut) : le champ est la seule cause
+  // du refus, et l'erreur le nomme.
+  it('champ en trop au premier niveau : une seule erreur, qui nomme le champ', () => {
+    const result = parseProjectDocument({ ...clone(FILLED_DOCUMENT), [EXTRA_KEY]: 'note' });
+    expect(result.success).toBe(false);
+    if (result.success) {
+      throw new Error('échec attendu');
+    }
+    expect(result.error.issues).toHaveLength(1);
+    expect(result.error.issues[0]?.path).toEqual([]);
+    expect(JSON.stringify(result.error.issues)).toContain(EXTRA_KEY);
+  });
+
+  // Le champ en trop n'est pas confondu avec un champ connu mal rempli : même sur un document vide.
+  it('champ en trop au premier niveau d’un document vide : refusé aussi', () => {
+    expect(parseProjectDocument(clone(EMPTY_DOCUMENT)).success).toBe(true);
+    expect(parseProjectDocument({ ...clone(EMPTY_DOCUMENT), [EXTRA_KEY]: '' }).success).toBe(false);
+    expect(accepts(projectDocumentSchema, { ...clone(EMPTY_DOCUMENT), zoom: 2 })).toBe(false);
   });
 });
 
