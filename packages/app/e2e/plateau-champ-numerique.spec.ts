@@ -324,3 +324,176 @@ test.describe('champ numérique : flèches et curseur (contrat, partie 9.3, poin
     expect(new Set(sent.map((message) => message.mergeKey)).size).toBe(1);
   });
 });
+
+// Contrat, partie 9.4, point 33 : « Dans un champ numérique dont la valeur tapée n'est pas validée,
+// le raccourci d'annulation abandonne la saisie, comme Échap : le champ reprend la valeur du
+// document, et aucune annulation n'est envoyée au moteur. Le raccourci de rétablissement ne fait
+// alors rien. Sans saisie en cours, les deux raccourcis agissent comme ailleurs. »
+//
+// Ce qui part vers le moteur est lu à la source : les requêtes « undo » et « redo » que la page
+// envoie au Worker (contrat, partie 2.9).
+test.describe('annuler pendant une saisie (contrat, partie 9.4, point 33)', () => {
+  const UNDO_SHORTCUTS = ['Control+z', 'Meta+z'];
+  const REDO_SHORTCUTS = ['Control+Shift+z', 'Control+y', 'Meta+Shift+z'];
+
+  interface CabledInput {
+    plateau: Plateau;
+    input: string;
+    cable: string;
+    gain: Locator;
+  }
+
+  // Une entrée micro au gain de 20 dB, puis un câble posé : la dernière entrée de l'historique
+  // est le câble. L'entrée micro est sélectionnée, son champ de gain affiche 20.
+  async function cabledInput(page: Page): Promise<CabledInput> {
+    await watchEngineWorker(page);
+    const plateau = await openPlateau(page);
+    const microphone = await plateau.poseDevice('mic-dynamic-vocal', { xM: 4, yM: 3 });
+    const input = await plateau.poseDevice('input-mic', { xM: 9, yM: 3 });
+    await plateau.selectDevice(input);
+    await plateau.setNumber(plateau.param('gain'), 20);
+    await expect.poll(() => storedGain(plateau, input)).toBe(20);
+    const cable = await plateau.connect(
+      { device: microphone, port: 'out' },
+      { device: input, port: 'in' },
+    );
+    await plateau.selectDevice(input);
+    const gain = plateau.param('gain');
+    await expect(gain).toHaveValue('20');
+    await plateau.expectSaveState('saved');
+    return { plateau, input, cable, gain };
+  }
+
+  function storedGain(plateau: Plateau, input: string): Promise<unknown> {
+    return plateau.stored(
+      (d) => d.installation.devices.find((device) => device.id === input)?.params.gain ?? null,
+    );
+  }
+
+  // Requêtes d'un type donné envoyées au moteur depuis l'ouverture de la page.
+  async function requests(page: Page, type: 'undo' | 'redo'): Promise<number> {
+    return (await sentToEngineWorker(page)).filter((message) => message.type === type).length;
+  }
+
+  for (const shortcut of UNDO_SHORTCUTS) {
+    test(`« 35 » tapé sans valider, puis ${shortcut} : la saisie est abandonnée, rien n’est annulé`, async ({
+      page,
+    }) => {
+      const { plateau, input, cable, gain } = await cabledInput(page);
+      const undoBefore = await requests(page, 'undo');
+      const sentBefore = (await dispatched(page)).length;
+      await typeWithoutSending(page, plateau, gain, '35');
+      await expect(gain).toHaveValue('35');
+
+      await page.keyboard.press(shortcut);
+      // Le champ reprend la valeur du document : 20.
+      await expect(gain).toHaveValue('20');
+      await twoFrames(page);
+      // Aucune annulation n'est partie, aucune action non plus : le câble est toujours là.
+      expect(await requests(page, 'undo'), 'requêtes « undo » envoyées').toBe(undoBefore);
+      expect((await dispatched(page)).length).toBe(sentBefore);
+      expect(await plateau.objectIds('cable')).toEqual([cable]);
+      await expect(plateau.cable(cable)).toBeVisible();
+      await expect(plateau.undo).toBeEnabled();
+      await expect(plateau.redo).toBeDisabled();
+      expect(await storedGain(plateau, input)).toBe(20);
+
+      // La saisie est abandonnée pour de bon : la sortie du champ n'envoie rien.
+      await gain.blur();
+      await twoFrames(page);
+      await plateau.expectSaveState('saved');
+      expect((await dispatched(page)).length).toBe(sentBefore);
+      expect(await requests(page, 'undo')).toBe(undoBefore);
+      expect(await storedGain(plateau, input)).toBe(20);
+      await expect(gain).toHaveValue('20');
+      expect(await plateau.objectIds('cable')).toEqual([cable]);
+    });
+  }
+
+  test('un second appui, la saisie abandonnée, annule comme ailleurs : une seule requête, le câble est retiré', async ({
+    page,
+  }) => {
+    const { plateau, input, cable, gain } = await cabledInput(page);
+    const undoBefore = await requests(page, 'undo');
+    await typeWithoutSending(page, plateau, gain, '35');
+    await page.keyboard.press('Control+z');
+    await expect(gain).toHaveValue('20');
+    await twoFrames(page);
+    expect(await plateau.objectIds('cable')).toEqual([cable]);
+
+    // Plus de saisie en cours : le même raccourci annule la dernière action, le câble.
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => plateau.objectIds('cable')).toEqual([]);
+    await expect(plateau.redo).toBeEnabled();
+    await twoFrames(page);
+    expect(await requests(page, 'undo'), 'requêtes « undo » envoyées').toBe(undoBefore + 1);
+    // Le gain, réglé avant le câble, n'a pas bougé.
+    expect(await storedGain(plateau, input)).toBe(20);
+    await expect(gain).toHaveValue('20');
+  });
+
+  test('sans saisie en cours, le focus dans le champ, le raccourci annule comme ailleurs', async ({
+    page,
+  }) => {
+    const { plateau, cable, gain } = await cabledInput(page);
+    const undoBefore = await requests(page, 'undo');
+    await gain.focus();
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => plateau.objectIds('cable')).toEqual([]);
+    expect(await requests(page, 'undo')).toBe(undoBefore + 1);
+    // Et le rétablissement aussi.
+    await page.keyboard.press('Control+y');
+    await expect.poll(() => plateau.objectIds('cable')).toEqual([cable]);
+    expect(await requests(page, 'redo')).toBe(1);
+  });
+
+  test('une saisie validée n’est plus une saisie en cours : le raccourci annule la valeur envoyée', async ({
+    page,
+  }) => {
+    const { plateau, input, cable, gain } = await cabledInput(page);
+    const undoBefore = await requests(page, 'undo');
+    await typeWithoutSending(page, plateau, gain, '35');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => storedGain(plateau, input)).toBe(35);
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => storedGain(plateau, input)).toBe(20);
+    await expect(gain).toHaveValue('20');
+    expect(await requests(page, 'undo')).toBe(undoBefore + 1);
+    expect(await plateau.objectIds('cable')).toEqual([cable]);
+  });
+
+  for (const shortcut of REDO_SHORTCUTS) {
+    test(`pendant une saisie, ${shortcut} ne fait rien : la saisie reste, rien n’est rétabli`, async ({
+      page,
+    }) => {
+      const { plateau, input, cable, gain } = await cabledInput(page);
+      // Le câble est annulé : il y a quelque chose à rétablir.
+      await plateau.click(plateau.undo);
+      await expect.poll(() => plateau.objectIds('cable')).toEqual([]);
+      await expect(plateau.redo).toBeEnabled();
+      await expect(gain).toHaveValue('20');
+      const sentBefore = (await dispatched(page)).length;
+      await typeWithoutSending(page, plateau, gain, '35');
+
+      await page.keyboard.press(shortcut);
+      await twoFrames(page);
+      // Rien n'est parti, rien n'est rétabli, et la saisie est restée.
+      expect(await requests(page, 'redo'), 'requêtes « redo » envoyées').toBe(0);
+      expect((await dispatched(page)).length).toBe(sentBefore);
+      expect(await plateau.objectIds('cable')).toEqual([]);
+      await expect(plateau.cable(cable)).toBeHidden();
+      await expect(gain).toHaveValue('35');
+      await expect(plateau.redo).toBeEnabled();
+      expect(await storedGain(plateau, input)).toBe(20);
+
+      // La saisie est toujours en cours : Entrée l'envoie.
+      await page.keyboard.press('Enter');
+      await expect.poll(() => storedGain(plateau, input)).toBe(35);
+      const after = await dispatched(page);
+      expect(after).toHaveLength(sentBefore + 1);
+      expect(after.at(-1)?.action).toMatchObject({ type: 'set-param', param: 'gain', value: 35 });
+      expect(await plateau.objectIds('cable')).toEqual([]);
+    });
+  }
+});
