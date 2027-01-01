@@ -5,6 +5,12 @@
 // convient et sa longueur suggérée déjà choisis : Entrée ou "Poser le câble" valide. »
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import {
+  releaseEngineWorker,
+  sentToEngineWorker,
+  setEngineWorkerMode,
+  watchEngineWorker,
+} from './support/engine-worker';
 import { EMPTY_SPOT, focusedTestId, openPlateau, tabTo } from './support/plateau';
 import type { Plateau, PortRef } from './support/plateau';
 
@@ -511,4 +517,257 @@ test.describe('choix du câble : dialogue modal (contrat, partie 9.3, point 21)'
       await expect(plateau.port(pair.input)).toHaveAttribute('data-occupied', 'false');
     });
   }
+});
+
+// Contrat, partie 9.4, point 34 : « La répétition d'une touche Entrée ou Espace maintenue est
+// ignorée dans le plan et dans le choix du câble : un appui fait une action. »
+//
+// Une touche maintenue : le navigateur envoie un premier « keydown », puis d'autres dont le champ
+// « repeat » est vrai, et un seul « keyup » au relâchement. Playwright sait le produire pour de
+// bon : un second keyboard.down() sur une touche déjà enfoncée part comme une répétition, avec
+// l'action par défaut du navigateur (une touche Entrée répétée sur un bouton le clique à chaque
+// fois). Un témoin, dans chaque parcours, compte les répétitions que la page a vraiment reçues.
+test.describe('touche maintenue (contrat, partie 9.4, point 34)', () => {
+  interface SeenKey {
+    code: string;
+    repeat: boolean;
+    trusted: boolean;
+  }
+
+  // Note chaque « keydown » d'Entrée ou d'Espace, à l'entrée de la fenêtre, avant tout le reste.
+  async function recordKeys(page: Page): Promise<void> {
+    await page.evaluate(() => {
+      const seen: SeenKey[] = [];
+      Reflect.set(window, 'laboSonoKeys', seen);
+      window.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.code === 'Enter' || event.code === 'Space') {
+            seen.push({ code: event.code, repeat: event.repeat, trusted: event.isTrusted });
+          }
+        },
+        true,
+      );
+    });
+  }
+
+  // Répétitions vraies (du navigateur, « repeat » vrai) reçues par la page pour cette touche.
+  async function repeatsSeen(page: Page, code: 'Enter' | 'Space'): Promise<number> {
+    const seen = await page.evaluate(
+      () => (Reflect.get(window, 'laboSonoKeys') as SeenKey[] | undefined) ?? [],
+    );
+    return seen.filter((key) => key.code === code && key.repeat && key.trusted).length;
+  }
+
+  // La touche est déjà enfoncée : « count » répétitions de plus.
+  async function repeatKey(page: Page, key: 'Enter' | 'Space', count: number): Promise<void> {
+    for (let index = 0; index < count; index += 1) {
+      await page.keyboard.down(key);
+    }
+  }
+
+  async function twoFrames(page: Page): Promise<void> {
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve();
+            });
+          });
+        }),
+    );
+  }
+
+  async function listCableRequests(page: Page): Promise<number> {
+    return (await sentToEngineWorker(page)).filter((message) => message.type === 'list-cables')
+      .length;
+  }
+
+  // Un micro et une entrée micro ; le câble est commencé au clavier sur la sortie du micro, et le
+  // focus est sur l'entrée de l'entrée micro, le second port.
+  async function onSecondPort(page: Page): Promise<{ plateau: Plateau; pair: Pair }> {
+    await watchEngineWorker(page);
+    const plateau = await openPlateau(page);
+    const pair = await poseMicAndInput(plateau);
+    await tabTo(page, `port-${pair.microphone.device}-out`);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('cable-pending')).toBeVisible();
+    await tabTo(page, `port-${pair.input.device}-in`);
+    await recordKeys(page);
+    return { plateau, pair };
+  }
+
+  // Le choix du câble ouvert au clavier, le focus sur « Poser le câble ».
+  async function inChooser(page: Page): Promise<{ plateau: Plateau; pair: Pair }> {
+    const { plateau, pair } = await onSecondPort(page);
+    await page.keyboard.press('Enter');
+    await expect(plateau.chooser).toBeVisible();
+    await expect(page.getByTestId('cable-confirm')).toBeFocused();
+    return { plateau, pair };
+  }
+
+  async function expectNothingStarted(plateau: Plateau): Promise<void> {
+    await expect(plateau.chooser).toBeHidden();
+    await expect(plateau.page.getByTestId('cable-pending')).toBeHidden();
+    await expect(plateau.toast).toBeHidden();
+  }
+
+  test('Entrée maintenue sur le second port : le choix s’ouvre, la répétition ne pose pas le câble', async ({
+    page,
+  }) => {
+    const { plateau, pair } = await onSecondPort(page);
+    await page.keyboard.down('Enter');
+    // Le dialogue s'ouvre, le focus passe sur « Poser le câble » (point 21) : c'est là que les
+    // répétitions arrivent.
+    await expect(plateau.chooser).toBeVisible();
+    await expect(page.getByTestId('cable-confirm')).toBeFocused();
+    await repeatKey(page, 'Enter', 3);
+    await twoFrames(page);
+    expect(await repeatsSeen(page, 'Enter'), 'répétitions reçues par la page').toBe(3);
+
+    await expect(plateau.chooser).toBeVisible();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+    await expect(plateau.port(pair.input)).toHaveAttribute('data-occupied', 'false');
+    await expect(plateau.toast).toBeHidden();
+    await page.keyboard.up('Enter');
+    await twoFrames(page);
+    await expect(plateau.chooser).toBeVisible();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+
+    // Un nouvel appui fait son action : le câble est posé, une fois.
+    await page.keyboard.press('Enter');
+    await expect.poll(() => plateau.objectIds('cable')).toHaveLength(1);
+    await expectNothingStarted(plateau);
+    await expect(plateau.port(pair.input)).toHaveAttribute('data-occupied', 'true');
+  });
+
+  // Dans le plan : les répétitions arrivent sur le port, avant que le moteur ait répondu.
+  test('Entrée maintenue sur le second port, le moteur n’a pas encore répondu : une seule demande, rien de posé', async ({
+    page,
+  }) => {
+    const { plateau, pair } = await onSecondPort(page);
+    const before = await listCableRequests(page);
+    await setEngineWorkerMode(page, 'hold');
+    await page.keyboard.down('Enter');
+    await repeatKey(page, 'Enter', 3);
+    await twoFrames(page);
+    expect(await repeatsSeen(page, 'Enter'), 'répétitions reçues par la page').toBe(3);
+    expect(await listCableRequests(page)).toBe(before + 1);
+
+    await releaseEngineWorker(page);
+    await expect(plateau.chooser).toBeVisible();
+    await page.keyboard.up('Enter');
+    await twoFrames(page);
+    expect(await listCableRequests(page)).toBe(before + 1);
+    await expect(plateau.chooser).toBeVisible();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+    await expect(plateau.port(pair.input)).toHaveAttribute('data-occupied', 'false');
+    await expect(plateau.toast).toBeHidden();
+  });
+
+  test('Entrée maintenue sur le premier port : le câble est amorcé une fois, et le reste', async ({
+    page,
+  }) => {
+    const plateau = await openPlateau(page);
+    const pair = await poseMicAndInput(plateau);
+    await tabTo(page, `port-${pair.microphone.device}-out`);
+    await recordKeys(page);
+    const pending = page.getByTestId('cable-pending');
+    await page.keyboard.down('Enter');
+    await expect(pending).toBeVisible();
+    // Après chaque répétition : le câble en cours est toujours là, rien d'autre n'a bougé. Une
+    // répétition traitée comme un appui le retirerait ou lèverait un refus.
+    for (let count = 1; count <= 3; count += 1) {
+      await repeatKey(page, 'Enter', 1);
+      await twoFrames(page);
+      expect(await repeatsSeen(page, 'Enter')).toBe(count);
+      await expect(pending, `après ${count} répétition(s)`).toBeVisible();
+      await expect(plateau.toast, `après ${count} répétition(s)`).toBeHidden();
+      await expect(plateau.chooser).toBeHidden();
+    }
+    await page.keyboard.up('Enter');
+    await twoFrames(page);
+    await expect(pending).toBeVisible();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(pending).toBeHidden();
+  });
+
+  test('Entrée maintenue sur « Poser le câble » : le câble est posé une fois, aucun autre n’est amorcé', async ({
+    page,
+  }) => {
+    const { plateau, pair } = await inChooser(page);
+    await page.keyboard.down('Enter');
+    await expect.poll(() => plateau.objectIds('cable')).toHaveLength(1);
+    await expect(plateau.chooser).toBeHidden();
+    // Le focus est revenu sur le port d'arrivée (point 21) : les répétitions y arrivent.
+    await expect(plateau.port(pair.input)).toBeFocused();
+    for (let count = 1; count <= 2; count += 1) {
+      await repeatKey(page, 'Enter', 1);
+      await twoFrames(page);
+      expect(await repeatsSeen(page, 'Enter')).toBe(count);
+      await expectNothingStarted(plateau);
+      expect(await plateau.objectIds('cable'), `après ${count} répétition(s)`).toHaveLength(1);
+    }
+    await page.keyboard.up('Enter');
+    await twoFrames(page);
+    await expectNothingStarted(plateau);
+    expect(await plateau.objectIds('cable')).toHaveLength(1);
+  });
+
+  test('Entrée maintenue sur « Annuler » : le choix est fermé, aucun câble n’est amorcé', async ({
+    page,
+  }) => {
+    const { plateau, pair } = await inChooser(page);
+    await tabTo(page, 'cable-cancel', 'Tab', 24);
+    await page.keyboard.down('Enter');
+    await expect(plateau.chooser).toBeHidden();
+    await expect(plateau.port(pair.input)).toBeFocused();
+    for (let count = 1; count <= 2; count += 1) {
+      await repeatKey(page, 'Enter', 1);
+      await twoFrames(page);
+      expect(await repeatsSeen(page, 'Enter')).toBe(count);
+      await expectNothingStarted(plateau);
+    }
+    await page.keyboard.up('Enter');
+    await twoFrames(page);
+    await expectNothingStarted(plateau);
+    expect(await plateau.objectIds('cable')).toEqual([]);
+    await expect(plateau.port(pair.input)).toHaveAttribute('data-occupied', 'false');
+  });
+
+  // Espace agit aussi sur un port (contrat, partie 4.4 : « Entrée ou Espace sur un port :
+  // commencer ou terminer un câble ») et sur un bouton du dialogue.
+  test('Espace maintenue sur le second port : le choix s’ouvre une fois, rien n’est posé', async ({
+    page,
+  }) => {
+    const { plateau, pair } = await onSecondPort(page);
+    const before = await listCableRequests(page);
+    await page.keyboard.down('Space');
+    await repeatKey(page, 'Space', 3);
+    await page.keyboard.up('Space');
+    await expect(plateau.chooser).toBeVisible();
+    await twoFrames(page);
+    expect(await repeatsSeen(page, 'Space'), 'répétitions reçues par la page').toBe(3);
+    expect(await listCableRequests(page)).toBe(before + 1);
+    await expect(plateau.chooser).toBeVisible();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+    await expect(plateau.port(pair.input)).toHaveAttribute('data-occupied', 'false');
+    await expect(plateau.toast).toBeHidden();
+  });
+
+  test('Espace maintenue sur « Poser le câble » : le câble est posé une fois, aucun autre n’est amorcé', async ({
+    page,
+  }) => {
+    const { plateau } = await inChooser(page);
+    await page.keyboard.down('Space');
+    await repeatKey(page, 'Space', 3);
+    await page.keyboard.up('Space');
+    await expect.poll(() => plateau.objectIds('cable')).toHaveLength(1);
+    await twoFrames(page);
+    expect(await repeatsSeen(page, 'Space'), 'répétitions reçues par la page').toBe(3);
+    await expectNothingStarted(plateau);
+    expect(await plateau.objectIds('cable')).toHaveLength(1);
+  });
 });
