@@ -130,11 +130,13 @@ test.describe('champ numérique : envoi à la validation (contrat, partie 9.3, p
     await distance.blur();
     await twoFrames(page);
     await plateau.expectSaveState('saved');
-    // Une seule entrée : une annulation revient à 0,10 m, et la suivante retire la visée.
+    // La valeur est partie une fois, à Entrée, et pas une seconde fois à la sortie du champ : le
+    // compte est exact (un compte « au moins 1 » passerait aussi si la valeur repartait).
     expect(
       (await dispatched(page)).slice(before.length).filter((sent) => sent.action.distanceM === 0.5)
         .length,
-    ).toBeGreaterThanOrEqual(1);
+    ).toBe(1);
+    // Une seule entrée d'historique : une annulation revient à 0,10 m.
     await plateau.click(plateau.undo);
     await expect.poll(() => storedDistance(plateau)).toBe(0.1);
   });

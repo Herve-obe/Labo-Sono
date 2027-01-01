@@ -167,7 +167,17 @@ async function zoneBackground(plateau: Plateau, point: PlanPoint): Promise<Rgb> 
   return color;
 }
 
-// Couleur du trait d'un câble : le dernier tracé visible de son dessin, posé sur le fond donné.
+// Épaisseur minimale, à l'écran, d'un tracé qui peut porter le contraste du câble : 1 pixel CSS.
+// Le contrat (point 26) ne donne pas d'épaisseur ; le seuil est celui de la méthode de mesure. Les
+// parcours tournent à l'échelle 1 (deviceScaleFactor : 1) : un pixel CSS est un pixel de l'écran.
+// Un tracé plus fin qu'un pixel n'en couvre aucun en entier, le navigateur le fond dans ce qu'il
+// y a dessous, et la couleur affichée n'est plus celle de son style : le rapport calculé ne serait
+// pas celui que l'on voit. Un trait de 0,01 ne compte donc pas ; le trait d'axe actuel (1,4) et le
+// pointillé de « sans signal » (2,4) comptent.
+const MIN_INK_WIDTH_PX = 1;
+
+// Couleur du trait d'un câble : le dernier tracé visible de son dessin, d'au moins
+// MIN_INK_WIDTH_PX à l'écran, posé sur le fond donné.
 async function cableInk(page: Page, cable: Locator, background: Rgb): Promise<Rgb> {
   const strokes = await cable.evaluate((element) => {
     const shapes =
@@ -184,16 +194,25 @@ async function cableInk(page: Page, cable: Locator, background: Rgb): Promise<Rg
           break;
         }
       }
+      // Épaisseur à l'écran : celle du style, multipliée par l'échelle du dessin (racine du
+      // déterminant de la matrice vers l'écran), sauf si le tracé déclare une épaisseur qui ne
+      // suit pas l'échelle.
+      const width = Number.parseFloat(style.strokeWidth);
+      const matrix = shape instanceof SVGGraphicsElement ? shape.getScreenCTM() : null;
+      const scale =
+        matrix === null || style.getPropertyValue('vector-effect') === 'non-scaling-stroke'
+          ? 1
+          : Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c));
       return {
         stroke: style.stroke,
-        width: Number.parseFloat(style.strokeWidth),
+        screenWidth: width * scale,
         shown: style.visibility !== 'hidden' && style.display !== 'none',
         opacity,
       };
     });
   });
   const candidates = strokes.filter(
-    (stroke) => stroke.shown && stroke.stroke !== 'none' && stroke.width > 0,
+    (stroke) => stroke.shown && stroke.stroke !== 'none' && stroke.screenWidth >= MIN_INK_WIDTH_PX,
   );
   const colors = await resolveColors(
     page,
@@ -204,7 +223,11 @@ async function cableInk(page: Page, cable: Locator, background: Rgb): Promise<Rg
     .filter((color) => color.a > 0.05);
   const top = visible.at(-1);
   if (top === undefined) {
-    throw new Error('le câble n’a aucun tracé visible');
+    throw new Error(
+      `le câble n’a aucun tracé visible d’au moins ${MIN_INK_WIDTH_PX} pixel à l’écran (tracés : ${strokes
+        .map((stroke) => `${stroke.stroke} ${stroke.screenWidth.toFixed(2)} px`)
+        .join(' ; ')})`,
+    );
   }
   return over(top, background);
 }
@@ -230,6 +253,51 @@ test.describe('contraste des câbles (contrat, partie 9.3, point 26)', () => {
     // À moitié transparent sur blanc : (119 + 255) / 2 = 187.
     const [half] = await resolveColors(page, ['rgba(119, 119, 119, 0.5)']);
     expect(over({ r: 119, g: 119, b: 119, a: half?.a ?? 0 }, color).r).toBeCloseTo(187, 0);
+  });
+
+  // Témoin de l'épaisseur : un trait trop fin pour couvrir un pixel ne porte pas le contraste,
+  // quelle que soit sa couleur ; c'est la bande dessous qui est jugée. L'épaisseur est celle de
+  // l'écran : 5 unités à l'échelle 0,1 font 0,5 pixel (écarté), 0,6 unité à l'échelle 2 fait
+  // 1,2 pixel (retenu).
+  test('la lecture du trait écarte un tracé de moins d’un pixel à l’écran', async ({ page }) => {
+    await openPlateau(page);
+    await page.evaluate(() => {
+      const holder = document.createElement('div');
+      holder.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:90px;z-index:99999';
+      holder.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="200" height="90">
+          <g id="ink-hairline" fill="none">
+            <path d="M10 10 H190" stroke="rgb(0, 0, 255)" stroke-width="4" />
+            <path d="M10 10 H190" stroke="rgb(255, 0, 0)" stroke-width="0.01" />
+          </g>
+          <g id="ink-scaled-down" fill="none">
+            <path d="M10 30 H190" stroke="rgb(0, 0, 255)" stroke-width="4" />
+            <g transform="scale(0.1)">
+              <path d="M100 300 H1900" stroke="rgb(255, 0, 0)" stroke-width="5" />
+            </g>
+          </g>
+          <g id="ink-scaled-up" fill="none">
+            <path d="M10 50 H190" stroke="rgb(0, 0, 255)" stroke-width="4" />
+            <g transform="scale(2)">
+              <path d="M5 25 H95" stroke="rgb(255, 0, 0)" stroke-width="0.6" />
+            </g>
+          </g>
+          <g id="ink-none" fill="none">
+            <path d="M10 70 H190" stroke="rgb(255, 0, 0)" stroke-width="0.01" />
+          </g>
+        </svg>`;
+      document.body.append(holder);
+    });
+    const white: Rgb = { r: 255, g: 255, b: 255 };
+    const blue: Rgb = { r: 0, g: 0, b: 255 };
+    const red: Rgb = { r: 255, g: 0, b: 0 };
+    expect(await cableInk(page, page.locator('#ink-hairline'), white)).toEqual(blue);
+    expect(await cableInk(page, page.locator('#ink-scaled-down'), white)).toEqual(blue);
+    expect(await cableInk(page, page.locator('#ink-scaled-up'), white)).toEqual(red);
+    // Un dessin réduit à un trait de 0,01 n'a aucun tracé qui se voit.
+    await expect(cableInk(page, page.locator('#ink-none'), white)).rejects.toThrow(
+      /aucun tracé visible/,
+    );
   });
 
   for (const theme of THEMES) {

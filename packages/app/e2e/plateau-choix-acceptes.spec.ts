@@ -9,7 +9,7 @@
 //
 // Les touches 1 à 5 sont dans raccourcis-vues.spec.ts.
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   releaseEngineWorker,
   sentToEngineWorker,
@@ -216,6 +216,13 @@ test.describe('ports désignés pendant que le moteur répond', () => {
   }
 });
 
+// Repère numéroté d'une lecture de sonde : un texte réduit au nombre, comme le repère du plan. Le
+// contrat ne lui donne pas d'identifiant de test ; viser le texte exact écarte les chiffres d'un
+// niveau ou d'une longueur, que « contient 1 » acceptait.
+function probeNumber(reading: Locator, number: number): Locator {
+  return reading.getByText(String(number), { exact: true });
+}
+
 test.describe('sondes : panneau sous l’inspecteur, repère numéroté sur le câble', () => {
   test('la lecture d’une sonde est sous l’inspecteur, dans sa colonne, avec son numéro', async ({
     page,
@@ -236,8 +243,11 @@ test.describe('sondes : panneau sous l’inspecteur, repère numéroté sur le c
     expect(box.x + box.width).toBeLessThanOrEqual(inspector.x + inspector.width + 1);
     // Dans la fenêtre, sans défilement de page.
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
-    // Première sonde : numéro 1.
-    await expect(reading).toContainText('1');
+    // Première sonde : numéro 1. Le repère est un texte réduit à ce nombre : un « 1 » pris dans
+    // un niveau (« -31,7 dBu ») ou dans une longueur (« 10 m ») ne le remplace pas.
+    await expect(probeNumber(reading, 1)).toHaveCount(1);
+    await expect(probeNumber(reading, 1)).toBeVisible();
+    await expect(probeNumber(reading, 2)).toHaveCount(0);
     // Elle n'est pas dans l'inspecteur : elle reste lisible quand la sélection change.
     await page.keyboard.press('Escape');
     await expect(plateau.inspector).toHaveAttribute('data-kind', 'none');
@@ -265,8 +275,11 @@ test.describe('sondes : panneau sous l’inspecteur, repère numéroté sur le c
     const secondProbe = await plateau.addProbe(second);
     await expect(marks(1)).toHaveCount(1);
     await expect(marks(2)).toHaveCount(1);
-    await expect(plateau.probe(firstProbe)).toContainText('1');
-    await expect(plateau.probe(secondProbe)).toContainText('2');
+    // Chaque lecture porte son numéro, et pas celui de l'autre.
+    await expect(probeNumber(plateau.probe(firstProbe), 1)).toBeVisible();
+    await expect(probeNumber(plateau.probe(firstProbe), 2)).toHaveCount(0);
+    await expect(probeNumber(plateau.probe(secondProbe), 2)).toBeVisible();
+    await expect(probeNumber(plateau.probe(secondProbe), 1)).toHaveCount(0);
 
     // Chaque repère est sur son câble : son centre tombe dans le rectangle du câble, à 24 pixels
     // près (les deux câbles sont horizontaux, l'un de 4 à 9 m, l'autre de 9 à 13 m).
