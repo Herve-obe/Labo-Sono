@@ -1,12 +1,15 @@
 // Point d'entrée de l'interface.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import { startEngine } from './engine/startEngine';
-import { watchOfflineAvailability } from './pwa/offline';
+// Les feuilles de style communes passent avant tout module qui importe sa propre feuille : à
+// poids égal, la règle écrite en dernier l'emporte, et les styles d'une vue doivent pouvoir
+// préciser ceux de la base (« .button-primary » après « .button », par exemple).
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/base.css';
+import { App } from './App';
+import { startEngine } from './engine/startEngine';
+import { watchOfflineAvailability } from './pwa/offline';
 
 const container = document.getElementById('root');
 if (container === null) {

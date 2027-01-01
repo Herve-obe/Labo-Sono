@@ -4,6 +4,8 @@
 //  - le contenu (content) ne dépend pas de l'interface et ne prend du moteur que des types
 //    et des listes de constantes ;
 //  - l'interface (app) n'appelle aucune fonction du moteur hors du Web Worker.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -24,6 +26,86 @@ const DOM_GLOBALS = [
   'alert',
   'requestAnimationFrame',
 ];
+
+// Frontière entre l'interface et le moteur (contrat du lot L2, partie 9.3, point 27). La règle
+// ci-dessous ferme trois contournements que la liste des imports interdits ne voit pas :
+//  - l'import dynamique du moteur, import('@labo-sono/engine'), qui échappe au tri entre types,
+//    constantes et fonctions ;
+//  - un chemin relatif qui aboutit dans packages/engine ;
+//  - l'import d'un module de src/worker/ ailleurs que par le point d'entrée du Worker.
+// Un chemin relatif est résolu depuis le dossier du fichier : « ../engine/client » (le client du
+// Worker, dans l'interface) n'est donc pas confondu avec « ../../../engine/src/index ».
+const REPO_ROOT = path.dirname(fileURLToPath(import.meta.url));
+const ENGINE_PACKAGE_DIR = path.join(REPO_ROOT, 'packages', 'engine');
+const WORKER_DIR = path.join(REPO_ROOT, 'packages', 'app', 'src', 'worker');
+// Point d'entrée du Worker : le seul module de src/worker/ que le reste de l'interface nomme,
+// pour lancer le Worker (voir src/engine/spawnWorker.ts et spawnWorker.local.ts).
+const WORKER_ENTRY = path.join(WORKER_DIR, 'engine.worker');
+
+function isInside(dir, file) {
+  const relative = path.relative(dir, file);
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+const engineBoundaryRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      dynamicEngine:
+        'Hors du Web Worker, l’interface ne charge pas le moteur par un import dynamique.',
+      relativeEngine:
+        'Hors du Web Worker, l’interface n’atteint pas packages/engine par un chemin relatif.',
+      workerModule:
+        'Un module de src/worker/ ne s’importe pas hors du Worker : seul son point d’entrée est nommé, pour le lancer.',
+    },
+  },
+  create(context) {
+    const fileDir = path.dirname(context.filename);
+
+    function check(source, dynamic) {
+      if (source === null || source === undefined || typeof source.value !== 'string') {
+        return;
+      }
+      const request = source.value;
+      if (request === '@labo-sono/engine' || request.startsWith('@labo-sono/engine/')) {
+        if (dynamic) {
+          context.report({ node: source, messageId: 'dynamicEngine' });
+        }
+        return;
+      }
+      if (!request.startsWith('.')) {
+        return;
+      }
+      // Suffixes de Vite (« ?worker&inline ») et extension écartés avant la comparaison.
+      const target = path.resolve(fileDir, request.replace(/[?#].*$/, ''));
+      if (isInside(ENGINE_PACKAGE_DIR, target)) {
+        context.report({ node: source, messageId: 'relativeEngine' });
+        return;
+      }
+      if (isInside(WORKER_DIR, target) && target.replace(/\.[cm]?[jt]sx?$/, '') !== WORKER_ENTRY) {
+        context.report({ node: source, messageId: 'workerModule' });
+      }
+    }
+
+    return {
+      ImportDeclaration(node) {
+        check(node.source, false);
+      },
+      ExportNamedDeclaration(node) {
+        check(node.source, false);
+      },
+      ExportAllDeclaration(node) {
+        check(node.source, false);
+      },
+      ImportExpression(node) {
+        check(node.source, true);
+      },
+    };
+  },
+};
+
+const laboSonoPlugin = { rules: { 'engine-boundary': engineBoundaryRule } };
 
 export default tseslint.config(
   {
@@ -157,7 +239,10 @@ export default tseslint.config(
     // listes de constantes (noms en MAJUSCULES) : jamais de fonction ni de logique.
     files: ['packages/app/src/**/*.{ts,tsx}'],
     ignores: ['packages/app/src/worker/**'],
+    plugins: { 'labo-sono': laboSonoPlugin },
     rules: {
+      // Import dynamique du moteur, chemin relatif vers packages/engine, module de src/worker/.
+      'labo-sono/engine-boundary': 'error',
       // Règle de typescript-eslint, qui sait distinguer les imports de types.
       'no-restricted-imports': 'off',
       '@typescript-eslint/no-restricted-imports': [

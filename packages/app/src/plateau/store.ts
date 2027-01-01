@@ -20,7 +20,8 @@ import type { EngineClient, SessionResponse } from '../engine/client';
 import { EngineResponseError } from '../engine/engineResponseError';
 import { useAppStore } from '../store/appStore';
 import { DEFAULT_PLAN } from './catalogIndex';
-import { readSavedText, saveDocument } from './storage';
+import { readSavedValue, writeSavedDocument } from './storage';
+import type { SaveState } from './storage';
 
 export type Selection =
   | { kind: 'device'; id: string; part: string }
@@ -63,6 +64,8 @@ interface PlateauState {
   probes: ProbeReading[];
   canUndo: boolean;
   canRedo: boolean;
+  // Sauvegarde locale du document présent (contrat, partie 9.3, point 14).
+  saveState: SaveState;
   // Interface.
   toast: Toast | null;
   selection: Selection | null;
@@ -80,6 +83,7 @@ export const usePlateauStore = create<PlateauState>()(() => ({
   probes: [],
   canUndo: false,
   canRedo: false,
+  saveState: 'pending',
   toast: null,
   selection: null,
   pending: null,
@@ -94,33 +98,71 @@ const { setState, getState } = usePlateauStore;
 const INVALID_DOCUMENT = 'invalid-document';
 const CABLE_TOO_SHORT = 'cable-too-short';
 const ENGINE_ERROR = 'engine-error';
+const STORAGE_UNAVAILABLE = 'storage-unavailable';
+
+// HYPOTHÈSE DE L'INTERFACE : taille maximale d'un fichier importé, en octets (1 Mo). Un plateau
+// exporté pèse quelques dizaines de kilooctets ; au-delà de cette taille, le fichier est refusé
+// sans être lu. La valeur ne vient ni du PRD ni d'une norme (contrat, partie 9.3, point 16).
+const IMPORT_MAX_BYTES = 1_000_000;
 
 let engine: EngineClient | null = null;
+
+// Donne au plateau le client du moteur, dès sa création : une panne au démarrage l'arrête aussi.
+export function attachEngine(client: EngineClient): void {
+  engine = client;
+}
+
+// --- Panne du moteur -----------------------------------------------------------------------------
+
+// Vrai dès que le moteur est tenu pour en panne. Il le reste jusqu'au rechargement de la page.
+let engineFailed = false;
+
+// Le moteur ne répond plus, ou son Worker s'est arrêté (contrat, partie 9.3, point 17). La barre
+// d'état le dit et invite à recharger la page ; le Worker est arrêté, ce qui rejette aussitôt les
+// requêtes encore en attente ; plus aucune requête ne part. Rien n'est inventé : l'état affiché
+// reste le dernier reçu, et la sauvegarde garde le dernier document accepté.
+export function reportEngineFailure(message: string): void {
+  if (engineFailed) {
+    return;
+  }
+  engineFailed = true;
+  setState({ pending: null, chooser: null });
+  useAppStore.getState().setEngineStatus({
+    state: 'error',
+    message: `${message} Recharge la page pour relancer le moteur.`,
+  });
+  engine?.dispose();
+}
 
 // --- File des requêtes ---------------------------------------------------------------------------
 
 let tail: Promise<void> = Promise.resolve();
 
-// Le moteur n'a pas répondu comme attendu. Une réponse « error » est dite à l'endroit du geste ;
-// une requête restée sans réponse est une panne, dite dans la barre d'état. Rien n'est inventé :
-// l'état affiché reste le dernier reçu.
+// Le moteur n'a pas répondu comme attendu. Une réponse « error » s'affiche comme un refus, à
+// l'endroit des refus, et le moteur reste « prêt » (contrat, partie 9.3, point 18). Toute autre
+// requête rompue (délai de garde dépassé, Worker arrêté, faute de transport) est une panne.
 function reportFailure(error: unknown): void {
   if (error instanceof EngineResponseError) {
-    setState({ toast: { code: ENGINE_ERROR, message: error.message } });
+    setState({
+      toast: {
+        code: ENGINE_ERROR,
+        message: `Le moteur n'a pas pu traiter ce geste : ${error.message}`,
+      },
+    });
     return;
   }
-  const app = useAppStore.getState();
-  if (app.engine.state !== 'error') {
-    const message = error instanceof Error ? error.message : "Le moteur n'a pas répondu.";
-    app.setEngineStatus({ state: 'error', message });
-  }
+  reportEngineFailure(error instanceof Error ? error.message : "Le moteur n'a pas répondu.");
 }
 
-// Met une tâche à la suite des précédentes. La promesse rendue est toujours tenue.
+// Met une tâche à la suite des précédentes. La promesse rendue est toujours tenue. Une fois le
+// moteur en panne, les tâches en file et les suivantes ne sont plus lancées.
 function enqueue(task: (client: EngineClient) => Promise<void>): Promise<void> {
+  if (engineFailed) {
+    return Promise.resolve();
+  }
   const run = tail
     .then(async () => {
-      if (engine !== null) {
+      if (engine !== null && !engineFailed) {
         await task(engine);
       }
     })
@@ -152,6 +194,58 @@ function keepSelection(selection: Selection | null, document: ProjectDocument): 
   }
 }
 
+// --- Sauvegarde locale ---------------------------------------------------------------------------
+
+// Dernier document confié à la base, que l'écriture ait abouti ou non.
+let attempted: ProjectDocument | null = null;
+let writing = false;
+// Le message « storage-unavailable » n'est affiché qu'une fois (contrat, partie 9.3, point 14).
+let storageWarned = false;
+
+// La base ne s'ouvre pas, ou une écriture a échoué : le plateau reste utilisable, sans sauvegarde.
+function reportStorageFailure(): void {
+  const warn = !storageWarned;
+  storageWarned = true;
+  setState((current) => ({
+    saveState: 'failed',
+    toast: warn
+      ? {
+          code: STORAGE_UNAVAILABLE,
+          message:
+            'La sauvegarde dans ce navigateur est impossible. Pour garder ton plateau, exporte-le dans un fichier avec « Exporter ».',
+        }
+      : current.toast,
+  }));
+}
+
+// Écrit le document présent, puis le suivant s'il a changé pendant l'écriture : une seule
+// écriture à la fois, et c'est toujours le dernier document reçu qui finit dans la base.
+async function saveLatest(): Promise<void> {
+  if (writing) {
+    return;
+  }
+  writing = true;
+  try {
+    for (;;) {
+      const { document } = getState();
+      if (document === null || document === attempted) {
+        return;
+      }
+      attempted = document;
+      try {
+        await writeSavedDocument(document);
+        if (getState().document === document) {
+          setState({ saveState: 'saved' });
+        }
+      } catch {
+        reportStorageFailure();
+      }
+    }
+  } finally {
+    writing = false;
+  }
+}
+
 // Range la réponse du moteur et la sauvegarde (contrat, partie 4.6 : après chaque réponse de
 // session). Un refus s'affiche ; une réponse sans refus efface le message précédent.
 function applyResponse(response: SessionResponse): void {
@@ -162,6 +256,9 @@ function applyResponse(response: SessionResponse): void {
     probes: response.probes,
     canUndo: response.canUndo,
     canRedo: response.canRedo,
+    // Le document présent n'est pas encore écrit. Après un échec, l'état reste « failed » tant
+    // qu'une écriture n'a pas abouti.
+    saveState: current.saveState === 'failed' ? 'failed' : 'pending',
     toast: rejection === null ? null : { code: rejection.code, message: rejection.message },
     selection: keepSelection(current.selection, document),
     pending: hasPort(document, current.pending) ? current.pending : null,
@@ -172,7 +269,7 @@ function applyResponse(response: SessionResponse): void {
         ? current.chooser
         : null,
   }));
-  saveDocument(document);
+  void saveLatest();
 }
 
 // Envoie une requête de session. Rend vrai si le moteur l'a acceptée.
@@ -188,30 +285,49 @@ function exchange(request: (client: EngineClient) => Promise<SessionResponse>): 
 // --- Ouverture -----------------------------------------------------------------------------------
 
 // Lit la sauvegarde locale. Une sauvegarde absente ou vide n'est pas une erreur (contrat, partie
-// 4.6) ; une sauvegarde illisible est écartée, et on le dit.
-function readSavedDocument(): { document: ProjectDocument | null; unreadable: boolean } {
-  const text = readSavedText();
-  if (text === null || text === '') {
-    return { document: null, unreadable: false };
+// 4.6) ; une sauvegarde illisible est écartée, et on le dit. Une base qui ne s'ouvre pas ne rend
+// rien : un plateau neuf s'ouvre, et l'échec de la sauvegarde est signalé (partie 9.3, point 14).
+type SavedDocument =
+  | { kind: 'none' }
+  | { kind: 'document'; document: ProjectDocument }
+  | { kind: 'unreadable' }
+  | { kind: 'storage-failed' };
+
+async function readSavedDocument(): Promise<SavedDocument> {
+  let value: unknown;
+  try {
+    value = await readSavedValue();
+  } catch {
+    return { kind: 'storage-failed' };
+  }
+  if (value === undefined || value === '') {
+    return { kind: 'none' };
+  }
+  if (typeof value !== 'string') {
+    return { kind: 'unreadable' };
   }
   try {
-    const parsed = parseProjectDocument(JSON.parse(text) as unknown);
-    return parsed.success
-      ? { document: parsed.data, unreadable: false }
-      : { document: null, unreadable: true };
+    const parsed = parseProjectDocument(JSON.parse(value) as unknown);
+    return parsed.success ? { kind: 'document', document: parsed.data } : { kind: 'unreadable' };
   } catch {
-    return { document: null, unreadable: true };
+    return { kind: 'unreadable' };
   }
 }
 
 // Ouvre la session du plateau : le document sauvegardé s'il est lisible, un plateau neuf sinon.
-export function openPlateauSession(client: EngineClient): Promise<void> {
-  engine = client;
-  return enqueue(async () => {
-    const saved = readSavedDocument();
-    const response = await client.openSession(catalog, saved.document, DEFAULT_PLAN);
+export function openPlateauSession(): Promise<void> {
+  return enqueue(async (client) => {
+    const saved = await readSavedDocument();
+    const response = await client.openSession(
+      catalog,
+      saved.kind === 'document' ? saved.document : null,
+      DEFAULT_PLAN,
+    );
     applyResponse(response);
-    if (saved.unreadable) {
+    if (saved.kind === 'storage-failed') {
+      // Dit après la réponse du moteur, qui efface le message précédent.
+      reportStorageFailure();
+    } else if (saved.kind === 'unreadable') {
       setState({
         toast: {
           code: INVALID_DOCUMENT,
@@ -318,7 +434,9 @@ let linking = 0;
 // s'affiche (contrat, parties 4.3 et 9.2).
 export function requestLink(a: PortRef, b: PortRef): Promise<void> {
   setState({ pending: null });
-  if (samePort(a, b)) {
+  // Même port deux fois, ou réponse du moteur encore attendue sur deux ports déjà désignés : le
+  // geste est ignoré, il n'est pas gardé pour plus tard (contrat, partie 9.3, point 29).
+  if (samePort(a, b) || linking > 0) {
     return Promise.resolve();
   }
   linking += 1;
@@ -469,26 +587,49 @@ export function newDocument(): Promise<boolean> {
 
 // Import d'un fichier : la forme est contrôlée par le paquet de contenu, puis le document est
 // confié au moteur, qui le valide (contrat, partie 4.6). Un fichier refusé ne remplace rien.
-export function importDocumentText(text: string): Promise<boolean> {
-  let json: unknown;
-  try {
-    json = JSON.parse(text) as unknown;
-  } catch {
-    json = undefined;
-  }
-  const parsed = parseProjectDocument(json);
-  if (!parsed.success) {
-    setState({
-      toast: {
-        code: INVALID_DOCUMENT,
-        message:
-          "Ce fichier n'est pas un plateau Labo Sono lisible. Rien n'a été remplacé sur le plateau.",
-      },
-    });
-    return Promise.resolve(false);
-  }
-  setState({ pending: null, chooser: null });
-  return dispatch({ type: 'replace-document', document: parsed.data });
+//
+// Tout passe par la file des requêtes, refus de forme compris (partie 9.3, point 16) : le message
+// d'un refus est écrit après les réponses des gestes plus anciens, qui ne l'effacent donc pas.
+export function importDocumentFile(file: Blob): Promise<boolean> {
+  let accepted = false;
+  return enqueue(async (client) => {
+    if (getState().document === null) {
+      // Pas de session ouverte : rien à remplacer.
+      return;
+    }
+    if (file.size > IMPORT_MAX_BYTES) {
+      // Refusé sur sa taille, sans être lu.
+      setState({
+        toast: {
+          code: INVALID_DOCUMENT,
+          message:
+            "Ce fichier dépasse 1 Mo : ce n'est pas un plateau Labo Sono. Rien n'a été remplacé sur le plateau.",
+        },
+      });
+      return;
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(await file.text()) as unknown;
+    } catch {
+      json = undefined;
+    }
+    const parsed = parseProjectDocument(json);
+    if (!parsed.success) {
+      setState({
+        toast: {
+          code: INVALID_DOCUMENT,
+          message:
+            "Ce fichier n'est pas un plateau Labo Sono lisible. Rien n'a été remplacé sur le plateau.",
+        },
+      });
+      return;
+    }
+    setState({ pending: null, chooser: null });
+    const response = await client.dispatch({ type: 'replace-document', document: parsed.data });
+    applyResponse(response);
+    accepted = response.rejection === null;
+  }).then(() => accepted);
 }
 
 // --- Messages et cadrage -------------------------------------------------------------------------

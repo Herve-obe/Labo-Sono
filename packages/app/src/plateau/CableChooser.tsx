@@ -1,6 +1,13 @@
 // Choix du câble entre deux ports : les câbles du catalogue qui les relient, et leurs longueurs.
-// Le modèle et la longueur proposés sont déjà retenus : Entrée pose le câble tel quel.
+// Le modèle et la longueur proposés sont déjà retenus, et le focus est sur « Poser le câble » :
+// Entrée pose le câble tel quel.
+//
+// C'est un dialogue modal (contrat du lot L2, partie 9.3, point 21) : l'élément « dialog » du
+// navigateur, ouvert par showModal. Le reste de la page est alors hors d'atteinte, à la souris
+// comme au clavier. Entrée agit sur le bouton qui a le focus, par le navigateur : aucune écoute
+// de cette touche n'est posée ici ni ailleurs.
 import { useEffect, useRef } from 'react';
+import type { KeyboardEvent } from 'react';
 import { cableDefOf, equipmentOf } from './catalogIndex';
 import { formatLength } from './format';
 import {
@@ -11,33 +18,76 @@ import {
   usePlateauStore,
 } from './store';
 
+// Le focus peut-il revenir sur cet élément ?
+function canTakeFocus(element: Element | null): element is HTMLElement | SVGElement {
+  return (element instanceof HTMLElement || element instanceof SVGElement) && element.isConnected;
+}
+
 export function CableChooser() {
   const chooser = usePlateauStore((state) => state.chooser);
   const document = usePlateauStore((state) => state.document);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const open = chooser !== null;
+  const open = chooser !== null && document !== null;
 
   // À l'ouverture, le focus va sur « Poser le câble ». À la fermeture, il revient là où il était
-  // (le second port désigné, au clavier).
+  // (le second port désigné).
   useEffect(() => {
-    if (!open) {
+    const dialog = dialogRef.current;
+    if (!open || dialog === null) {
       return undefined;
     }
     const previous = window.document.activeElement;
+    // Le dialogue s'affiche en haut du plan, centré sur lui : les deux appareils à relier restent
+    // le plus souvent visibles dessous.
+    const place = (): void => {
+      const area = dialog.parentElement?.getBoundingClientRect();
+      if (area !== undefined) {
+        dialog.style.setProperty('--chooser-top', `${String(area.top + 10)}px`);
+        dialog.style.setProperty('--chooser-center', `${String(area.left + area.width / 2)}px`);
+        dialog.style.setProperty('--chooser-room', `${String(area.width - 20)}px`);
+      }
+    };
+    place();
+    window.addEventListener('resize', place);
+    if (!dialog.open) {
+      dialog.showModal();
+    }
     confirmRef.current?.focus();
     return () => {
-      const lost = window.document.activeElement === window.document.body;
-      if (
-        lost &&
-        (previous instanceof HTMLElement || previous instanceof SVGElement) &&
-        previous.isConnected
-      ) {
+      window.removeEventListener('resize', place);
+      if (dialog.open) {
+        dialog.close();
+      }
+      if (canTakeFocus(previous)) {
         previous.focus();
       }
     };
   }, [open]);
 
-  if (chooser === null || document === null) {
+  // Tab et Maj + Tab font le tour des boutons du dialogue, sans en sortir.
+  const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>): void => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    const stops = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')];
+    const first = stops[0];
+    const last = stops.at(-1);
+    if (first === undefined || last === undefined) {
+      return;
+    }
+    const active = window.document.activeElement;
+    const inside = stops.some((stop) => stop === active);
+    if (event.shiftKey && (active === first || !inside)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !inside)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  if (!open) {
     return null;
   }
 
@@ -51,11 +101,17 @@ export function CableChooser() {
   const option = chooser.options.find((candidate) => candidate.def === chooser.def);
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       className="cable-chooser"
       data-testid="cable-chooser"
-      role="dialog"
       aria-labelledby="cable-chooser-title"
+      onKeyDown={onKeyDown}
+      onCancel={(event) => {
+        // Échap : le navigateur demande la fermeture. C'est l'état de la vue qui ferme.
+        event.preventDefault();
+        closeChooser();
+      }}
     >
       <h2 id="cable-chooser-title">Quel câble poser ?</h2>
       <p className="quiet">
@@ -123,6 +179,6 @@ export function CableChooser() {
           Annuler
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }

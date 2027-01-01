@@ -134,32 +134,6 @@
   border-color: var(--line);
 }
 
-.button-square {
-  min-width: 34px;
-  padding-inline: 8px;
-  font-family: var(--f-mono);
-}
-
-.button-small {
-  padding: 2px 8px;
-  font-size: 12.5px;
-}
-
-/* Bouton d'action principale : bord épais dans la couleur du texte. */
-.button-primary {
-  border: 2px solid var(--fg);
-  padding: 5px 11px;
-  background: var(--panel);
-  font-weight: 600;
-}
-
-/* Bouton armé (confirmation en deux clics) : fond inversé, lisible sans la couleur. */
-.button-armed {
-  border-color: var(--fg);
-  background: var(--fg);
-  color: var(--panel);
-}
-
 .button-danger {
   align-self: flex-start;
   margin-top: 12px;
@@ -406,12 +380,22 @@
 }
 
 /* Câbles : le tracé dit l'état du signal (pointillés : absent ; plein : correct ; tirets : trop
-   faible ; tirets et points : saturation ; points espacés : coupure). */
+   faible ; tirets et points : saturation ; points espacés : coupure).
+
+   Un câble est fait de quatre tracés superposés : un liseré, qui le détache de ce qu'il croise et
+   sert de cadre à la sélection et au focus ; un fond ; une bande à la couleur de l'état ; et, en
+   dernier, un trait d'axe dans la couleur du texte. C'est ce trait d'axe qui assure le contraste
+   d'au moins 3 pour 1 sur le fond de chaque zone, dans les deux thèmes (contrat du lot L2,
+   partie 9.3, point 26) : la couleur de l'état seule n'y suffit pas partout (l'ambre de « trop
+   faible » sur le fond de la scène, en thème clair). La bande et le trait d'axe portent les mêmes
+   tirets : l'état se lit sans la couleur. */
 .cable {
-  cursor: pointer;
+  /* Le pointeur vise la zone sensible du câble, dessinée sous les appareils (.cable-hit). */
+  pointer-events: none;
 }
 
 .cable path,
+.cable-hit,
 .cable-pending,
 .cable-choice,
 .part-link,
@@ -419,39 +403,59 @@
   fill: none;
 }
 
-.cable-halo {
+.cable-halo,
+.cable-bed {
   stroke: var(--panel);
-  stroke-width: 5;
+  stroke-width: 7;
   stroke-linecap: round;
+}
+
+.cable-tint {
+  stroke-width: 4.4;
 }
 
 .cable-line {
   stroke: var(--fg);
-  stroke-width: 2.4;
-  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+/* Sans signal : un pointillé gris, sans bande de couleur. */
+.cable-absent .cable-tint {
+  stroke: none;
 }
 
 .cable-absent .cable-line {
   stroke: var(--muted);
+  stroke-width: 2.4;
   stroke-dasharray: 1.5 5;
+  stroke-linecap: round;
 }
 
-.cable-ok .cable-line {
+.cable-ok .cable-tint {
   stroke: var(--ok);
 }
 
-.cable-low .cable-line {
+.cable-low .cable-tint {
   stroke: var(--warn);
+}
+
+.cable-low .cable-tint,
+.cable-low .cable-line {
   stroke-dasharray: 9 5;
 }
 
-.cable-clipping .cable-line {
+.cable-clipping .cable-tint,
+.cable-cut .cable-tint {
   stroke: var(--err);
+}
+
+.cable-clipping .cable-tint,
+.cable-clipping .cable-line {
   stroke-dasharray: 12 4 2 4;
 }
 
+.cable-cut .cable-tint,
 .cable-cut .cable-line {
-  stroke: var(--err);
   stroke-dasharray: 2 8;
 }
 
@@ -459,26 +463,23 @@
   stroke: transparent;
   stroke-width: 14;
   pointer-events: stroke;
+  cursor: pointer;
 }
 
-/* Câble sélectionné : trait plus épais sur un liseré dans la couleur du texte. */
+/* Câble sélectionné : un cadre dans la couleur du texte, autour du fond. */
 .cable[data-selected='true'] .cable-halo {
   stroke: var(--fg);
-  stroke-width: 8.5;
+  stroke-width: 10.5;
 }
 
-.cable[data-selected='true'] .cable-line {
-  stroke-width: 3.4;
-}
-
+/* Câble qui a le focus : le cadre s'épaissit. */
 .cable:focus-visible .cable-halo {
   stroke: var(--fg);
-  stroke-width: 11;
+  stroke-width: 14;
 }
 
-.cable:focus-visible .cable-line {
-  stroke: var(--panel);
-  stroke-width: 3.4;
+.cable:focus-visible .cable-bed {
+  stroke-width: 8;
 }
 
 .cable-pending,
@@ -529,18 +530,27 @@
 
 /* --- Choix du câble --------------------------------------------------------------------------- */
 
+/* Dialogue modal du navigateur : il est placé en haut du plan, centré sur lui (les trois
+   variables sont écrites à l'ouverture, d'après la place du plan dans la fenêtre). */
 .cable-chooser {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  z-index: 2;
-  width: min(470px, calc(100% - 20px));
+  position: fixed;
+  top: var(--chooser-top, 80px);
+  left: var(--chooser-center, 50%);
+  width: min(470px, var(--chooser-room, 470px));
+  max-width: none;
+  margin: 0;
   padding: 10px 12px 12px;
   border: 1.5px solid var(--fg);
   border-radius: 10px;
   background: var(--panel);
+  color: var(--fg);
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
   transform: translateX(-50%);
+}
+
+/* Le reste de la page est hors d'atteinte tant que le dialogue est ouvert : un voile le dit. */
+.cable-chooser::backdrop {
+  background: rgb(0 0 0 / 0.28);
 }
 
 .chooser-group,
@@ -752,6 +762,24 @@
   width: 16px;
   height: 16px;
   vertical-align: -3px;
+}
+
+/* Défaut ou avertissement d'un port : la marque du plan, et le mot. */
+.port-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+}
+
+.flag-glyph {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.fault-port {
+  font-weight: 600;
 }
 
 .level-line {

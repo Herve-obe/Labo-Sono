@@ -10,7 +10,6 @@ import { ProbePanel } from '../plateau/ProbePanel';
 import {
   cancelPending,
   closeChooser,
-  confirmChooser,
   dismissToast,
   removeSelection,
   select,
@@ -29,32 +28,23 @@ function isTextField(target: EventTarget | null): boolean {
 }
 
 export function PlateauView() {
-  // Échap : annule le câble en cours, sinon ferme le choix du câble, sinon désélectionne.
-  // Suppr ou Retour arrière : retire l'objet sélectionné (contrat du lot L2, partie 4.4).
+  const saveState = usePlateauStore((state) => state.saveState);
+
+  // Échap : retire le message de refus s'il y en a un (contrat du lot L2, partie 9.3, point 19),
+  // et annule le câble en cours, sinon ferme le choix du câble, sinon désélectionne (partie 4.4).
+  // Suppr ou Retour arrière : retire l'objet sélectionné.
+  // La touche Entrée n'est pas écoutée ici : elle agit sur l'élément qui a le focus (point 21).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const state = usePlateauStore.getState();
-      // Choix du câble ouvert : Entrée le valide, où que soit le focus, sauf sur « Annuler ».
-      if (event.key === 'Enter' && state.chooser !== null) {
-        const onCancel =
-          event.target instanceof Element &&
-          event.target.closest('[data-testid="cable-cancel"]') !== null;
-        if (!onCancel) {
-          event.preventDefault();
-          event.stopPropagation();
-          void confirmChooser();
-        }
-        return;
-      }
       if (event.key === 'Escape') {
+        dismissToast();
         if (state.pending !== null) {
           cancelPending();
         } else if (state.chooser !== null) {
           closeChooser();
         } else if (state.selection !== null) {
           select(null);
-        } else {
-          dismissToast();
         }
         return;
       }
@@ -78,10 +68,9 @@ export function PlateauView() {
         });
       }
     };
-    // En phase de capture : Entrée ne doit pas aussi agir sur l'élément qui a le focus.
-    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
 
@@ -90,7 +79,7 @@ export function PlateauView() {
       <h1 id="plateau-title" className="sr-only">
         Plateau
       </h1>
-      <div className="plateau" data-testid="plateau">
+      <div className="plateau" data-testid="plateau" data-save={saveState}>
         <Palette />
         <Toolbar />
         <div className="plan-area">

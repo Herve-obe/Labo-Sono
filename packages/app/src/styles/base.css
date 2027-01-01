@@ -47,6 +47,36 @@ button {
   border-color: var(--muted);
 }
 
+/* Variantes d'un bouton, communes à toutes les vues. Elles suivent « .button » dans cette feuille,
+   et cette feuille est chargée avant celles des vues (voir main.tsx) : à poids égal, elles
+   l'emportent donc sur la règle de base. */
+.button-square {
+  min-width: 34px;
+  padding-inline: 8px;
+  font-family: var(--f-mono);
+}
+
+.button-small {
+  padding: 2px 8px;
+  font-size: 12.5px;
+}
+
+/* Action principale d'un dialogue ou d'un bandeau, et bouton armé (confirmation en deux clics) :
+   fond inversé, dans la couleur du texte. Ils se distinguent d'un bouton ordinaire par leur fond,
+   en plus de leur texte, sans compter sur une teinte. */
+.button-primary,
+.button-armed {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--panel);
+  font-weight: 600;
+}
+
+.button-primary:hover,
+.button-armed:hover {
+  border-color: var(--fg);
+}
+
 /* Focus toujours visible au clavier. Contour dans la couleur du texte : la couleur d'accent est
    trop peu contrastée sur les fonds clairs (moins de 3:1). */
 :focus-visible {

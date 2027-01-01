@@ -9,12 +9,13 @@ import type {
   DeviceInstance,
   EquipmentDef,
   ParamDef,
+  PortDef,
   PortRef,
   PortState,
   ProjectDocument,
   SignalAtPort,
 } from '@labo-sono/engine';
-import { EFFORTS } from '@labo-sono/engine';
+import { EFFORTS, WARNING_CODES } from '@labo-sono/engine';
 import { useMemo } from 'react';
 import { cableDefOf, equipmentOf, hasCapsule, partsOf, profileOf } from './catalogIndex';
 import {
@@ -26,9 +27,9 @@ import {
   WARNING_SENTENCES,
 } from './format';
 import { NumberField } from './NumberField';
-import { cableReading, faultsOn, portKey, statesByPort, warningsOn } from './reading';
+import { cableReading, faultsOn, portKey, statesByPort } from './reading';
 import { dispatch, removeSelection, usePlateauStore } from './store';
-import { PortGlyph } from './symbols';
+import { FaultMark, PortGlyph, WarningMark } from './symbols';
 
 // HYPOTHÈSE DE L'INTERFACE : distance proposée quand un micro vise une source, 0,10 m (contrat du
 // lot L2, partie 7.6), et pas du champ de distance, 0,05 m.
@@ -88,11 +89,49 @@ function LevelLine({ state }: { state: PortState | undefined }) {
   );
 }
 
-function Faults({ refs }: { refs: PortRef[] }) {
+// Marque et mot d'un port qui porte un défaut ou un avertissement : la même marque que sur le
+// plan (contrat du lot L2, partie 9.3, point 22).
+function PortFlags({ state }: { state: PortState | undefined }) {
+  const hasFault = (state?.faults.length ?? 0) > 0;
+  const hasWarning = (state?.warnings.length ?? 0) > 0;
+  return (
+    <>
+      {hasFault ? (
+        <span className="port-flag">
+          <svg className="flag-glyph" viewBox="-0.5 -10 11 9.5" aria-hidden="true">
+            <FaultMark />
+          </svg>
+          défaut
+        </span>
+      ) : null}
+      {hasWarning ? (
+        <span className="port-flag">
+          <svg className="flag-glyph" viewBox="0.8 0.8 8 8" aria-hidden="true">
+            <WarningMark />
+          </svg>
+          avertissement
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+// Défauts et avertissements des ports donnés. Chaque phrase est précédée du libellé du port
+// concerné (contrat, partie 9.3, point 22) ; « labels » donne ce libellé pour chaque port.
+function Faults({ refs, labels }: { refs: PortRef[]; labels: Map<string, string> }) {
   const state = usePlateauStore((store) => store.state);
   const states = useMemo(() => statesByPort(state), [state]);
   const faults = faultsOn(state, refs);
-  const warnings = warningsOn(states, refs);
+  // Ports qui portent chaque avertissement, dans l'ordre du moteur.
+  const warnings = WARNING_CODES.map((code) => ({
+    code,
+    ports: refs.filter((ref) => states.get(portKey(ref))?.warnings.includes(code) === true),
+  })).filter((warning) => warning.ports.length > 0);
+  const names = (ports: PortRef[]): string =>
+    ports
+      .map((ref) => labels.get(portKey(ref)))
+      .filter((label) => label !== undefined)
+      .join(', ');
   return (
     <section className="inspector-section">
       <h3>Défauts et avertissements</h3>
@@ -104,13 +143,15 @@ function Faults({ refs }: { refs: PortRef[] }) {
             {faults.map((fault) => (
               <li key={`${fault.code}/${fault.ports.map(portKey).join('+')}`} className="fault">
                 <span className="fault-kind">Défaut</span>
+                <span className="fault-port">{names(fault.ports)} : </span>
                 {fault.message}
               </li>
             ))}
-            {warnings.map((code) => (
-              <li key={code} className="warning">
+            {warnings.map((warning) => (
+              <li key={warning.code} className="warning">
                 <span className="fault-kind">Avertissement</span>
-                {WARNING_SENTENCES[code]}
+                <span className="fault-port">{names(warning.ports)} : </span>
+                {WARNING_SENTENCES[warning.code]}
               </li>
             ))}
           </ul>
@@ -315,6 +356,16 @@ function DeviceInspector({
   const parts = partsOf(def);
   const partLabel = def.parts === undefined ? null : parts.find((item) => item.id === part)?.label;
   const refs = def.ports.map((port) => ({ device: device.id, port: port.id }));
+  // Libellé d'un port dans la liste des ports, repris devant ses défauts et avertissements.
+  const portLabel = (port: PortDef): string => {
+    const owner = parts.find((item) => item.ports.includes(port.id));
+    return def.parts === undefined || owner === undefined
+      ? port.label
+      : `${owner.label} : ${port.label}`;
+  };
+  const labels = new Map(
+    def.ports.map((port) => [portKey({ device: device.id, port: port.id }), portLabel(port)]),
+  );
   return (
     <>
       <h2 data-testid="inspector-title">{def.label}</h2>
@@ -339,11 +390,15 @@ function DeviceInspector({
               .map((port) => {
                 const portState = states.get(portKey({ device: device.id, port: port.id }));
                 return (
-                  <li key={port.id} data-testid={`inspector-port-${port.id}`}>
-                    <span className="port-name">
-                      {def.parts === undefined ? port.label : `${item.label} : ${port.label}`}
-                    </span>
+                  <li
+                    key={port.id}
+                    data-testid={`inspector-port-${port.id}`}
+                    data-faults={(portState?.faults ?? []).join(' ')}
+                    data-warnings={(portState?.warnings ?? []).join(' ')}
+                  >
+                    <span className="port-name">{portLabel(port)}</span>
                     <StatusLine state={portState} />
+                    <PortFlags state={portState} />
                     <LevelLine state={portState} />
                     {portState?.phantom === true ? (
                       <span className="quiet">48 V présent</span>
@@ -354,7 +409,7 @@ function DeviceInspector({
           )}
         </ul>
       </section>
-      <Faults refs={refs} />
+      <Faults refs={refs} labels={labels} />
       <DeleteButton label="Supprimer l'appareil" />
     </>
   );
@@ -440,7 +495,10 @@ function CableInspector({ document, cable }: { document: ProjectDocument; cable:
           </button>
         )}
       </section>
-      <Faults refs={[...cable.ends]} />
+      <Faults
+        refs={[...cable.ends]}
+        labels={new Map(cable.ends.map((end) => [portKey(end), endName(document, end)]))}
+      />
       <DeleteButton label="Supprimer le câble" />
     </>
   );

@@ -8,11 +8,9 @@ import type { PointerEvent } from 'react';
 import { cascadePoint, clientToPlan } from './camera';
 import { ACOUSTIC_PROFILES } from './catalogIndex';
 import { FAMILY_LABELS } from './format';
+import { DRAG_THRESHOLD_PX } from './pointer';
 import { poseDevice, poseSource } from './store';
 import { FamilyGlyph, SourceGlyph } from './symbols';
-
-// Déplacement du pointeur, en pixels, à partir duquel un appui devient un glisser.
-const DRAG_THRESHOLD_PX = 4;
 
 type Item =
   { kind: 'device'; id: string; label: string } | { kind: 'source'; id: string; label: string };

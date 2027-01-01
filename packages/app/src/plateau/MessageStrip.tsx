@@ -5,6 +5,7 @@ import { dismissToast, usePlateauStore } from './store';
 export function MessageStrip() {
   const toast = usePlateauStore((state) => state.toast);
   const pending = usePlateauStore((state) => state.pending);
+  const saveFailed = usePlateauStore((state) => state.saveState === 'failed');
 
   if (toast !== null) {
     return (
@@ -15,9 +16,21 @@ export function MessageStrip() {
         <p data-testid="toast" data-code={toast.code} role="status">
           {toast.message}
         </p>
-        <button type="button" className="button" onClick={dismissToast}>
+        <button type="button" className="button" data-testid="toast-close" onClick={dismissToast}>
           Fermer
         </button>
+      </div>
+    );
+  }
+
+  // La sauvegarde locale a échoué, et son message a été fermé ou remplacé : le bandeau le rappelle
+  // tant qu'aucune écriture n'a abouti, pour que l'échec ne passe pas inaperçu.
+  if (saveFailed) {
+    return (
+      <div className="message-strip">
+        <p className="quiet" data-testid="save-failed-note">
+          Sauvegarde dans ce navigateur impossible : exporte ton plateau pour le garder.
+        </p>
       </div>
     );
   }

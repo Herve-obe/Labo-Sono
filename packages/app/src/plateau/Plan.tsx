@@ -34,6 +34,7 @@ import {
   wrapLabel,
 } from './geometry';
 import type { Anchor, PartShape } from './geometry';
+import { DRAG_THRESHOLD_PX } from './pointer';
 import { cableStatus, portKey, statesByPort } from './reading';
 import {
   activatePort,
@@ -49,9 +50,6 @@ import {
 } from './store';
 import type { Camera } from './store';
 import { FamilyGlyph, FaultMark, PortGlyph, SourceGlyph, WarningMark } from './symbols';
-
-// Déplacement du pointeur, en pixels, à partir duquel un appui devient un glisser.
-const DRAG_THRESHOLD_PX = 3;
 
 // Aperçu d'un déplacement en cours : l'objet suit le pointeur, le document ne change pas.
 type Preview =
@@ -113,10 +111,28 @@ function portRefOf(hit: HTMLElement | SVGElement): PortRef | null {
   return device === undefined || port === undefined ? null : { device, port };
 }
 
-function portName(label: string, status: PortStatus, faults: number, warnings: number): string {
+// Nom accessible d'un port, dans l'ordre du contrat (partie 9.3, point 23) : libellé du port,
+// libellé de l'appareil, état du signal, « occupé » ou « libre », puis « défaut » ou
+// « avertissement » s'il en porte.
+function portName(
+  port: string,
+  device: string,
+  status: PortStatus,
+  occupied: boolean,
+  faults: number,
+  warnings: number,
+): string {
   const marks = `${faults > 0 ? ', défaut' : ''}${warnings > 0 ? ', avertissement' : ''}`;
-  return `${label} : ${STATUS_LABELS[status]}${marks}`;
+  return `${port}, ${device}, ${STATUS_LABELS[status]}, ${occupied ? 'occupé' : 'libre'}${marks}`;
 }
+
+// Identifiant du masque qui retire du dessin des câbles ce qui passe sous un appareil, un port ou
+// une source.
+const CABLE_MASK_ID = 'plan-cable-mask';
+// Le masque couvre tout ce qui peut être dessiné, bien au-delà du plan (en unités de dessin).
+const MASK_REACH = 100_000;
+// Rayon masqué autour d'un port : celui de son symbole, trait compris.
+const PORT_MASK_RADIUS = 7.2;
 
 function Zones({ plan }: { plan: PlanDef }) {
   return (
@@ -518,6 +534,13 @@ export function Plan() {
       case 'cable':
         cancelPending();
         select({ kind: 'cable', id: current.id });
+        // Le clic a porté sur la zone sensible du câble, qui ne prend pas le focus : il va au
+        // dessin du câble, d'où le clavier reprend.
+        svgRef.current
+          ?.querySelector<SVGGElement>(
+            `g[data-hit="cable"][data-cable="${CSS.escape(current.id)}"]`,
+          )
+          ?.focus({ preventScroll: true });
         break;
     }
   };
@@ -561,6 +584,18 @@ export function Plan() {
     });
   };
 
+  // Sélectionne l'appareil, la source ou le câble qui a le focus.
+  const selectHit = (hit: HTMLElement | SVGElement): void => {
+    const { hit: kind, device, part, source, cable } = hit.dataset;
+    if (kind === 'device' && device !== undefined && part !== undefined) {
+      select({ kind: 'device', id: device, part });
+    } else if (kind === 'source' && source !== undefined) {
+      select({ kind: 'source', id: source });
+    } else if (kind === 'cable' && cable !== undefined) {
+      select({ kind: 'cable', id: cable });
+    }
+  };
+
   const onKeyDown = (event: KeyboardEvent<SVGSVGElement>): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) {
       return;
@@ -591,14 +626,7 @@ export function Plan() {
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      const { device, part, source, cable } = hit.dataset;
-      if (kind === 'device' && device !== undefined && part !== undefined) {
-        select({ kind: 'device', id: device, part });
-      } else if (kind === 'source' && source !== undefined) {
-        select({ kind: 'source', id: source });
-      } else if (kind === 'cable' && cable !== undefined) {
-        select({ kind: 'cable', id: cable });
-      }
+      selectHit(hit);
     }
   };
 
@@ -607,16 +635,87 @@ export function Plan() {
       return;
     }
     const hit = hitOf(event.target);
-    // La barre d'espace qui vient de servir à déplacer le plan ne désigne pas le port.
-    if (hit?.dataset.hit === 'port' && !spaceUsed.current) {
+    // La barre d'espace qui vient de servir à déplacer le plan ne désigne ni ne sélectionne rien.
+    if (hit === null || spaceUsed.current) {
+      return;
+    }
+    if (hit.dataset.hit === 'port') {
       const ref = portRefOf(hit);
       if (ref !== null) {
         activatePort(ref);
       }
+    } else {
+      // Espace sélectionne, comme Entrée (contrat, partie 9.3, point 24).
+      selectHit(hit);
     }
   };
 
   // --- Dessin ------------------------------------------------------------------------------------
+
+  // Un câble est dessiné en deux fois (contrat, partie 9.3, point 24). L'ordre de tabulation suit
+  // l'ordre du document : les câbles y viennent après les appareils et les sources. Leur dessin,
+  // qui prend le focus, est donc écrit en dernier, et un masque en retire ce qui passe sous un
+  // appareil, un port ou une source. Leur zone sensible au pointeur, elle, reste écrite avant les
+  // appareils : un port ou un appareil placé sur un câble reçoit le clic.
+  const renderCableHit = (cable: CableInstance) => {
+    const a = anchors.get(portKey(cable.ends[0]));
+    const b = anchors.get(portKey(cable.ends[1]));
+    return a === undefined || b === undefined ? null : (
+      <path
+        key={cable.id}
+        className="cable-hit"
+        data-hit="cable"
+        data-cable={cable.id}
+        d={cablePath(a, b)}
+        aria-hidden="true"
+      />
+    );
+  };
+
+  const renderCableMask = () => (
+    <mask
+      id={CABLE_MASK_ID}
+      maskUnits="userSpaceOnUse"
+      x={-MASK_REACH}
+      y={-MASK_REACH}
+      width={2 * MASK_REACH}
+      height={2 * MASK_REACH}
+    >
+      <rect
+        x={-MASK_REACH}
+        y={-MASK_REACH}
+        width={2 * MASK_REACH}
+        height={2 * MASK_REACH}
+        fill="white"
+      />
+      {nodes.map((node) => (
+        <g
+          key={`${node.device.id}/${node.part.id}`}
+          transform={`translate(${node.x} ${node.y})`}
+          fill="black"
+        >
+          <rect
+            x={-node.shape.width / 2}
+            y={-node.shape.height / 2}
+            width={node.shape.width}
+            height={node.shape.height}
+            rx={6}
+          />
+          {node.shape.ports.map((place) => (
+            <circle key={place.port.id} cx={place.x} cy={place.y} r={PORT_MASK_RADIUS} />
+          ))}
+        </g>
+      ))}
+      {(document?.installation.acousticSources ?? []).map((source) => {
+        const at = positionOfSource(source.id);
+        if (at === undefined) {
+          return null;
+        }
+        const { x, y } = toUnits(at);
+        return <circle key={source.id} cx={x} cy={y} r={SOURCE_RADIUS} fill="black" />;
+      })}
+    </mask>
+  );
 
   const renderCable = (cable: CableInstance) => {
     const a = anchors.get(portKey(cable.ends[0]));
@@ -646,8 +745,9 @@ export function Plan() {
         aria-label={`${label}, ${formatLength(cable.lengthM)}, signal : ${STATUS_LABELS[status]}`}
       >
         <path className="cable-halo" d={d} />
+        <path className="cable-bed" d={d} />
+        <path className="cable-tint" d={d} />
         <path className="cable-line" d={d} />
-        <path className="cable-hit" d={d} />
       </g>
     );
   };
@@ -719,7 +819,7 @@ export function Plan() {
         </g>
         <text className="node-label" y={halfH + 12} aria-hidden="true">
           {lines.map((line, rank) => (
-            <tspan key={line} x={0} dy={rank === 0 ? 0 : 11.5}>
+            <tspan key={rank} x={0} dy={rank === 0 ? 0 : 11.5}>
               {line}
             </tspan>
           ))}
@@ -747,7 +847,14 @@ export function Plan() {
               data-warnings={warnings.join(' ')}
               role="button"
               tabIndex={0}
-              aria-label={portName(place.port.label, status, faults.length, warnings.length)}
+              aria-label={portName(
+                place.port.label,
+                def.label,
+                status,
+                occupied.has(key),
+                faults.length,
+                warnings.length,
+              )}
             >
               <rect
                 className="port-hit"
@@ -798,7 +905,7 @@ export function Plan() {
         </g>
         <text className="node-label" y={SOURCE_RADIUS + 12} aria-hidden="true">
           {wrapLabel(label).map((line, rank) => (
-            <tspan key={line} x={0} dy={rank === 0 ? 0 : 11.5}>
+            <tspan key={rank} x={0} dy={rank === 0 ? 0 : 11.5}>
               {line}
             </tspan>
           ))}
@@ -961,10 +1068,12 @@ export function Plan() {
             <Zones plan={plan} />
             {renderLinks()}
             {renderAims()}
-            {document.installation.cables.map(renderCable)}
+            {document.installation.cables.map(renderCableHit)}
             {renderChoice()}
             {nodes.map(renderNode)}
             {document.installation.acousticSources.map(renderSource)}
+            {renderCableMask()}
+            <g mask={`url(#${CABLE_MASK_ID})`}>{document.installation.cables.map(renderCable)}</g>
             {renderProbeMarks()}
             {renderPending()}
           </g>

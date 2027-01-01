@@ -2,7 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { fitView, zoomBy, ZOOM_STEP } from './camera';
 import { EXPORT_FILE_NAME, exportText } from './storage';
-import { importDocumentText, newDocument, redo, undo, usePlateauStore } from './store';
+import { importDocumentFile, newDocument, redo, undo, usePlateauStore } from './store';
+
+// HYPOTHÈSE DE L'INTERFACE : durée, en millisecondes, pendant laquelle l'adresse du fichier exporté
+// reste valide. Le navigateur doit avoir commencé le téléchargement avant qu'elle soit révoquée ;
+// la valeur ne vient ni du PRD ni d'une norme (contrat du lot L2, partie 9.3, point 28).
+const EXPORT_URL_LIFETIME_MS = 10_000;
 
 // Télécharge le document tel quel, en JSON indenté (contrat du lot L2, partie 4.6).
 function downloadDocument(): void {
@@ -20,7 +25,7 @@ function downloadDocument(): void {
   // L'adresse est libérée une fois le téléchargement parti.
   window.setTimeout(() => {
     URL.revokeObjectURL(url);
-  }, 10_000);
+  }, EXPORT_URL_LIFETIME_MS);
 }
 
 export function Toolbar() {
@@ -115,6 +120,7 @@ export function Toolbar() {
           type="button"
           className="button"
           data-testid="import-document"
+          disabled={!ready}
           title="Ouvrir un plateau enregistré dans un fichier"
           onClick={() => {
             fileRef.current?.click();
@@ -134,10 +140,7 @@ export function Toolbar() {
             const input = event.currentTarget;
             const file = input.files?.[0];
             if (file !== undefined) {
-              void file
-                .text()
-                .then(importDocumentText)
-                .catch(() => importDocumentText(''));
+              void importDocumentFile(file);
             }
             // Le même fichier peut être choisi deux fois de suite.
             input.value = '';
