@@ -22,6 +22,7 @@ import { registerFrame, resolveCamera, zoomBy } from './camera';
 import { cableDefOf, equipmentOf, partOfPort, partsOf, planOf, profileOf } from './catalogIndex';
 import { EFFORT_LABELS, formatLength, STATUS_LABELS } from './format';
 import {
+  BODY_WIDTH,
   cablePath,
   cablePoint,
   pendingPath,
@@ -656,7 +657,9 @@ export function Plan() {
     const selected = selection?.kind === 'device' && selection.id === device.id;
     const selectedPart = selected && selection.part === part.id;
     const label = def.parts === undefined ? def.label : part.label;
-    const lines = wrapLabel(label);
+    // Partie étroite (appareil en plusieurs parties) : libellé et symbole resserrés.
+    const narrow = shape.width < BODY_WIDTH;
+    const lines = wrapLabel(label, narrow ? 9 : 19);
     const halfW = shape.width / 2;
     const halfH = shape.height / 2;
     return (
@@ -698,7 +701,13 @@ export function Plan() {
               rx={3}
             />
           ) : null}
-          <FamilyGlyph family={def.family} />
+          {narrow ? (
+            <g transform="scale(0.7)">
+              <FamilyGlyph family={def.family} />
+            </g>
+          ) : (
+            <FamilyGlyph family={def.family} />
+          )}
           <rect
             className="focus-ring"
             x={-halfW - 3}

@@ -18,6 +18,9 @@ export const UNIT = 40;
 // l'autre gardent leurs ports séparés.
 export const BODY_WIDTH = 52;
 export const BODY_MIN_HEIGHT = 40;
+// Corps d'une partie d'un appareil en plusieurs parties (boîtier de scène et son éclaté) : plus
+// étroit, pour que deux parties posées à 1 m l'une de l'autre par le moteur ne se recouvrent pas.
+export const PART_BODY_WIDTH = 24;
 // Ports : côté de la zone cliquable, écart entre deux ports d'un même bord, débord sur le bord.
 export const PORT_HIT = 16;
 export const PORT_PITCH = 18;
@@ -43,8 +46,8 @@ export interface PartShape {
 
 const shapes = new Map<string, PartShape>();
 
-function column(ports: PortDef[], side: PortSide): PortPlace[] {
-  const x = (side === 'left' ? -1 : 1) * (BODY_WIDTH / 2 + PORT_OVERHANG);
+function column(ports: PortDef[], side: PortSide, width: number): PortPlace[] {
+  const x = (side === 'left' ? -1 : 1) * (width / 2 + PORT_OVERHANG);
   return ports.map((port, rank) => ({
     port,
     side,
@@ -65,10 +68,11 @@ export function shapeOfPart(def: EquipmentDef, part: EquipmentPart): PartShape {
   const inputs = ports.filter((port) => port.direction === 'in');
   const outputs = ports.filter((port) => port.direction !== 'in');
   const rows = Math.max(inputs.length, outputs.length);
+  const width = def.parts === undefined ? BODY_WIDTH : PART_BODY_WIDTH;
   const shape: PartShape = {
-    width: BODY_WIDTH,
+    width,
     height: Math.max(BODY_MIN_HEIGHT, rows * PORT_PITCH + 6),
-    ports: [...column(inputs, 'left'), ...column(outputs, 'right')],
+    ports: [...column(inputs, 'left', width), ...column(outputs, 'right', width)],
   };
   shapes.set(key, shape);
   return shape;
@@ -85,9 +89,14 @@ export interface Anchor {
   side: PortSide;
 }
 
-function controlOffset(a: Anchor, b: Anchor): number {
-  const distance = Math.hypot(b.x - a.x, b.y - a.y);
-  return Math.min(120, Math.max(8, distance * 0.4));
+// Longueur de la tangente au départ d'un port. Si l'autre bout est du côté où regarde le port, la
+// courbe part franchement vers lui ; s'il est derrière, elle fait une boucle courte pour revenir.
+function controlOffset(from: Anchor, to: { x: number; y: number }): number {
+  const ahead = (to.x - from.x) * direction(from.side);
+  if (ahead <= 0) {
+    return 26;
+  }
+  return Math.min(120, Math.max(10, ahead * 0.5));
 }
 
 // Un câble pend un peu, comme un câble posé au sol sans être tendu : même entre deux ports à la
@@ -109,12 +118,11 @@ interface Curve {
 }
 
 function curveOf(a: Anchor, b: Anchor): Curve {
-  const offset = controlOffset(a, b);
   const sag = sagOf(a, b);
   return {
     p0: { x: a.x, y: a.y },
-    p1: { x: a.x + direction(a.side) * offset, y: a.y + sag },
-    p2: { x: b.x + direction(b.side) * offset, y: b.y + sag },
+    p1: { x: a.x + direction(a.side) * controlOffset(a, b), y: a.y + sag },
+    p2: { x: b.x + direction(b.side) * controlOffset(b, a), y: b.y + sag },
     p3: { x: b.x, y: b.y },
   };
 }
@@ -142,7 +150,7 @@ export function cablePoint(a: Anchor, b: Anchor, t: number): { x: number; y: num
 
 // Tracé du câble en cours de pose : du premier port jusqu'au pointeur.
 export function pendingPath(a: Anchor, to: { x: number; y: number }): string {
-  const offset = Math.min(80, Math.max(16, Math.hypot(to.x - a.x, to.y - a.y) * 0.4));
+  const offset = Math.min(80, controlOffset(a, to));
   const c1 = { x: a.x + direction(a.side) * offset, y: a.y + sagOf(a, to) };
   return `M ${round(a.x)} ${round(a.y)} Q ${round(c1.x)} ${round(c1.y)}, ${round(to.x)} ${round(to.y)}`;
 }

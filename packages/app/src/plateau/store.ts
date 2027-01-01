@@ -311,6 +311,9 @@ function samePort(a: PortRef, b: PortRef): boolean {
   return a.device === b.device && a.port === b.port;
 }
 
+// Demandes « quels câbles entre ces deux ports ? » parties au moteur et pas encore revenues.
+let linking = 0;
+
 // Deux ports sont désignés : le moteur dit quels câbles les relient. Le choix s'ouvre, ou le refus
 // s'affiche (contrat, parties 4.3 et 9.2).
 export function requestLink(a: PortRef, b: PortRef): Promise<void> {
@@ -318,6 +321,7 @@ export function requestLink(a: PortRef, b: PortRef): Promise<void> {
   if (samePort(a, b)) {
     return Promise.resolve();
   }
+  linking += 1;
   return enqueue(async (client) => {
     const choice = await client.listCables(a, b);
     if (choice.refusal !== null) {
@@ -339,6 +343,7 @@ export function requestLink(a: PortRef, b: PortRef): Promise<void> {
     }
     setState({
       toast: null,
+      pending: null,
       chooser: {
         a,
         b,
@@ -347,11 +352,17 @@ export function requestLink(a: PortRef, b: PortRef): Promise<void> {
         lengthM: first.suggestedLengthM,
       },
     });
+  }).finally(() => {
+    linking -= 1;
   });
 }
 
 // Un port est désigné, à la souris ou au clavier : premier port d'un câble, ou second.
 export function activatePort(ref: PortRef): void {
+  // La réponse du moteur sur les deux ports déjà désignés n'est pas arrivée : on l'attend.
+  if (linking > 0) {
+    return;
+  }
   const { pending } = getState();
   if (pending === null) {
     setState({ pending: ref, chooser: null });
@@ -363,7 +374,9 @@ export function activatePort(ref: PortRef): void {
 }
 
 export function startPending(ref: PortRef): void {
-  setState({ pending: ref, chooser: null });
+  if (linking === 0) {
+    setState({ pending: ref, chooser: null });
+  }
 }
 
 export function cancelPending(): void {
