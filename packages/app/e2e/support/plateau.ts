@@ -1,8 +1,9 @@
 // Outils des parcours de la vue Plateau (contrat du lot L2, parties 4 et 5).
 //
 // Les parcours n'utilisent que les identifiants de test et les attributs de la partie 4.2 du
-// contrat, et la sauvegarde locale de la partie 4.6 (clé « labo-sono:document »), qui donne le
-// document reçu du moteur : positions, câbles, visées, sondes.
+// contrat, et la sauvegarde locale (partie 4.6, puis partie 9.3, point 13 : base IndexedDB
+// « labo-sono », magasin « state », clé « document »), qui donne le document reçu du moteur :
+// positions, câbles, visées, sondes.
 //
 // Lectures retenues là où le contrat ne fixe pas la forme (signalées au chef de projet) :
 // - le rectangle de « zone-<id> » à l'écran est celui de la zone, à l'échelle du plan : il sert à
@@ -23,8 +24,14 @@ import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { displayedValues, plain, TOLERANCE_DB } from './screen';
 
-// Sauvegarde locale et export (contrat, partie 4.6).
-export const STORAGE_KEY = 'labo-sono:document';
+// Sauvegarde locale (contrat, partie 9.3, point 13) : base IndexedDB « labo-sono », version 1,
+// magasin d'objets « state », clé « document » ; la valeur est le texte JSON.stringify(document).
+export const SAVE_DB = { name: 'labo-sono', version: 1, store: 'state', key: 'document' } as const;
+// Ancienne clé du stockage simple (partie 4.6) : plus rien n'y est écrit.
+export const LEGACY_STORAGE_KEY = 'labo-sono:document';
+// État de la sauvegarde, porté par « data-save » sur le conteneur « plateau » (point 14).
+export type SaveState = 'pending' | 'saved' | 'failed';
+// Export (contrat, partie 4.6).
 export const EXPORT_FILE_NAME = 'labo-sono-plateau.json';
 // Document (contrat, partie 2.2).
 export const DOCUMENT_FORMAT = 'labo-sono-installation';
@@ -515,8 +522,15 @@ export class Plateau {
 
   // --- Sauvegarde locale ----------------------------------------------------------------------
 
+  // Texte sauvegardé dans IndexedDB, ou null s'il n'y en a pas.
   async storedText(): Promise<string | null> {
-    return this.page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    return readSavedText(this.page);
+  }
+
+  // Attend que le document présent soit écrit : à faire avant de recharger la page ou de toucher
+  // à la sauvegarde.
+  async expectSaveState(state: SaveState): Promise<void> {
+    await expect(this.page.getByTestId('plateau')).toHaveAttribute('data-save', state);
   }
 
   async storedDocument(): Promise<StoredDocument | null> {
@@ -564,10 +578,109 @@ export async function openLocalPlateau(page: Page): Promise<Plateau> {
   return ready(page);
 }
 
-// Après un rechargement de la page : même attente qu'à l'ouverture.
+// Après un rechargement de la page : même attente qu'à l'ouverture. Avant de recharger, on attend
+// que le document présent soit écrit (data-save="saved") : l'écriture dans IndexedDB ne se fait
+// pas dans l'instant.
 export async function reloadPlateau(plateau: Plateau): Promise<Plateau> {
+  await plateau.expectSaveState('saved');
   await plateau.page.reload();
   return ready(plateau.page);
+}
+
+// --- Sauvegarde locale, lue et écrite par le parcours ------------------------------------------
+
+// Lit le texte sauvegardé. Une base absente, un magasin absent ou une clé absente rendent null.
+// La base n'est jamais créée par cette lecture : l'application doit pouvoir la créer elle-même.
+export async function readSavedText(page: Page): Promise<string | null> {
+  return page.evaluate(async ({ name, store, key }) => {
+    const known = await indexedDB.databases();
+    if (!known.some((entry) => entry.name === name)) {
+      return null;
+    }
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        reject(new Error(`ouverture de la base impossible : ${String(request.error)}`));
+      };
+    });
+    try {
+      if (!db.objectStoreNames.contains(store)) {
+        return null;
+      }
+      const value = await new Promise<unknown>((resolve, reject) => {
+        const request = db.transaction(store, 'readonly').objectStore(store).get(key);
+        request.onsuccess = () => {
+          resolve(request.result);
+        };
+        request.onerror = () => {
+          reject(new Error(`lecture de la sauvegarde impossible : ${String(request.error)}`));
+        };
+      });
+      if (value === undefined) {
+        return null;
+      }
+      if (typeof value !== 'string') {
+        // Contrat, point 13 : « la valeur est le texte JSON.stringify(document) ».
+        throw new Error(`la sauvegarde doit être un texte, pas une valeur de type ${typeof value}`);
+      }
+      return value;
+    } finally {
+      db.close();
+    }
+  }, SAVE_DB);
+}
+
+// Écrit un texte à la place de la sauvegarde, ou la retire (null). La base est créée à la forme du
+// contrat si elle n'existe pas encore.
+export async function writeSavedText(page: Page, text: string | null): Promise<void> {
+  await page.evaluate(
+    async ({ name, version, store, key, value }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name, version);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains(store)) {
+            request.result.createObjectStore(store);
+          }
+        };
+        request.onsuccess = () => {
+          resolve(request.result);
+        };
+        request.onerror = () => {
+          reject(new Error(`ouverture de la base impossible : ${String(request.error)}`));
+        };
+      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const transaction = db.transaction(store, 'readwrite');
+          if (value === null) {
+            transaction.objectStore(store).delete(key);
+          } else {
+            transaction.objectStore(store).put(value, key);
+          }
+          transaction.oncomplete = () => {
+            resolve();
+          };
+          transaction.onerror = () => {
+            reject(new Error(`écriture impossible : ${String(transaction.error)}`));
+          };
+          transaction.onabort = () => {
+            reject(new Error(`écriture abandonnée : ${String(transaction.error)}`));
+          };
+        });
+      } finally {
+        db.close();
+      }
+    },
+    { ...SAVE_DB, value: text },
+  );
+}
+
+// Texte écrit sous l'ancienne clé du stockage simple, ou null.
+export async function legacyStoredText(page: Page): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), LEGACY_STORAGE_KEY);
 }
 
 // --- Clavier ----------------------------------------------------------------------------------

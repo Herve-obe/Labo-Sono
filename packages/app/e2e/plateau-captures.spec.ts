@@ -12,8 +12,8 @@ import {
   openLocalPlateau,
   openPlateau,
   reloadPlateau,
-  STORAGE_KEY,
   VOICE_LINE_POSITIONS,
+  writeSavedText,
 } from './support/plateau';
 import type { Plateau } from './support/plateau';
 import { capture, pngSize, projectSize, settle, snapshot } from './support/screen';
@@ -167,9 +167,8 @@ test.describe("captures reproductibles à l'octet", () => {
     const before = await snapshot(page);
 
     // Plateau neuf : la sauvegarde est retirée, puis la page rechargée.
-    await page.evaluate((key) => {
-      localStorage.removeItem(key);
-    }, STORAGE_KEY);
+    await first.expectSaveState('saved');
+    await writeSavedText(page, null);
     const second = await reloadPlateau(first);
     expect(await second.objectIds('device')).toEqual([]);
     await buildProbeScene(second);

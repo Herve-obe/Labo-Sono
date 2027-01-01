@@ -1,4 +1,6 @@
-// Sauvegarde locale, export, import et nouveau plateau (contrat du lot L2, parties 4.2 et 4.6).
+// Sauvegarde locale, export, import et nouveau plateau (contrat du lot L2, parties 4.2 et 4.6 ;
+// partie 9.3, points 13, 14 et 16, qui priment : la sauvegarde est dans IndexedDB, base
+// « labo-sono », magasin « state », clé « document », et non plus dans le stockage simple).
 //
 // « Sauvegarde locale : le document reçu du moteur est écrit dans le stockage du navigateur (clé
 // labo-sono:document) après chaque action acceptée. À l'ouverture, il est relu [...]. Un document
@@ -20,6 +22,12 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
+  releaseEngineWorker,
+  sentToEngineWorker,
+  setEngineWorkerMode,
+  watchEngineWorker,
+} from './support/engine-worker';
+import {
   buildVoiceLine,
   DOCUMENT_FORMAT,
   DOCUMENT_KEYS,
@@ -27,8 +35,11 @@ import {
   EXPORT_FILE_NAME,
   openPlateau,
   PLAN,
+  legacyStoredText,
+  LEGACY_STORAGE_KEY,
   reloadPlateau,
-  STORAGE_KEY,
+  SAVE_DB,
+  writeSavedText,
 } from './support/plateau';
 import type { Plateau, StoredDocument } from './support/plateau';
 
@@ -122,14 +133,11 @@ async function exportText(page: Page): Promise<{ name: string; text: string }> {
   return { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') };
 }
 
-// Remplace la sauvegarde par un texte donné, puis recharge la page.
-async function reopenWith(plateau: Plateau, text: string): Promise<Plateau> {
-  await plateau.page.evaluate(
-    ([key, value]) => {
-      localStorage.setItem(key, value);
-    },
-    [STORAGE_KEY, text] as const,
-  );
+// Remplace la sauvegarde par un texte donné (null : la retire), puis recharge la page. On attend
+// d'abord que l'application ait fini d'écrire la sienne, pour qu'elle ne recouvre pas le texte.
+async function reopenWith(plateau: Plateau, text: string | null): Promise<Plateau> {
+  await plateau.expectSaveState('saved');
+  await writeSavedText(plateau.page, text);
   return reloadPlateau(plateau);
 }
 
@@ -347,8 +355,8 @@ test.describe('sauvegarde locale', () => {
     await expect(plateau.device(id)).not.toHaveAttribute('data-selected', 'true');
   });
 
-  // Une sauvegarde vide n'est pas dans la liste : une clé vide peut se lire comme une absence de
-  // sauvegarde, et le contrat ne tranche pas.
+  // Une sauvegarde vide n'est pas dans la liste : elle vaut absence de sauvegarde, sans message
+  // (contrat, partie 9.2, point 9 ; voir plus bas).
   for (const file of MALFORMED_FILES.filter((candidate) => candidate.text !== '')) {
     test(`une sauvegarde qui ${file.name} est écartée : plateau neuf, et un message le dit`, async ({
       page,
@@ -631,5 +639,534 @@ test.describe('nouveau plateau', () => {
     const plateau = await reloadPlateau(first);
     expect(await plateau.objectIds('device')).toEqual([]);
     await expect(plateau.toast).toBeHidden();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Partie 9.3, points 13 et 14 : sauvegarde dans IndexedDB et état de la sauvegarde
+// ---------------------------------------------------------------------------------------------
+
+test.describe('sauvegarde dans IndexedDB (contrat, partie 9.3, point 13)', () => {
+  test('le document est écrit dans la base « labo-sono », version 1, magasin « state », clé « document », en texte JSON', async ({
+    page,
+  }) => {
+    const plateau = await openPlateau(page);
+    expect(await plateau.poseDevice('input-mic', { xM: 6, yM: 5 })).toBe('d1');
+    await plateau.expectSaveState('saved');
+
+    // La base et son magasin, lus sans passer par les outils du parcours.
+    const found = await page.evaluate(async ({ name, store, key }) => {
+      const known = (await indexedDB.databases()).find((entry) => entry.name === name);
+      if (known === undefined) {
+        return { version: null, stores: [], kind: 'base absente', value: null };
+      }
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onsuccess = () => {
+          resolve(request.result);
+        };
+        request.onerror = () => {
+          reject(new Error(String(request.error)));
+        };
+      });
+      const stores = [...db.objectStoreNames];
+      const value = stores.includes(store)
+        ? await new Promise<unknown>((resolve, reject) => {
+            const request = db.transaction(store, 'readonly').objectStore(store).get(key);
+            request.onsuccess = () => {
+              resolve(request.result);
+            };
+            request.onerror = () => {
+              reject(new Error(String(request.error)));
+            };
+          })
+        : undefined;
+      db.close();
+      return {
+        version: known.version ?? null,
+        stores,
+        kind: typeof value,
+        value: typeof value === 'string' ? value : null,
+      };
+    }, SAVE_DB);
+
+    expect(found.version).toBe(SAVE_DB.version);
+    expect(found.stores).toContain(SAVE_DB.store);
+    // La valeur est un texte, celui de JSON.stringify(document) : sans retrait ni saut de ligne.
+    expect(found.kind).toBe('string');
+    const text = found.value ?? '';
+    const document = JSON.parse(text) as StoredDocument;
+    expect(text).toBe(JSON.stringify(document));
+    expect(Object.keys(document).sort()).toEqual([...DOCUMENT_KEYS]);
+    expect(document.seq).toBe(1);
+    expect(document.installation.devices).toEqual([{ id: 'd1', def: 'input-mic', params: {} }]);
+    expect(document.layout.devices).toEqual({ d1: { main: { xM: 6, yM: 5 } } });
+  });
+
+  test('plus rien n’est écrit sous la clé « labo-sono:document » du stockage simple', async ({
+    page,
+  }) => {
+    const plateau = await openPlateau(page);
+    await plateau.expectSaveState('saved');
+    expect(await legacyStoredText(page)).toBeNull();
+    // Action acceptée, annulation, rétablissement : toujours rien.
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.click(plateau.undo);
+    await plateau.click(plateau.redo);
+    await expect.poll(() => plateau.stored((d) => d.installation.devices.length)).toBe(1);
+    await plateau.expectSaveState('saved');
+    expect(await legacyStoredText(page)).toBeNull();
+    // Ni après un rechargement.
+    await reloadPlateau(plateau);
+    expect(await legacyStoredText(page)).toBeNull();
+    expect(
+      await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes(':'))),
+      `clé attendue absente : ${LEGACY_STORAGE_KEY}`,
+    ).not.toContain(LEGACY_STORAGE_KEY);
+  });
+
+  // La préférence de thème reste où le lot L0 l'a mise (point 13, dernière phrase) : un plateau
+  // écrit dans l'ancien stockage n'est, lui, plus relu.
+  test('un plateau resté sous l’ancienne clé du stockage simple n’est pas relu', async ({
+    page,
+  }) => {
+    const first = await openPlateau(page);
+    await first.expectSaveState('saved');
+    await page.evaluate(
+      ([key, value]) => {
+        localStorage.setItem(key, value);
+      },
+      [LEGACY_STORAGE_KEY, JSON.stringify(handDocument())] as const,
+    );
+    const plateau = await reloadPlateau(first);
+    expect(await plateau.objectIds('device')).toEqual([]);
+    await expect(plateau.toast).toBeHidden();
+  });
+
+  // Partie 9.2, point 9 : « une sauvegarde vide (aucun texte) vaut absence de sauvegarde, sans
+  // message » ; point 13 : « texte vide ou clé absente sans message ».
+  test('première visite, aucune sauvegarde : plateau neuf, sans message', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const plateau = await openPlateau(page);
+    await plateau.expectSaveState('saved');
+    await expect(plateau.toast).toBeHidden();
+    expect(await plateau.objectIds('device')).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  for (const saved of [
+    { name: 'clé absente', text: null },
+    { name: 'texte vide', text: '' },
+  ]) {
+    test(`sauvegarde sans contenu (${saved.name}) : plateau neuf, sans message`, async ({
+      page,
+    }) => {
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      const first = await openPlateau(page);
+      await first.poseDevice('input-mic', { xM: 6, yM: 5 });
+      const plateau = await reopenWith(first, saved.text);
+
+      expect(await plateau.objectIds('device')).toEqual([]);
+      await plateau.expectSaveState('saved');
+      await expect(plateau.toast).toBeHidden();
+      await expect(plateau.undo).toBeDisabled();
+      // Plateau neuf et utilisable : la première pose porte le premier identifiant.
+      expect(await plateau.poseDevice('amp-2ch', { xM: 6, yM: 5 })).toBe('d1');
+      expect(pageErrors).toEqual([]);
+    });
+  }
+});
+
+// États de « data-save » vus depuis la dernière lecture : un observateur note chaque changement de
+// l'attribut sur le conteneur « plateau ».
+async function watchSaveStates(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const container = document.querySelector('[data-testid="plateau"]');
+    if (container === null) {
+      throw new Error('conteneur « plateau » introuvable');
+    }
+    const seen: string[] = [];
+    Reflect.set(window, 'laboSonoSaveStates', seen);
+    new MutationObserver(() => {
+      seen.push(container.getAttribute('data-save') ?? 'attribut absent');
+    }).observe(container, { attributes: true, attributeFilter: ['data-save'] });
+  });
+}
+
+async function seenSaveStates(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () => (Reflect.get(window, 'laboSonoSaveStates') as string[] | undefined) ?? [],
+  );
+}
+
+test.describe('état de la sauvegarde : « data-save » (contrat, partie 9.3, point 14)', () => {
+  test('« saved » à l’ouverture, puis « pending » et « saved » à chaque action acceptée', async ({
+    page,
+  }) => {
+    const plateau = await openPlateau(page);
+    await plateau.expectSaveState('saved');
+    await watchSaveStates(page);
+
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await expect.poll(() => plateau.stored((d) => d.seq)).toBe(1);
+    await plateau.expectSaveState('saved');
+    // Le document présent a changé avant d'être écrit : « pending », puis « saved ». Jamais
+    // « failed ».
+    const seen = await seenSaveStates(page);
+    expect(seen).toContain('pending');
+    expect(seen.at(-1)).toBe('saved');
+    expect(seen).not.toContain('failed');
+    expect(seen.every((state) => ['pending', 'saved'].includes(state))).toBe(true);
+  });
+
+  test('« saved » veut dire écrit : le texte sauvegardé est celui du document présent', async ({
+    page,
+  }) => {
+    const plateau = await openPlateau(page);
+    const id = await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.selectDevice(id);
+    await plateau.setNumber(plateau.param('gain'), 12);
+    await expect(plateau.undo).toBeEnabled();
+    await expect
+      .poll(async () => {
+        // Lu seulement quand l'état dit « saved » : la sauvegarde doit alors déjà porter le gain.
+        await plateau.expectSaveState('saved');
+        return plateau.stored((d) => d.installation.devices[0]?.params.gain);
+      })
+      .toBe(12);
+  });
+
+  // Base inutilisable ou écriture impossible, injectées avant les scripts de la page.
+  const BROKEN_STORAGE: { name: string; install: (page: Page) => Promise<unknown> }[] = [
+    {
+      name: 'l’ouverture de la base lève une exception',
+      install: (page) =>
+        page.addInitScript(() => {
+          IDBFactory.prototype.open = function refused(): IDBOpenDBRequest {
+            throw new DOMException('Base indisponible (parcours).', 'SecurityError');
+          };
+        }),
+    },
+    {
+      name: 'l’ouverture de la base échoue (événement « error »)',
+      install: (page) =>
+        page.addInitScript(() => {
+          IDBFactory.prototype.open = function failing(): IDBOpenDBRequest {
+            const request = new EventTarget();
+            Object.assign(request, {
+              error: new DOMException('Base indisponible (parcours).', 'UnknownError'),
+              result: undefined,
+              readyState: 'done',
+              source: null,
+              transaction: null,
+              onerror: null,
+              onsuccess: null,
+              onupgradeneeded: null,
+              onblocked: null,
+            });
+            setTimeout(() => {
+              const event = new Event('error');
+              request.dispatchEvent(event);
+              const handler: unknown = Reflect.get(request, 'onerror');
+              if (typeof handler === 'function') {
+                Reflect.apply(handler, request, [event]);
+              }
+            }, 0);
+            return request as unknown as IDBOpenDBRequest;
+          };
+        }),
+    },
+    {
+      name: 'chaque écriture échoue',
+      install: (page) =>
+        page.addInitScript(() => {
+          const refuse = function refused(): IDBRequest<IDBValidKey> {
+            throw new DOMException('Écriture impossible (parcours).', 'QuotaExceededError');
+          };
+          IDBObjectStore.prototype.put = refuse;
+          IDBObjectStore.prototype.add = refuse;
+        }),
+    },
+  ];
+
+  for (const broken of BROKEN_STORAGE) {
+    test(`sauvegarde impossible (${broken.name}) : « failed », message « storage-unavailable », plateau utilisable`, async ({
+      page,
+    }) => {
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      await broken.install(page);
+      const plateau = await openPlateau(page);
+
+      await plateau.expectSaveState('failed');
+      const unavailable = page.locator('[data-testid="toast"][data-code="storage-unavailable"]');
+      await expect(unavailable).toBeVisible();
+      await expect(unavailable).toHaveAttribute('role', 'status');
+      // « qui invite à exporter le plateau pour le garder ».
+      await expect(unavailable).toContainText(/export/i);
+      await expect(unavailable).toHaveCount(1);
+      // Le moteur n'y est pour rien.
+      await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
+
+      // Le plateau reste utilisable : poser, annuler, rétablir, exporter.
+      const id = await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+      expect(id).toBe('d1');
+      await expect(plateau.device(id)).toHaveAttribute('data-def', 'input-mic');
+      await plateau.expectSaveState('failed');
+      await plateau.click(plateau.undo);
+      await expect(plateau.device(id)).toBeHidden();
+      await plateau.click(plateau.redo);
+      await expect(plateau.device(id)).toBeVisible();
+      const exported = JSON.parse((await exportText(page)).text) as StoredDocument;
+      expect(exported.installation.devices.map((device) => device.def)).toEqual(['input-mic']);
+
+      // « Un échec affiche une fois le message » : fermé, il ne revient pas aux échecs suivants.
+      if (await unavailable.isVisible()) {
+        await page.getByTestId('toast-close').click();
+      }
+      await expect(unavailable).toBeHidden();
+      await plateau.poseDevice('amp-2ch', { xM: 10, yM: 8 });
+      await plateau.expectSaveState('failed');
+      await expect(unavailable).toBeHidden();
+      expect(pageErrors).toEqual([]);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Partie 9.3, point 16 : import borné
+// ---------------------------------------------------------------------------------------------
+
+// Taille maximale d'un fichier importé : 1 000 000 octets (HYPOTHÈSE DE L'INTERFACE).
+const MAX_IMPORT_BYTES = 1_000_000;
+
+// Document valide, allongé par des espaces jusqu'à « bytes » octets : des espaces après un document
+// JSON ne changent pas sa lecture. Le texte n'a que des caractères d'un octet.
+function paddedDocument(bytes: number): string {
+  const text = JSON.stringify(handDocument());
+  expect(Buffer.byteLength(text, 'utf8')).toBe(text.length);
+  expect(text.length).toBeLessThan(bytes);
+  return text + ' '.repeat(bytes - text.length);
+}
+
+// Compte les lectures de fichiers faites par la page (Blob et FileReader).
+async function countFileReads(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let reads = 0;
+    Reflect.set(window, 'laboSonoFileReads', () => reads);
+    for (const [owner, names] of [
+      [Blob.prototype, ['text', 'arrayBuffer', 'stream', 'bytes']],
+      [
+        FileReader.prototype,
+        ['readAsText', 'readAsArrayBuffer', 'readAsDataURL', 'readAsBinaryString'],
+      ],
+    ] as const) {
+      for (const name of names) {
+        const original: unknown = Reflect.get(owner, name);
+        if (typeof original !== 'function') {
+          continue;
+        }
+        Reflect.set(owner, name, function counted(this: unknown, ...args: unknown[]): unknown {
+          reads += 1;
+          return Reflect.apply(original, this, args);
+        });
+      }
+    }
+  });
+}
+
+async function fileReads(page: Page): Promise<number> {
+  return page.evaluate(() => (Reflect.get(window, 'laboSonoFileReads') as () => number)());
+}
+
+test.describe('import borné (contrat, partie 9.3, point 16)', () => {
+  test('un fichier de 1 000 001 octets est refusé sans être lu : « invalid-document », plateau en place', async ({
+    page,
+  }) => {
+    await countFileReads(page);
+    const plateau = await openPlateau(page);
+    const id = await plateau.poseDevice('amp-2ch', { xM: 10, yM: 8 });
+    await expect.poll(() => plateau.stored((d) => d.seq)).toBe(1);
+    await plateau.expectSaveState('saved');
+    const before = await plateau.storedText();
+    const readsBefore = await fileReads(page);
+
+    // Le même document, à 1 000 000 octets, est accepté (test suivant) : seul l'octet de trop le
+    // fait refuser.
+    const text = paddedDocument(MAX_IMPORT_BYTES + 1);
+    expect(Buffer.byteLength(text, 'utf8')).toBe(1_000_001);
+    await importText(page, text);
+
+    await plateau.expectRefusal(INVALID_DOCUMENT);
+    await expect(plateau.device(id)).toHaveAttribute('data-def', 'amp-2ch');
+    expect(await plateau.objectIds('device')).toEqual([id]);
+    expect(await plateau.storedText()).toBe(before);
+    // « Sans être lu » : aucune lecture du fichier.
+    expect(await fileReads(page)).toBe(readsBefore);
+  });
+
+  test('un fichier de 1 000 000 octets juste est lu : un document valide de cette taille est importé', async ({
+    page,
+  }) => {
+    await countFileReads(page);
+    const plateau = await openPlateau(page);
+    const readsBefore = await fileReads(page);
+    const text = paddedDocument(MAX_IMPORT_BYTES);
+    expect(Buffer.byteLength(text, 'utf8')).toBe(1_000_000);
+    await importText(page, text);
+
+    await expect(plateau.device('d1')).toHaveAttribute('data-def', 'input-mic');
+    await expect(plateau.toast).toBeHidden();
+    expect(await fileReads(page)).toBeGreaterThan(readsBefore);
+  });
+
+  test('un fichier de 1 000 000 octets juste, de forme fausse, est refusé pour sa forme après lecture', async ({
+    page,
+  }) => {
+    await countFileReads(page);
+    const plateau = await openPlateau(page);
+    const readsBefore = await fileReads(page);
+    await importText(page, 'x'.repeat(MAX_IMPORT_BYTES));
+    await plateau.expectRefusal(INVALID_DOCUMENT);
+    expect(await fileReads(page)).toBeGreaterThan(readsBefore);
+  });
+
+  test('« import-document » est inactif tant que la session n’est pas ouverte', async ({
+    page,
+  }) => {
+    // Le Worker ne reçoit rien : la session ne s'ouvre pas.
+    await watchEngineWorker(page, 'mute');
+    await page.goto('./');
+    await expect(page.getByTestId('plateau')).toBeVisible();
+    await expect.poll(async () => (await sentToEngineWorker(page)).length).toBeGreaterThan(0);
+    await expect(page.getByTestId('import-document')).toBeDisabled();
+  });
+
+  test('« import-document » est actif une fois la session ouverte', async ({ page }) => {
+    await openPlateau(page);
+    await expect(page.getByTestId('import-document')).toBeEnabled();
+  });
+
+  // « Un refus de forme passe par la même file que les réponses du moteur : une réponse plus
+  // ancienne encore en attente ne l'efface pas. » Une pose est demandée, sa réponse est retenue ;
+  // un fichier de forme fausse est importé ; la réponse de la pose arrive ensuite. Cette réponse
+  // est plus ancienne que le refus : elle ne doit pas l'effacer.
+  test('un refus de forme n’est pas effacé par la réponse, plus ancienne, d’une action encore en attente', async ({
+    page,
+  }) => {
+    await watchEngineWorker(page);
+    const plateau = await openPlateau(page);
+    const first = await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('saved');
+
+    await setEngineWorkerMode(page, 'hold');
+    const sentBefore = (await sentToEngineWorker(page)).length;
+    await page.getByTestId('palette-item-amp-2ch').click();
+    await expect.poll(async () => (await sentToEngineWorker(page)).length).toBe(sentBefore + 1);
+    await importText(page, 'ceci est un texte, pas un plateau');
+
+    expect(await releaseEngineWorker(page)).toBe(1);
+    // La pose, plus ancienne, est acceptée : deux appareils.
+    await expect.poll(() => plateau.objectIds('device')).toHaveLength(2);
+    await expect.poll(() => plateau.stored((d) => d.installation.devices.length)).toBe(2);
+    await plateau.expectSaveState('saved');
+    // Le refus de forme, plus récent, est toujours affiché.
+    await plateau.expectRefusal(INVALID_DOCUMENT);
+    await expect(plateau.device(first)).toBeVisible();
+  });
+
+  // Contrat, partie 8.5, point 32 : « un fichier qui porte un champ en trop est refusé avec son
+  // motif, et le plateau en place est gardé ».
+  for (const extra of [
+    {
+      name: 'au premier niveau',
+      document: { ...handDocument(), comment: 'note du formateur' },
+    },
+    {
+      name: 'dans un appareil',
+      document: {
+        ...handDocument(),
+        installation: {
+          ...handDocument().installation,
+          devices: [{ id: 'd1', def: 'input-mic', params: {}, comment: 'note' }],
+        },
+      },
+    },
+  ]) {
+    test(`un fichier qui porte un champ en trop (${extra.name}) est refusé : plateau en place`, async ({
+      page,
+    }) => {
+      const plateau = await openPlateau(page);
+      const id = await plateau.poseDevice('amp-2ch', { xM: 10, yM: 8 });
+      await expect.poll(() => plateau.stored((d) => d.seq)).toBe(1);
+      await plateau.expectSaveState('saved');
+      const before = await plateau.storedText();
+      await importText(page, JSON.stringify(extra.document));
+      await plateau.expectRefusal(INVALID_DOCUMENT);
+      await expect(plateau.device(id)).toHaveAttribute('data-def', 'amp-2ch');
+      expect(await plateau.storedText()).toBe(before);
+    });
+
+    test(`une sauvegarde qui porte un champ en trop (${extra.name}) est écartée, et un message le dit`, async ({
+      page,
+    }) => {
+      const plateau = await reopenWith(await openPlateau(page), JSON.stringify(extra.document));
+      await plateau.expectRefusal(INVALID_DOCUMENT);
+      expect(await plateau.objectIds('device')).toEqual([]);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Partie 9.1, point 5 : « Échap ou un clic ailleurs désarme »
+// ---------------------------------------------------------------------------------------------
+
+test.describe('nouveau plateau : désarmement (contrat, partie 9.1, point 5)', () => {
+  // Plateau garni, bouton armé par un premier clic.
+  async function armed(page: Page): Promise<{ plateau: Plateau; id: string }> {
+    const plateau = await openPlateau(page);
+    const id = await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await expect.poll(() => plateau.stored((d) => d.seq)).toBe(1);
+    await page.getByTestId('new-document').click();
+    await expect(page.getByTestId('new-document')).toContainText(/confirmer/i);
+    return { plateau, id };
+  }
+
+  // Après le désarmement, un clic arme de nouveau au lieu de vider le plateau.
+  async function expectDisarmed(page: Page, plateau: Plateau, id: string): Promise<void> {
+    const button = page.getByTestId('new-document');
+    await expect(button).not.toContainText(/confirmer/i);
+    await expect(plateau.device(id)).toBeVisible();
+    await button.click();
+    await expect(button).toContainText(/confirmer/i);
+    await expect(plateau.device(id)).toBeVisible();
+    expect(await plateau.stored((d) => d.installation.devices.length)).toBe(1);
+  }
+
+  test('Échap désarme le bouton : le plateau reste garni', async ({ page }) => {
+    const { plateau, id } = await armed(page);
+    await page.keyboard.press('Escape');
+    await expectDisarmed(page, plateau, id);
+  });
+
+  test('un clic ailleurs, dans l’inspecteur, désarme le bouton', async ({ page }) => {
+    const { plateau, id } = await armed(page);
+    await plateau.inspector.click({ position: { x: 8, y: 8 } });
+    await expectDisarmed(page, plateau, id);
+  });
+
+  test('un clic sur un autre bouton de la barre d’outils désarme le bouton', async ({ page }) => {
+    const { plateau, id } = await armed(page);
+    await page.getByTestId('zoom-in').click();
+    await expectDisarmed(page, plateau, id);
+  });
+
+  test('un clic dans le vide du plan désarme le bouton', async ({ page }) => {
+    const { plateau, id } = await armed(page);
+    // (14 ; 11) : dans la salle, loin de l'appareil posé en (6 ; 5) et hors de la régie.
+    await plateau.clickAt(await plateau.screenPoint({ xM: 14, yM: 11 }));
+    await expectDisarmed(page, plateau, id);
   });
 });
