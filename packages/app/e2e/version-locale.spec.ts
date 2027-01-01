@@ -236,6 +236,25 @@ test.describe('réseau', () => {
     const plateau = await openLocalPlateau(page);
     const line = await buildVoiceLine(plateau, { aim: true });
     await plateau.addProbe(line.cable);
+    // Le niveau de jeu est choisi ici, pour que le calcul ne dépende pas du niveau que l'interface
+    // donne à une source qu'on vient de poser.
+    await plateau.selectSource(line.voice);
+    await plateau.choose(page.getByTestId('inspector-effort'), 'high');
+    await expect(plateau.source(line.voice)).toHaveAttribute('data-effort', 'high');
+    // Niveau de crête à la sortie de l'entrée micro, calculé à la main (formules du lot L1,
+    // valeurs du catalogue ; contrat du lot L2, parties 2.7, 7.5 et 7.6).
+    //   Voix chantée forte : 84 dB SPL moyens à 1 m + 14 dB de facteur de crête = 98 dB SPL.
+    //   Visée à 0,10 m, distance proposée par l'inspecteur (partie 7.6) :
+    //     98 + 20 log(1 / 0,10) = 118 dB SPL ; pression : 10^((118 - 94) / 20) = 15,85 Pa.
+    //   Micro chant, 1,85 mV/Pa : 29,32 mV, soit 20 log(0,02932 / 0,775) = -28,44 dBu à vide.
+    //   Sortie de 300 Ω chargée par les 2 kΩ de l'entrée : 20 log(2000 / 2300) = -1,21 dB,
+    //     soit -29,66 dBu à l'entrée.
+    //   Gain de 0 dB, rien de branché derrière : -29,66 dBu en sortie. Port de nature ligne, signal
+    //     passé par un étage actif, crête sous 0 dBu : « trop faible » (partie 2.7).
+    //   Gain de 35 dB : -29,66 + 35 = +5,34 dBu, dans la fenêtre de 0 à +9 dBu et sous le niveau
+    //     maximal de +22 dBu : « correct ».
+    // (Au niveau moyen, 7 dB plus bas, le même gain donnerait -1,66 dBu : « trop faible ».)
+    await plateau.expectStatus({ device: line.input, port: 'out' }, 'low');
     await plateau.selectDevice(line.input);
     await plateau.setNumber(plateau.param('gain'), 35);
     await plateau.expectStatus({ device: line.input, port: 'out' }, 'ok');
@@ -571,6 +590,9 @@ test.describe('lien de téléchargement', () => {
   });
 });
 
+// Le lot L1 est validé : sa capture versionnée, dans docs/captures/L1/, est une archive que ce
+// parcours ne réécrit plus (D-046). L'image est toujours prise et contrôlée ; « capture » l'écrit
+// dans le dossier de sortie de Playwright (voir support/screen.ts).
 test.describe('capture du lot L1 : version locale', () => {
   test('vue Plateau de la version locale, thème clair', async ({ page }, testInfo) => {
     await openLocal(page);

@@ -18,6 +18,22 @@ export function capturesDir(lot: string): string {
   return path.join(REPO_DIR, 'docs/captures', lot);
 }
 
+// Lots validés par Hervé : leurs captures versionnées sont une archive, un parcours ne les réécrit
+// plus (D-046). Un lot s'ajoute à cette liste quand il est validé.
+export const FROZEN_LOTS: readonly string[] = ['L0', 'L1'];
+
+// Fichier où un parcours écrit une capture, dossier créé.
+// - Lot en cours : docs/captures/<lot>/, versionné.
+// - Lot gelé : captures/<lot>/ dans le dossier de sortie de Playwright (test-results), qui n'est
+//   pas versionné. Le parcours garde ses contrôles sur l'image ; l'archive reste telle que validée.
+export function captureFile(testInfo: TestInfo, lot: string, fileName: string): string {
+  const dir = FROZEN_LOTS.includes(lot)
+    ? path.join(testInfo.project.outputDir, 'captures', lot)
+    : capturesDir(lot);
+  mkdirSync(dir, { recursive: true });
+  return path.join(dir, fileName);
+}
+
 // Texte affiché, ramené à des caractères simples : le signe moins typographique (U+2212) devient
 // un tiret, les espaces insécables (U+00A0, U+202F) deviennent des espaces.
 export function plain(text: string): string {
@@ -106,16 +122,15 @@ export async function snapshot(page: Page): Promise<Buffer> {
   return page.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' });
 }
 
-// Capture de la fenêtre, à l'échelle 1, rangée dans docs/captures/<lot>/.
+// Capture de la fenêtre, à l'échelle 1, rangée dans le dossier du lot (voir captureFile) sous le
+// nom « <nom>-<projet>.png ».
 export async function capture(
   page: Page,
   testInfo: TestInfo,
   lot: string,
   name: string,
 ): Promise<Buffer> {
-  const dir = capturesDir(lot);
-  mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${name}-${testInfo.project.name}.png`);
+  const file = captureFile(testInfo, lot, `${name}-${testInfo.project.name}.png`);
   await page.screenshot({ path: file, animations: 'disabled', caret: 'hide', scale: 'css' });
   return readFileSync(file);
 }

@@ -1,12 +1,16 @@
 // Captures du lot L0, à 1280 × 720 et à 1920 × 1080 (PRD, section 11 : une fusion exige une capture
-// Playwright aux deux tailles). Les fichiers sont rangés dans docs/captures/L0/ à la racine du dépôt.
-import { mkdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+// Playwright aux deux tailles).
+//
+// Le lot L0 est validé : ses captures versionnées, dans docs/captures/L0/, sont une archive que ce
+// parcours ne réécrit plus (D-046). La vue Plateau a changé depuis ; le parcours la photographie
+// toujours et contrôle l'image, mais l'écrit dans le dossier de sortie de Playwright (voir
+// support/screen.ts).
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
+import { captureFile } from './support/screen';
 
-// Racine du dépôt : ce fichier est dans packages/app/e2e.
-const CAPTURES_DIR = path.resolve(import.meta.dirname, '../../../docs/captures/L0');
+const LOT = 'L0';
 
 // Largeur et hauteur d'une image PNG, lues dans son en-tête : 8 octets de signature, puis le bloc
 // IHDR dont la largeur occupe les octets 16 à 19 et la hauteur les octets 20 à 23 (gros-boutiste).
@@ -48,8 +52,7 @@ async function showPlateau(page: Page, theme: 'light' | 'dark'): Promise<void> {
 }
 
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<Buffer> {
-  mkdirSync(CAPTURES_DIR, { recursive: true });
-  const file = path.join(CAPTURES_DIR, `${name}-${testInfo.project.name}.png`);
+  const file = captureFile(testInfo, LOT, `${name}-${testInfo.project.name}.png`);
   await page.screenshot({ path: file, animations: 'disabled', caret: 'hide', scale: 'css' });
   return readFileSync(file);
 }

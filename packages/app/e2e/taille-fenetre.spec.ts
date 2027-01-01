@@ -1,13 +1,14 @@
 // Résolution minimale de 1280 × 720 pixels CSS (PRD, section 9) et mise en page à cette taille.
 // Chaque test fixe lui-même la taille de la fenêtre : ce fichier ne tourne que dans le projet
 // 1280x720 (voir playwright.config.ts).
-import { mkdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { captureFile } from './support/screen';
 
-// Racine du dépôt : ce fichier est dans packages/app/e2e.
-const CAPTURES_DIR = path.resolve(import.meta.dirname, '../../../docs/captures/L0');
+// Le lot L0 est validé : sa capture versionnée est une archive, ce parcours écrit la sienne dans
+// le dossier de sortie de Playwright (D-046 ; voir support/screen.ts).
+const LOT = 'L0';
 
 const VIEW_IDS = ['plateau', 'console', 'racks', 'exercices', 'memo'] as const;
 
@@ -157,7 +158,7 @@ test.describe('résolution minimale', () => {
     await expect(message).toContainText(MACOS_FULL_SCREEN_SHORTCUT);
   });
 
-  test('capture : fenêtre trop petite à 1024 × 700', async ({ page }) => {
+  test('capture : fenêtre trop petite à 1024 × 700', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1024, height: 700 });
     await page.goto('./');
     await expectTooSmall(page, 1024, 700);
@@ -171,8 +172,7 @@ test.describe('résolution minimale', () => {
       await document.fonts.ready;
     });
 
-    mkdirSync(CAPTURES_DIR, { recursive: true });
-    const file = path.join(CAPTURES_DIR, 'fenetre-trop-petite-1024x700.png');
+    const file = captureFile(testInfo, LOT, 'fenetre-trop-petite-1024x700.png');
     await page.screenshot({ path: file, animations: 'disabled', caret: 'hide', scale: 'css' });
     expect(pngSize(readFileSync(file))).toEqual({ width: 1024, height: 700 });
   });
