@@ -394,6 +394,8 @@ Trois zones : la palette à gauche, le plan au centre, l'inspecteur à droite ; 
 | `inspector-add-probe`, `inspector-remove-probe`     | Sonde du câble sélectionné                                                                      |
 | `inspector-delete`                                  | Suppression de l'objet sélectionné                                                              |
 | `toast`                                             | Message de refus ; attribut `data-code` ; `role="status"`                                       |
+| `toast-close`                                       | Bouton « Fermer » du message de refus (9.3, point 19)                                           |
+| `save-failed-note`                                  | Rappel affiché tant que `data-save` vaut `failed` (9.4, point 31)                               |
 
 ### 4.3 Gestes (PRD, section 9)
 
@@ -685,3 +687,15 @@ Ces points complètent les parties 4 et 9. En cas de désaccord avec un texte an
 27. **Frontière avec le moteur** (remplace la dernière ligne de 4.1). Hors de `src/worker/`, l'interface n'importe du moteur que des types et des constantes (identifiants en majuscules). La règle ESLint refuse aussi l'import dynamique du moteur, un chemin relatif vers `packages/engine`, et l'import d'un module de `src/worker/` ailleurs que par le point d'entrée du Worker.
 28. **Valeurs de l'interface.** Le seuil de glisser est une seule constante partagée ; elle et le délai de révocation de l'adresse d'export sont marqués HYPOTHÈSE DE L'INTERFACE.
 29. **Choix de l'interface acceptés tels quels** : l'objet posé est sélectionné ; « Nouveau plateau » ne fait rien sur un plateau neuf et agit sans confirmation sur un plateau vide dont le compteur a avancé ; les déplacements aux flèches ne sont pas fusionnés dans l'historique ; les touches 1 à 5 de la rangée de chiffres changent de vue sans Maj, quelle que soit la disposition du clavier ; tant que le moteur n'a pas répondu sur deux ports désignés, un nouveau clic ou un nouveau glisser sur un port est ignoré ; les sondes se lisent dans un panneau sous l'inspecteur, avec un repère numéroté sur le câble.
+
+### 9.4 Précisions après la relecture finale (D-048)
+
+Ces points complètent la partie 9.3. En cas de désaccord avec un texte antérieur, c'est ce qui suit qui vaut.
+
+30. **État `failed`** (retouche le point 14). Après un échec, `data-save` reste `failed` jusqu'à ce qu'une écriture aboutisse : il ne repasse pas par `pending` entre deux essais. Une écriture réussie le remet à `saved`. Après une lecture en échec à l'ouverture, rien n'est écrit avant la première action acceptée : le plateau neuf ne recouvre pas une sauvegarde que l'on n'a pas pu lire.
+31. **Rappel de sauvegarde.** Tant que `data-save` vaut `failed`, le bandeau sous le plan affiche le rappel `save-failed-note`, qui invite à exporter le plateau. Il disparaît quand `data-save` revient à `saved`.
+32. **Bandeau de mise à jour** (complète le point 15). Trois textes, selon `data-save` : « Ton plateau est sauvegardé » pour `saved` ; une invitation à exporter avant de mettre à jour pour `pending` et pour `failed`. Tant que la session n'est pas ouverte, le bandeau ne dit rien du plateau.
+33. **Annuler pendant une saisie.** Dans un champ numérique dont la valeur tapée n'est pas validée, le raccourci d'annulation abandonne la saisie, comme Échap : le champ reprend la valeur du document, et aucune annulation n'est envoyée au moteur. Le raccourci de rétablissement ne fait alors rien. Sans saisie en cours, les deux raccourcis agissent comme ailleurs.
+34. **Touche maintenue.** La répétition d'une touche Entrée ou Espace maintenue est ignorée dans le plan et dans le choix du câble : un appui fait une action.
+35. **Frontière avec le moteur** (complète le point 27). La règle ESLint traite un gabarit de chaîne sans expression comme une chaîne, et refuse tout import dynamique dont l'argument n'est pas une chaîne littérale.
+36. **Choix de l'interface acceptés tels quels** (complète le point 29) : un câble est dessiné par une bande à la couleur de son état et un trait d'axe par-dessus, avec les mêmes tirets ; les câbles sont dessinés après les sources, masqués sous les appareils, les ports et les sources ; un voile assombrit le reste de la page sous le choix du câble ; Échap retire le message de refus et fait, dans le même appui, son action de la partie 4.4 ; les raccourcis sont coupés tant que le choix du câble est ouvert ; toute requête rompue qui n'est pas une réponse `error` est traitée comme une panne du moteur (point 17) ; deux validations pendant une même prise de focus partagent la clé de fusion ; un changement du champ qui ne vient pas d'une frappe (flèches, boutons du champ) est envoyé aussitôt ; le seuil de glisser vaut 4 pixels dans le plan comme dans la palette.
