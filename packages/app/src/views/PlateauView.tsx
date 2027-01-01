@@ -1,59 +1,94 @@
-// Vue Plateau : vide jusqu'au lot L2. D'ici là, elle ouvre le banc d'essai provisoire du moteur
-// (D-025), qui remplace son contenu sans être une fenêtre modale.
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { ViewPlaceholder } from '../components/ViewPlaceholder';
+// Vue Plateau (lot L2) : la palette à gauche, le plan au centre, l'inspecteur à droite, la barre
+// d'outils au-dessus du plan. Tout tient dans 1280 × 720 sans défilement de la page.
+import { useEffect } from 'react';
+import { CableChooser } from '../plateau/CableChooser';
+import { Inspector } from '../plateau/Inspector';
+import { MessageStrip } from '../plateau/MessageStrip';
+import { Palette } from '../plateau/Palette';
+import { Plan } from '../plateau/Plan';
+import { ProbePanel } from '../plateau/ProbePanel';
+import {
+  cancelPending,
+  closeChooser,
+  dismissToast,
+  removeSelection,
+  select,
+  usePlateauStore,
+} from '../plateau/store';
+import { Toolbar } from '../plateau/Toolbar';
+import '../plateau/plateau.css';
 
-// Le banc et les données de ses 50 cas ne sont chargés qu'à son ouverture.
-const EngineBench = lazy(async () => {
-  const module = await import('../bench/EngineBench');
-  return { default: module.EngineBench };
-});
+// Champ de saisie : les touches y corrigent le texte, elles ne touchent pas au plateau.
+function isTextField(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLSelectElement ||
+    target instanceof HTMLTextAreaElement
+  );
+}
 
 export function PlateauView() {
-  const [benchOpen, setBenchOpen] = useState(false);
-  const openButtonRef = useRef<HTMLButtonElement>(null);
-  // Vrai entre la fermeture du banc et le retour du focus sur le bouton qui l'avait ouvert.
-  const restoreFocus = useRef(false);
-
+  // Échap : annule le câble en cours, sinon ferme le choix du câble, sinon désélectionne.
+  // Suppr ou Retour arrière : retire l'objet sélectionné (contrat du lot L2, partie 4.4).
   useEffect(() => {
-    if (!benchOpen && restoreFocus.current) {
-      restoreFocus.current = false;
-      openButtonRef.current?.focus();
-    }
-  }, [benchOpen]);
-
-  if (benchOpen) {
-    return (
-      <section className="view" data-testid="view-plateau">
-        <Suspense fallback={<p className="lead">Ouverture du banc d&apos;essai en cours.</p>}>
-          <EngineBench
-            onClose={() => {
-              restoreFocus.current = true;
-              setBenchOpen(false);
-            }}
-          />
-        </Suspense>
-      </section>
-    );
-  }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const state = usePlateauStore.getState();
+      if (event.key === 'Escape') {
+        if (state.pending !== null) {
+          cancelPending();
+        } else if (state.chooser !== null) {
+          closeChooser();
+        } else if (state.selection !== null) {
+          select(null);
+        } else {
+          dismissToast();
+        }
+        return;
+      }
+      if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !isTextField(event.target) &&
+        state.chooser === null &&
+        state.selection !== null
+      ) {
+        event.preventDefault();
+        void removeSelection().then(() => {
+          // L'objet retiré avait peut-être le focus : il revient au plan, la touche Tab reprend
+          // de là.
+          if (document.activeElement === document.body) {
+            const plan = document.querySelector<SVGElement>('[data-testid="plan"]');
+            plan?.focus();
+          }
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   return (
-    <ViewPlaceholder
-      id="plateau"
-      title="Plateau"
-      actions={
-        <button
-          ref={openButtonRef}
-          type="button"
-          className="button"
-          data-testid="bench-open"
-          onClick={() => setBenchOpen(true)}
-        >
-          Banc d&apos;essai du moteur (provisoire)
-        </button>
-      }
-    >
-      Le plateau arrive au lot L2 : tu y placeras les appareils et tu les câbleras à la souris.
-    </ViewPlaceholder>
+    <section className="plateau-view" data-testid="view-plateau" aria-labelledby="plateau-title">
+      <h1 id="plateau-title" className="sr-only">
+        Plateau
+      </h1>
+      <div className="plateau" data-testid="plateau">
+        <Palette />
+        <Toolbar />
+        <div className="plan-area">
+          <Plan />
+          <CableChooser />
+        </div>
+        <MessageStrip />
+        <div className="side">
+          <Inspector />
+          <ProbePanel />
+        </div>
+      </div>
+    </section>
   );
 }

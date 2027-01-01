@@ -1,0 +1,845 @@
+/* Vue Plateau : palette à gauche, barre d'outils et plan au centre, inspecteur à droite.
+   Tout tient dans la zone de travail, sans défilement de la page ; seuls la palette et
+   l'inspecteur défilent, chacun dans son panneau. */
+.plateau-view {
+  height: 100%;
+}
+
+.plateau {
+  display: grid;
+  grid-template-columns: clamp(204px, 15vw, 272px) minmax(0, 1fr) clamp(282px, 19vw, 352px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'palette toolbar toolbar'
+    'palette plan side'
+    'palette message side';
+  gap: 8px;
+  height: 100%;
+}
+
+.plateau h2,
+.plateau h3 {
+  margin: 0;
+}
+
+.plateau .quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* --- Palette ---------------------------------------------------------------------------------- */
+
+.palette {
+  grid-area: palette;
+  min-height: 0;
+  padding: 8px 6px 10px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  user-select: none;
+}
+
+.palette h2,
+.inspector h2,
+.probe-panel h2,
+.cable-chooser h2 {
+  font: 700 19px/1.15 var(--f-disp);
+  letter-spacing: 0.02em;
+}
+
+.palette h3,
+.inspector h3 {
+  margin: 10px 0 3px;
+  color: var(--muted);
+  font: 600 12.5px/1.2 var(--f-disp);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.palette ul,
+.probe-panel ul,
+.port-list,
+.fault-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: grab;
+}
+
+.palette-item:hover {
+  border-color: var(--line);
+  background: var(--panel2);
+}
+
+.palette-glyph {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.palette-ghost {
+  position: fixed;
+  z-index: 10;
+  padding: 3px 8px;
+  border: 1px solid var(--fg);
+  border-radius: 5px;
+  background: var(--panel);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(10px, 10px);
+}
+
+/* --- Barre d'outils --------------------------------------------------------------------------- */
+
+.plateau-toolbar {
+  grid-area: toolbar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  user-select: none;
+}
+
+.tool-group {
+  display: flex;
+  gap: 6px;
+}
+
+.plateau .button:disabled {
+  border-style: dashed;
+  color: var(--muted);
+  cursor: default;
+}
+
+.plateau .button:disabled:hover {
+  border-color: var(--line);
+}
+
+.button-square {
+  min-width: 34px;
+  padding-inline: 8px;
+  font-family: var(--f-mono);
+}
+
+.button-small {
+  padding: 2px 8px;
+  font-size: 12.5px;
+}
+
+/* Bouton d'action principale : bord épais dans la couleur du texte. */
+.button-primary {
+  border: 2px solid var(--fg);
+  padding: 5px 11px;
+  background: var(--panel);
+  font-weight: 600;
+}
+
+/* Bouton armé (confirmation en deux clics) : fond inversé, lisible sans la couleur. */
+.button-armed {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--panel);
+}
+
+.button-danger {
+  align-self: flex-start;
+  margin-top: 12px;
+}
+
+/* --- Plan ------------------------------------------------------------------------------------- */
+
+.plan-area {
+  grid-area: plan;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.plan-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.plan {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+}
+
+.plan-frame[data-panning='true'] .plan {
+  cursor: grabbing;
+}
+
+.plan text {
+  font-family: var(--f-disp);
+  pointer-events: none;
+}
+
+.plan-floor {
+  fill: var(--panel);
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.plan-grid {
+  pointer-events: none;
+}
+
+.plan-dot {
+  fill: var(--dot);
+}
+
+/* Les zones se distinguent par leur contour (plein, tirets, pointillés) et par leur nom. */
+.zone rect {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+
+.zone-stage rect {
+  fill: var(--panel2);
+}
+
+.zone-audience rect {
+  stroke-dasharray: 10 6;
+}
+
+.zone-control rect {
+  fill: var(--panel2);
+  stroke-dasharray: 2 4;
+}
+
+.zone text {
+  fill: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Appareils. */
+.device,
+.source,
+.port,
+.cable {
+  outline: none;
+}
+
+.device,
+.source {
+  cursor: grab;
+}
+
+.device {
+  color: var(--facefg);
+}
+
+.source {
+  color: var(--fg);
+}
+
+.device-body {
+  fill: var(--face);
+  stroke: var(--fg);
+  stroke-width: 1.4;
+}
+
+.source-body {
+  fill: var(--panel);
+  stroke: var(--fg);
+  stroke-width: 1.4;
+}
+
+.device[data-selected='true'] .device-body,
+.source[data-selected='true'] .source-body {
+  stroke-width: 2.6;
+}
+
+/* Sélection : un cadre en tirets à l'intérieur du symbole, en plus du contour épaissi. */
+.device-selection {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.device-selection-other {
+  stroke-dasharray: 1 4;
+}
+
+.glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.glyph-solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.focus-ring {
+  display: none;
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.device:focus-visible .focus-ring,
+.source:focus-visible .focus-ring {
+  display: block;
+}
+
+.node-label {
+  fill: var(--fg);
+  stroke: var(--panel);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+/* Ports : la forme dit l'état, la couleur ne fait que la doubler. */
+.port {
+  cursor: crosshair;
+}
+
+.port-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.port:hover .port-hit {
+  fill: var(--panel);
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.port-pending .port-hit {
+  fill: var(--panel);
+  stroke: var(--fg);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 2;
+}
+
+.port:focus-visible .port-hit {
+  fill: var(--panel);
+  stroke: var(--fg);
+  stroke-width: 2.2;
+}
+
+.port-ring {
+  fill: var(--panel);
+  stroke: var(--fg);
+  stroke-width: 1.6;
+}
+
+.port-fill {
+  stroke: none;
+}
+
+.port-fill-low {
+  fill: var(--warn);
+}
+
+.port-fill-ok {
+  fill: var(--ok);
+}
+
+.port-fill-clipping {
+  fill: var(--err);
+}
+
+.port-stroke {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.port-mark {
+  stroke: var(--fg);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.port-mark-fault {
+  fill: var(--err);
+}
+
+.port-mark-warning {
+  fill: var(--warn);
+}
+
+/* Câbles : le tracé dit l'état du signal (pointillés : absent ; plein : correct ; tirets : trop
+   faible ; tirets et points : saturation ; points espacés : coupure). */
+.cable {
+  cursor: pointer;
+}
+
+.cable path,
+.cable-pending,
+.cable-choice,
+.part-link,
+.aim path {
+  fill: none;
+}
+
+.cable-halo {
+  stroke: var(--panel);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.cable-line {
+  stroke: var(--fg);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.cable-absent .cable-line {
+  stroke: var(--muted);
+  stroke-dasharray: 1.5 5;
+}
+
+.cable-ok .cable-line {
+  stroke: var(--ok);
+}
+
+.cable-low .cable-line {
+  stroke: var(--warn);
+  stroke-dasharray: 9 5;
+}
+
+.cable-clipping .cable-line {
+  stroke: var(--err);
+  stroke-dasharray: 12 4 2 4;
+}
+
+.cable-cut .cable-line {
+  stroke: var(--err);
+  stroke-dasharray: 2 8;
+}
+
+.cable-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+
+/* Câble sélectionné : trait plus épais sur un liseré dans la couleur du texte. */
+.cable[data-selected='true'] .cable-halo {
+  stroke: var(--fg);
+  stroke-width: 8.5;
+}
+
+.cable[data-selected='true'] .cable-line {
+  stroke-width: 3.4;
+}
+
+.cable:focus-visible .cable-halo {
+  stroke: var(--fg);
+  stroke-width: 11;
+}
+
+.cable:focus-visible .cable-line {
+  stroke: var(--panel);
+  stroke-width: 3.4;
+}
+
+.cable-pending,
+.cable-choice {
+  stroke: var(--fg);
+  stroke-width: 2.2;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.part-link {
+  stroke: var(--muted);
+  stroke-width: 4.5;
+  stroke-dasharray: 2 5;
+  pointer-events: none;
+}
+
+.aim {
+  pointer-events: none;
+}
+
+.aim path {
+  stroke: var(--pri);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+}
+
+.aim-head {
+  fill: var(--pri);
+}
+
+.probe-mark {
+  pointer-events: none;
+}
+
+.probe-mark rect {
+  fill: var(--fg);
+  stroke: var(--panel);
+  stroke-width: 1.2;
+}
+
+.probe-mark text {
+  fill: var(--panel);
+  font: 700 10px/1 var(--f-mono);
+  text-anchor: middle;
+}
+
+/* --- Choix du câble --------------------------------------------------------------------------- */
+
+.cable-chooser {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 2;
+  width: min(470px, calc(100% - 20px));
+  padding: 10px 12px 12px;
+  border: 1.5px solid var(--fg);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
+  transform: translateX(-50%);
+}
+
+.chooser-group,
+.chooser-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chooser-actions {
+  margin-top: 12px;
+}
+
+.choice {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel2);
+  color: var(--fg);
+  font-size: 13.5px;
+}
+
+.choice-length {
+  font-size: 12.5px;
+}
+
+.choice:hover:enabled {
+  border-color: var(--muted);
+}
+
+/* Choix retenu : bord épais et filet dessous, dans la couleur du texte. */
+.choice[data-selected='true'] {
+  border-color: var(--fg);
+  background: var(--panel);
+  box-shadow: inset 0 -3px 0 var(--fg);
+  font-weight: 600;
+}
+
+.choice:disabled {
+  border-style: dashed;
+  color: var(--muted);
+  text-decoration: line-through;
+  cursor: default;
+}
+
+/* --- Message ---------------------------------------------------------------------------------- */
+
+.message-strip {
+  grid-area: message;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.message-strip p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.message-strip-refusal {
+  border-color: var(--fg);
+  border-width: 1.5px;
+}
+
+.message-strip-refusal p {
+  font-weight: 500;
+}
+
+.message-kind {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--fg);
+  color: var(--panel);
+  font: 600 12.5px/1.3 var(--f-disp);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* --- Inspecteur et sondes --------------------------------------------------------------------- */
+
+.side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.inspector,
+.probe-panel {
+  min-height: 0;
+  padding: 8px 12px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.inspector {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.probe-panel {
+  flex: 0 1 auto;
+  max-height: 46%;
+}
+
+.inspector-sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 13.5px;
+}
+
+.field-row-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-row-check input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--fg);
+}
+
+.field {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13.5px;
+}
+
+.field-number {
+  font-family: var(--f-mono);
+  font-size: 13px;
+}
+
+.field-range {
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--fg);
+}
+
+.field-with-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-with-value output {
+  flex: none;
+  min-width: 56px;
+  text-align: right;
+}
+
+.port-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.port-list li:first-child {
+  border-top: 0;
+}
+
+.port-name {
+  flex: 1 1 auto;
+  font-weight: 500;
+}
+
+.status-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+.level-line {
+  flex: 1 1 100%;
+  color: var(--muted);
+}
+
+.signal-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 4px 0;
+  font-size: 13.5px;
+}
+
+.fault-list li {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--fg);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* Un avertissement se distingue d'un défaut par son mot et par son bord en tirets. */
+.fault-list .warning {
+  border-style: dashed;
+}
+
+.fault-kind {
+  display: block;
+  font: 600 12px/1.3 var(--f-disp);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fault .fault-kind {
+  color: var(--err);
+}
+
+.probe {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.probe-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.probe-number {
+  flex: none;
+  width: 18px;
+  border-radius: 3px;
+  background: var(--fg);
+  color: var(--panel);
+  font: 700 12px/18px var(--f-mono);
+  text-align: center;
+}
+
+.probe-cable {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-weight: 500;
+  text-align: left;
+}
+
+.probe dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1px 10px;
+  margin: 4px 0 0;
+}
+
+.probe dl div {
+  display: contents;
+}
+
+.probe dt {
+  color: var(--muted);
+}
+
+.probe dd {
+  margin: 0;
+}
