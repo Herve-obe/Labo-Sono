@@ -216,3 +216,79 @@ test.describe('mise à jour proposée', () => {
     expect(await samePage(page)).toBe(true);
   });
 });
+
+// Contrat, partie 9.3, point 15 : « Le bandeau n'écrit "Ton plateau est sauvegardé" que si
+// data-save vaut saved. Sinon il invite à exporter le plateau avant de mettre à jour. »
+test.describe('bandeau de mise à jour et état de la sauvegarde (contrat, partie 9.3, point 15)', () => {
+  test('plateau sauvegardé : le bandeau écrit « Ton plateau est sauvegardé »', async ({
+    context,
+    page,
+    baseURL,
+  }) => {
+    const plateau = await openOnOlderVersion(context, page, baseURL);
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('saved');
+
+    await checkForUpdate(page);
+    await expectUpdateBanner(page);
+    const banner = page.getByTestId('update-available');
+    await expect(banner).toContainText('Ton plateau est sauvegardé');
+    await plateau.expectSaveState('saved');
+  });
+
+  // La sauvegarde échoue : chaque écriture dans IndexedDB est refusée, dès l'ouverture.
+  test('sauvegarde en échec : le bandeau ne dit pas que le plateau est sauvegardé, il invite à l’exporter', async ({
+    context,
+    page,
+    baseURL,
+  }) => {
+    await page.addInitScript(() => {
+      const refuse = function refused(): IDBRequest<IDBValidKey> {
+        throw new DOMException('Écriture impossible (parcours).', 'QuotaExceededError');
+      };
+      IDBObjectStore.prototype.put = refuse;
+      IDBObjectStore.prototype.add = refuse;
+    });
+    const plateau = await openOnOlderVersion(context, page, baseURL);
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('failed');
+
+    await checkForUpdate(page);
+    await expectUpdateBanner(page);
+    const banner = page.getByTestId('update-available');
+    await expect(banner).not.toContainText(/sauvegardé/i);
+    await expect(banner).toContainText(/export/i);
+    // Les deux choix restent proposés, et rien n'est rechargé.
+    await expect(page.getByTestId('update-apply')).toBeVisible();
+    await expect(page.getByTestId('update-dismiss')).toBeVisible();
+    expect(await samePage(page)).toBe(true);
+  });
+
+  // Le texte suit l'état : bandeau affiché pendant que la sauvegarde est juste, puis une écriture
+  // échoue. Le bandeau ne doit plus affirmer la sauvegarde.
+  test('le texte du bandeau suit « data-save » quand la sauvegarde échoue après son affichage', async ({
+    context,
+    page,
+    baseURL,
+  }) => {
+    const plateau = await openOnOlderVersion(context, page, baseURL);
+    await plateau.expectSaveState('saved');
+    await checkForUpdate(page);
+    await expectUpdateBanner(page);
+    const banner = page.getByTestId('update-available');
+    await expect(banner).toContainText('Ton plateau est sauvegardé');
+
+    await page.evaluate(() => {
+      const refuse = function refused(): IDBRequest<IDBValidKey> {
+        throw new DOMException('Écriture impossible (parcours).', 'QuotaExceededError');
+      };
+      IDBObjectStore.prototype.put = refuse;
+      IDBObjectStore.prototype.add = refuse;
+    });
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('failed');
+    await expect(banner).toBeVisible();
+    await expect(banner).not.toContainText(/sauvegardé/i);
+    await expect(banner).toContainText(/export/i);
+  });
+});
