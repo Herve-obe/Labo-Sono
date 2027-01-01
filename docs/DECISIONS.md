@@ -401,6 +401,21 @@ Le moteur traite ainsi les cas que le contrat ne détaillait pas. Les trois prem
 - **Laissé tel quel, en connaissance de cause** : `set-param` vers la valeur par défaut ajoute une entrée d'historique ; `reduceSession` rend le document présent par référence (sans effet à travers le Worker, qui copie) ; deux types nommés `Probe` coexistent (cas de référence du contenu, sonde du moteur).
 - **Point ouvert O-19** : lecture d'une sonde entre deux ports d'un même domaine.
 
+## 01/01/2027
+
+### D-046 : captures des lots validés gelées, trois parcours du lot L2 corrigés
+
+- **Contexte** : `pnpm e2e` réécrivait sept captures versionnées de lots déjà validés par Hervé (six sous `docs/captures/L0`, une par taille sous `docs/captures/L1`), parce que les parcours de ces lots photographient la vue Plateau, qui change au lot L2. Par ailleurs, au premier passage complet sur l'interface du lot L2, 7 parcours échouaient aux deux tailles (776 réussis, 14 échecs) à cause de trois erreurs dans les tests.
+- **Décision** : les captures d'un lot validé sont une archive ; un parcours ne les réécrit plus. La liste des lots gelés (`FROZEN_LOTS`, aujourd'hui `L0` et `L1`) est dans `packages/app/e2e/support/screen.ts`. Pour un lot gelé, le parcours garde tous ses contrôles sur l'image mais l'écrit dans le dossier de sortie non versionné de Playwright (`packages/app/test-results/captures/<lot>/`). Le parcours `captures-archive.spec.ts` contrôle la règle. Un lot s'ajoute à la liste quand Hervé l'a validé.
+- **Conséquence acceptée** : en intégration continue, les images fraîches des lots gelés ne sont conservées qu'en cas d'échec. L'archive versionnée suffit.
+- **Parcours corrigés par le testeur** (aucun défaut de l'application) :
+
+| Parcours                     | Erreur                                                                                                    | Correction                                                                                               |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `plateau-critere.spec.ts`    | 13 ports attendus, alors que la chaîne du critère en compte 14                                            | Constante `CRITERION_PORTS = 14`, addition en commentaire                                                |
+| `plateau-sauvegarde.spec.ts` | Deux documents écrits à la main avec les bouts du câble XLR à l'envers (refus du genre avant la longueur) | Bouts dans le sens du modèle : `ends[0]` reçoit l'extrémité 0 du câble                                   |
+| `version-locale.spec.ts`     | « correct » attendu avec 35 dB de gain sur une voix au niveau moyen (-1,66 dBu, donc « trop faible »)     | Voix au niveau fort : -29,66 dBu à 0 dB (« trop faible »), +5,34 dBu à 35 dB (« correct »), calcul écrit |
+
 ## Points ouverts pour les lots suivants
 
 | #    | Point                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Lot concerné         |
