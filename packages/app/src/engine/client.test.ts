@@ -13,10 +13,11 @@
 // La directive « reference lib="dom" » en tête de fichier : ce test est aussi compilé par
 // tsconfig.tests.json, sans la bibliothèque DOM, alors que le client emploie le type Worker.
 //
-// Lecture retenue pour « vide » et « illisible » : le contrat demande qu'aucune requête n'attende
-// sans fin. Le client peut ignorer une telle réponse (la requête aboutit ensuite, ou tombe au
-// délai de garde) ou la traiter comme une panne (les requêtes sont rompues) : les deux sont
-// admis. Dans les deux cas, recevoir la réponse ne lève pas d'exception.
+// Lecture retenue pour « vide » et « illisible », à l'écriture de la partie 4.1 : le client pouvait
+// ignorer une telle réponse ou la traiter comme une panne. La partie 9.2, point 10, a tranché
+// depuis : elle est ignorée, ne rejette aucune requête et ne prévient pas les écouteurs de panne.
+// Les tests de la fin du fichier (« réponse ignorée ») le vérifient ; les premiers, plus larges,
+// restent vrais.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEngineClient } from './client';
 import type { EngineClient } from './client';
@@ -523,5 +524,168 @@ describe('aucune requête en attente sans fin', () => {
     expect(requests.every((request) => request.tracked.state === 'pending')).toBe(true);
     await elapse(1);
     expect(requests.every((request) => request.tracked.state === 'rejected')).toBe(true);
+  });
+});
+
+// Contrat, partie 9.2, point 10 : « Une réponse vide, illisible ou d'identifiant inconnu est
+// ignorée : elle ne rejette aucune requête et ne met pas la barre d'état en erreur. »
+describe('réponse ignorée (contrat, partie 9.2, point 10)', () => {
+  const IGNORED: [string, (id: number) => unknown][] = [
+    ['undefined', () => undefined],
+    ['null', () => null],
+    ['un texte', () => 'pong'],
+    ['un nombre', () => 42],
+    ['un tableau', () => [1, 2, 3]],
+    ['un objet vide', () => ({})],
+    ['un objet sans identifiant', () => ({ type: 'pong', engineVersion: '9.9.9' })],
+    ['un identifiant qui n’est pas un nombre', (id) => ({ id: String(id), type: 'pong' })],
+    ['le bon identifiant, sans type', (id) => ({ id })],
+    ['un identifiant inconnu', (id) => pong(id + 1000)],
+  ];
+
+  for (const [name, build] of IGNORED) {
+    it(`${name} : la requête en attente n'est ni tenue ni rompue, et aboutit ensuite`, async () => {
+      const { client, worker } = start();
+      const failures: Error[] = [];
+      client.onFailure((error) => failures.push(error));
+      const { tracked, id } = ping(client, worker);
+
+      worker.respond(build(id));
+      await elapse(0);
+      expect(tracked.state).toBe('pending');
+      // Pas une panne : les écouteurs ne sont pas prévenus, le Worker n'est pas arrêté.
+      expect(failures).toEqual([]);
+      expect(worker.terminated).toBe(false);
+
+      // La vraie réponse est encore attendue, et prise.
+      worker.respond(pong(id));
+      await elapse(0);
+      expect(tracked.state).toBe('fulfilled');
+      expect(tracked.value).toEqual(pong(id));
+    });
+  }
+
+  it('sans vraie réponse ensuite, la requête est rompue à 10 000 ms, pas avant', async () => {
+    const { client, worker } = start();
+    const { tracked, id } = ping(client, worker);
+    worker.respond(undefined);
+    worker.respond({ id });
+    await elapse(GUARD_DELAY_MS - 1);
+    expect(tracked.state).toBe('pending');
+    await elapse(1);
+    expectTransportError(tracked);
+  });
+});
+
+// Contrat, partie 2.9 : requête { id, type: 'dispatch', action, mergeKey? }. La clé de fusion est
+// ce qui fait d'un geste continu une seule entrée d'historique (partie 2.7) : si le client ne la
+// transmet pas, chaque pas du geste devient une entrée.
+describe('dispatch : action et clé de fusion', () => {
+  const ACTION = {
+    type: 'set-param',
+    device: 'd1',
+    param: 'gain',
+    value: 35,
+  } as const;
+
+  it('transmet l’action et la clé de fusion reçues, telles quelles', () => {
+    const { client, worker } = start();
+    track(client.dispatch(ACTION, 'gain-d1-geste-7'));
+    expect(worker.posted).toEqual([
+      { id: postedId(worker, 0), type: 'dispatch', action: ACTION, mergeKey: 'gain-d1-geste-7' },
+    ]);
+  });
+
+  it('deux envois de clés différentes partent chacun avec la sienne', () => {
+    const { client, worker } = start();
+    track(client.dispatch(ACTION, 'geste-1'));
+    track(client.dispatch({ ...ACTION, value: 36 }, 'geste-2'));
+    expect(worker.posted.map((message) => (message as { mergeKey?: unknown }).mergeKey)).toEqual([
+      'geste-1',
+      'geste-2',
+    ]);
+  });
+
+  it('sans clé de fusion, la requête n’en porte pas', () => {
+    const { client, worker } = start();
+    track(client.dispatch(ACTION));
+    expect(worker.posted).toEqual([{ id: postedId(worker, 0), type: 'dispatch', action: ACTION }]);
+    expect(Object.keys(worker.posted[0] as object)).not.toContain('mergeKey');
+  });
+});
+
+// Contrat, partie 9.2, point 10 : « Une panne du Worker (événement d'erreur) rejette toutes les
+// requêtes en attente et passe la barre d'état en erreur : le client expose pour cela un écouteur
+// de panne. »
+describe('écouteur de panne', () => {
+  function failWorker(worker: FakeWorker): void {
+    worker.emit('error', { message: 'Uncaught Error: panne simulée' });
+  }
+
+  it('une panne prévient chaque écouteur, une fois, avec une erreur lisible', async () => {
+    const { client, worker } = start();
+    const first: Error[] = [];
+    const second: Error[] = [];
+    client.onFailure((error) => first.push(error));
+    client.onFailure((error) => second.push(error));
+    expect(first).toEqual([]);
+
+    failWorker(worker);
+    await elapse(0);
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    expect(first[0]).toBeInstanceOf(Error);
+    // Un message pour l'utilisateur : une phrase, pas un code.
+    expect(first[0]?.message.length).toBeGreaterThan(10);
+  });
+
+  it('sans panne, l’écouteur n’est jamais appelé : ni à la réponse, ni au délai de garde', async () => {
+    const { client, worker } = start();
+    const failures: Error[] = [];
+    client.onFailure((error) => failures.push(error));
+    const answered = ping(client, worker);
+    worker.respond(pong(answered.id));
+    const silent = ping(client, worker);
+    await elapse(GUARD_DELAY_MS);
+    expect(answered.tracked.state).toBe('fulfilled');
+    expect(silent.tracked.state).toBe('rejected');
+    // Le délai de garde rompt la requête ; le client, lui, reste utilisable : ce n'est pas une
+    // panne du Worker.
+    expect(failures).toEqual([]);
+  });
+
+  it('un écouteur retiré n’est plus prévenu ; les autres le sont toujours', async () => {
+    const { client, worker } = start();
+    const removed: Error[] = [];
+    const kept: Error[] = [];
+    const remove = client.onFailure((error) => removed.push(error));
+    client.onFailure((error) => kept.push(error));
+    remove();
+
+    failWorker(worker);
+    await elapse(0);
+    expect(removed).toEqual([]);
+    expect(kept).toHaveLength(1);
+  });
+
+  it('retirer deux fois le même écouteur ne lève pas d’exception', () => {
+    const { client } = start();
+    const remove = client.onFailure(() => undefined);
+    remove();
+    expect(() => {
+      remove();
+    }).not.toThrow();
+  });
+
+  it('une seconde panne ne prévient pas de nouveau', async () => {
+    const { client, worker } = start();
+    const failures: Error[] = [];
+    client.onFailure((error) => failures.push(error));
+    failWorker(worker);
+    await elapse(0);
+    failWorker(worker);
+    worker.emit('error', { message: 'Uncaught Error: autre panne' });
+    await elapse(GUARD_DELAY_MS);
+    expect(failures).toHaveLength(1);
   });
 });
