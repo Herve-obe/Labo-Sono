@@ -1,4 +1,6 @@
-// Provenance des valeurs chiffrées d'un équipement ou d'un profil de source (règle D-012).
+// Provenance des valeurs chiffrées d'un équipement ou d'un profil de source (règle D-012). Les
+// contrôles communs aux hypothèses (champ désigné présent, chemin cité une seule fois) servent
+// aussi aux câbles (cables.ts).
 //
 // PRD, section 6, « Valeurs de référence » : le moteur et le Mémo n'utilisent que des valeurs
 // tirées de textes officiels ; toute autre valeur est une hypothèse du simulateur, signalée comme

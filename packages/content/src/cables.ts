@@ -6,8 +6,14 @@
 //
 // Contrat du lot L2, parties 3 et 7.2 : un modèle de câble propose une liste de longueurs
 // (« lengthsM »). La longueur d'un câble posé reste une donnée de l'installation ; le moteur
-// vérifie qu'elle figure dans cette liste. Les longueurs sont celles du commerce : ce ne sont pas
-// des valeurs de référence.
+// vérifie qu'elle figure dans cette liste.
+//
+// Contrat du lot L2, partie 8.5, point 28 (D-045) : les longueurs proposées sont des longueurs
+// courantes du commerce, choisies par le simulateur. Ce sont des hypothèses du simulateur, marquées
+// comme telles dans les données (règle D-012) : chaque câble du catalogue porte, dans sa liste
+// « assumptions », une hypothèse de chemin « lengthsM », dont le Mémo reprend la note. Le champ
+// reste facultatif dans le schéma : les câbles des cas de référence, données de test, n'en portent
+// pas.
 //
 // Les schémas de ce fichier décrivent exactement CableEnd et CableDef, types du moteur, ce que la
 // compilation vérifie (voir EngineConformity).
@@ -18,13 +24,14 @@ import cablesJson from '../data/cables.json';
 import { kebabIdSchema, textSchema } from './common';
 import type { Expect, SameType } from './common';
 import { parseCollection } from './parse';
+import { assumptionSchema, checkSourcing } from './sourcing';
 
 const cableEndSchema = z.strictObject({
   connector: z.enum(CONNECTORS),
   gender: z.enum(CONNECTOR_GENDERS).optional(),
 }) satisfies z.ZodType<CableEnd>;
 
-export const cableSchema = z.strictObject({
+const cableShape = z.strictObject({
   id: kebabIdSchema,
   label: textSchema,
   // Exactement deux extrémités.
@@ -52,6 +59,20 @@ export const cableSchema = z.strictObject({
         }
       });
     }),
+  // Hypothèses du simulateur propres au câble (règle D-012), de même forme que pour un équipement.
+  // Le moteur ne lit pas ce champ : il sert au Mémo.
+  assumptions: z.array(assumptionSchema).optional(),
+});
+
+// Câble : une hypothèse désigne un champ du câble (au lot L2 : « lengthsM »), une seule fois. Ce
+// sont les contrôles communs à toutes les hypothèses (voir sourcing.ts). Rien n'est exigé ici : la
+// présence de l'hypothèse sur chaque câble du catalogue est vérifiée par un test du contenu.
+export const cableSchema = cableShape.superRefine((cable, ctx) => {
+  checkSourcing(
+    { ...cable, assumptions: cable.assumptions ?? [] },
+    { what: 'du câble', values: [], required: false },
+    ctx,
+  );
 }) satisfies z.ZodType<CableDef>;
 
 // Preuve de conformité aux types du moteur, dans les deux sens (voir equipment.ts).

@@ -1340,12 +1340,20 @@
         "note": "Hypothèse du simulateur : 10 kΩ, valeur publiée pour l'entrée ligne grand public d'une petite console du commerce. L'usage va de 10 à 47 kΩ ; la norme demande au moins 22 kΩ (IEC 61938, édition 1996)."
       },
       {
+        "path": "ports.in-rca.connector",
+        "note": "Hypothèse du simulateur : une liaison stéréo (mini-jack, paire de RCA) est traitée comme un seul signal par connecteur."
+      },
+      {
         "path": "ports.in-minijack.maxLevel",
         "note": "Hypothèse du simulateur : une entrée ligne grand public admet au moins 2,8 V eff. avant surcharge (IEC 61938, édition 1996), soit +11,2 dBu ; cette valeur est retenue. +10 dBu sont publiés pour une petite console du commerce."
       },
       {
         "path": "ports.in-minijack.impedanceOhm",
         "note": "Hypothèse du simulateur : 10 kΩ, valeur publiée pour l'entrée ligne grand public d'une petite console du commerce. L'usage va de 10 à 47 kΩ ; la norme demande au moins 22 kΩ (IEC 61938, édition 1996)."
+      },
+      {
+        "path": "ports.in-minijack.connector",
+        "note": "Hypothèse du simulateur : une liaison stéréo (mini-jack, paire de RCA) est traitée comme un seul signal par connecteur."
       },
       {
         "path": "ports.out.maxLevel",
@@ -1430,6 +1438,10 @@
       {
         "path": "ports.out.impedanceOhm",
         "note": "Hypothèse du simulateur : l'impédance publiée d'une sortie casque d'ordinateur est inférieure à 24 Ω, et le plus souvent à 10 Ω ; 10 Ω retenus. Les valeurs lues viennent d'un seul constructeur."
+      },
+      {
+        "path": "ports.out.connector",
+        "note": "Hypothèse du simulateur : une liaison stéréo (mini-jack, paire de RCA) est traitée comme un seul signal par connecteur."
       }
     ]
   },
