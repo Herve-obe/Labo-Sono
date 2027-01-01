@@ -2,7 +2,8 @@
 // Deux règles d'architecture y sont verrouillées (PRD, section 10) :
 //  - le moteur (engine) est du TypeScript pur : ni DOM, ni React, ni Zod, ni import des autres paquets ;
 //  - le contenu (content) ne dépend pas de l'interface et ne prend du moteur que des types
-//    et des listes de constantes.
+//    et des listes de constantes ;
+//  - l'interface (app) n'appelle aucune fonction du moteur hors du Web Worker.
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -147,6 +148,32 @@ export default tseslint.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
+    },
+  },
+  {
+    // Interface, hors du Web Worker : le moteur ne tourne que dans le Worker. Le reste de
+    // l'interface lui envoie des actions et affiche l'état qu'il renvoie (PRD, section 10 ;
+    // point O-17 du journal des décisions). Du moteur, elle ne prend donc que des types et des
+    // listes de constantes (noms en MAJUSCULES) : jamais de fonction ni de logique.
+    files: ['packages/app/src/**/*.{ts,tsx}'],
+    ignores: ['packages/app/src/worker/**'],
+    rules: {
+      // Règle de typescript-eslint, qui sait distinguer les imports de types.
+      'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@labo-sono/engine', '@labo-sono/engine/*'],
+              allowImportNamePattern: '^[A-Z][A-Z0-9_]*$',
+              allowTypeImports: true,
+              message:
+                'Hors du Web Worker, l’interface n’importe du moteur que des types et des listes de constantes.',
+            },
+          ],
+        },
+      ],
     },
   },
   {
