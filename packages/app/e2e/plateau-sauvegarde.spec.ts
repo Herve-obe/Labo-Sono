@@ -933,6 +933,68 @@ test.describe('état de la sauvegarde : « data-save » (contrat, partie 9.3, po
       expect(pageErrors).toEqual([]);
     });
   }
+
+  // Contrat, partie 9.3, point 13 : « La préférence de thème reste dans le stockage simple. »
+  // Clé « labo-sono-theme » (lot L0, theme.spec.ts). Elle ne dépend donc pas d'IndexedDB : base
+  // inutilisable, le thème choisi est gardé au rechargement, et le plateau, lui, ne l'est pas.
+  test('la préférence de thème reste dans le stockage simple : gardée même sans IndexedDB', async ({
+    page,
+  }) => {
+    const [broken] = BROKEN_STORAGE;
+    if (broken === undefined) {
+      throw new Error('aucune panne de stockage décrite');
+    }
+    await broken.install(page);
+    const plateau = await openPlateau(page);
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('failed');
+    await page.getByTestId('theme-select').selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(await page.evaluate(() => window.localStorage.getItem('labo-sono-theme'))).toBe('dark');
+
+    await page.reload();
+    await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByTestId('theme-select')).toHaveValue('dark');
+    // Le plateau n'a pas pu être écrit : il est neuf.
+    expect(await plateau.objectIds('device')).toEqual([]);
+  });
+
+  test('plateau sauvegardé dans IndexedDB : la préférence de thème n’y est pas, elle est dans le stockage simple', async ({
+    page,
+  }) => {
+    const plateau = await openPlateau(page);
+    await page.getByTestId('theme-select').selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('saved');
+    expect(await page.evaluate(() => window.localStorage.getItem('labo-sono-theme'))).toBe('dark');
+    // Le magasin « state » ne porte que la clé « document ».
+    const keys = await page.evaluate(
+      ({ name, store }) =>
+        new Promise<string[]>((resolve, reject) => {
+          const open = indexedDB.open(name);
+          open.onerror = () => {
+            reject(new Error('base illisible'));
+          };
+          open.onsuccess = () => {
+            const db = open.result;
+            const request = db.transaction(store, 'readonly').objectStore(store).getAllKeys();
+            request.onerror = () => {
+              reject(new Error('magasin illisible'));
+            };
+            request.onsuccess = () => {
+              db.close();
+              resolve(request.result.map(String));
+            };
+          };
+        }),
+      { name: 'labo-sono', store: 'state' },
+    );
+    expect(keys).toEqual(['document']);
+    // Et le document sauvegardé ne parle pas du thème.
+    expect(await plateau.storedText()).not.toMatch(/theme|dark/i);
+  });
 });
 
 // ---------------------------------------------------------------------------------------------
