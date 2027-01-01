@@ -129,7 +129,13 @@ export function NumberField({
       onPointerCancel={() => {
         pointerHeld.current = false;
       }}
+      onPointerLeave={() => {
+        // Bouton relâché hors du champ : l'appui est tenu pour terminé.
+        pointerHeld.current = false;
+      }}
       onKeyDown={(event) => {
+        // Une touche : le changement qui suit vient du clavier, pas d'un bouton du champ.
+        pointerHeld.current = false;
         if (type !== 'number') {
           return;
         }

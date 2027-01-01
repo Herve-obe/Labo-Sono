@@ -305,6 +305,7 @@
   font-size: 11px;
   font-weight: 600;
   text-anchor: middle;
+  pointer-events: none;
 }
 
 /* Ports : la forme dit l'état, la couleur ne fait que la doubler. */

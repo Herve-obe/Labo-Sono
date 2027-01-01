@@ -36,6 +36,11 @@ export function useShortcuts(enabled: boolean): void {
       if (event.altKey) {
         return;
       }
+      // Dialogue modal ouvert (choix du câble) : le reste de la page est hors d'atteinte, ses
+      // raccourcis aussi.
+      if (document.querySelector('dialog:modal') !== null) {
+        return;
+      }
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (command) {

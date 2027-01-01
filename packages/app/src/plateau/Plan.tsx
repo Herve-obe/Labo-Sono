@@ -756,10 +756,8 @@ export function Plan() {
     const { device, def, part, shape } = node;
     const selected = selection?.kind === 'device' && selection.id === device.id;
     const selectedPart = selected && selection.part === part.id;
-    const label = def.parts === undefined ? def.label : part.label;
     // Partie étroite (appareil en plusieurs parties) : libellé et symbole resserrés.
     const narrow = shape.width < BODY_WIDTH;
-    const lines = wrapLabel(label, narrow ? 9 : 19);
     const halfW = shape.width / 2;
     const halfH = shape.height / 2;
     return (
@@ -817,13 +815,6 @@ export function Plan() {
             rx={8}
           />
         </g>
-        <text className="node-label" y={halfH + 12} aria-hidden="true">
-          {lines.map((line, rank) => (
-            <tspan key={rank} x={0} dy={rank === 0 ? 0 : 11.5}>
-              {line}
-            </tspan>
-          ))}
-        </text>
         {shape.ports.map((place) => {
           const ref = { device: device.id, port: place.port.id };
           const key = portKey(ref);
@@ -903,16 +894,48 @@ export function Plan() {
           <SourceGlyph effort={source.effort} />
           <circle className="focus-ring" r={SOURCE_RADIUS + 3} />
         </g>
-        <text className="node-label" y={SOURCE_RADIUS + 12} aria-hidden="true">
-          {wrapLabel(label).map((line, rank) => (
-            <tspan key={rank} x={0} dy={rank === 0 ? 0 : 11.5}>
-              {line}
-            </tspan>
-          ))}
-        </text>
       </g>
     );
   };
+
+  // Libellés des appareils et des sources. Ils sont écrits après les câbles, pour qu'un câble qui
+  // passe dessous ne les coupe pas ; ils ne reçoivent ni le pointeur ni le focus.
+  const renderLabel = (key: string, x: number, y: number, lines: string[]) => (
+    <text key={key} className="node-label" x={x} y={y} aria-hidden="true">
+      {lines.map((line, rank) => (
+        <tspan key={rank} x={x} dy={rank === 0 ? 0 : 11.5}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+
+  const renderLabels = () => [
+    ...nodes.map((node) => {
+      // Partie étroite (appareil en plusieurs parties) : libellé resserré.
+      const narrow = node.shape.width < BODY_WIDTH;
+      const label = node.def.parts === undefined ? node.def.label : node.part.label;
+      return renderLabel(
+        `${node.device.id}/${node.part.id}`,
+        node.x,
+        node.y + node.shape.height / 2 + 12,
+        wrapLabel(label, narrow ? 9 : 19),
+      );
+    }),
+    ...(document?.installation.acousticSources ?? []).map((source) => {
+      const at = positionOfSource(source.id);
+      if (at === undefined) {
+        return null;
+      }
+      const { x, y } = toUnits(at);
+      return renderLabel(
+        `source/${source.id}`,
+        x,
+        y + SOURCE_RADIUS + 12,
+        wrapLabel(profileOf(source.profile)?.label ?? 'Source'),
+      );
+    }),
+  ];
 
   // Liaison entre les parties d'un même appareil (multipaire du boîtier de scène).
   const renderLinks = () =>
@@ -1074,6 +1097,7 @@ export function Plan() {
             {document.installation.acousticSources.map(renderSource)}
             {renderCableMask()}
             <g mask={`url(#${CABLE_MASK_ID})`}>{document.installation.cables.map(renderCable)}</g>
+            {renderLabels()}
             {renderProbeMarks()}
             {renderPending()}
           </g>
