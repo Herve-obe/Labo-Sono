@@ -415,7 +415,7 @@
 .cable-pending,
 .cable-choice,
 .part-link,
-.aim path {
+.aim-line {
   fill: none;
 }
 
@@ -501,7 +501,7 @@
   pointer-events: none;
 }
 
-.aim path {
+.aim-line {
   stroke: var(--pri);
   stroke-width: 1.8;
   stroke-dasharray: 5 4;

@@ -834,10 +834,16 @@ export function Plan() {
       }
       const a = toUnits(from);
       const b = toUnits(to);
-      // Le trait s'arrête au bord du symbole de la source : la pointe reste visible.
+      // Le trait s'arrête au bord du symbole de la source, où il porte une pointe.
       const length = Math.hypot(b.x - a.x, b.y - a.y);
-      const reach = length === 0 ? 0 : Math.max(0, length - SOURCE_RADIUS - 2) / length;
-      const end = { x: a.x + (b.x - a.x) * reach, y: a.y + (b.y - a.y) * reach };
+      if (length === 0) {
+        return null;
+      }
+      const ux = (b.x - a.x) / length;
+      const uy = (b.y - a.y) / length;
+      const reach = Math.max(0, length - SOURCE_RADIUS - 2);
+      const tip = { x: a.x + ux * reach, y: a.y + uy * reach };
+      const base = { x: tip.x - ux * 9, y: tip.y - uy * 9 };
       return (
         <g
           key={placement.microphone}
@@ -845,7 +851,11 @@ export function Plan() {
           data-testid={`aim-${placement.microphone}`}
           aria-hidden="true"
         >
-          <path d={`M ${a.x} ${a.y} L ${end.x} ${end.y}`} markerEnd="url(#aim-arrow)" />
+          <path className="aim-line" d={`M ${a.x} ${a.y} L ${base.x} ${base.y}`} />
+          <path
+            className="aim-head"
+            d={`M ${tip.x} ${tip.y} L ${base.x - uy * 4.5} ${base.y + ux * 4.5} L ${base.x + uy * 4.5} ${base.y - ux * 4.5} Z`}
+          />
         </g>
       );
     });
@@ -936,17 +946,6 @@ export function Plan() {
           >
             <circle className="plan-dot" cx={UNIT / 2} cy={UNIT / 2} r={1.1} />
           </pattern>
-          <marker
-            id="aim-arrow"
-            viewBox="0 0 10 10"
-            refX={9}
-            refY={5}
-            markerWidth={7}
-            markerHeight={7}
-            orient="auto"
-          >
-            <path className="aim-head" d="M 0 1 L 9 5 L 0 9 Z" />
-          </marker>
         </defs>
         {plan === undefined || camera === null || document === null ? null : (
           <g transform={`translate(${camera.x} ${camera.y}) scale(${scale})`}>

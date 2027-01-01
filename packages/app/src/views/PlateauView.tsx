@@ -10,6 +10,7 @@ import { ProbePanel } from '../plateau/ProbePanel';
 import {
   cancelPending,
   closeChooser,
+  confirmChooser,
   dismissToast,
   removeSelection,
   select,
@@ -33,6 +34,18 @@ export function PlateauView() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const state = usePlateauStore.getState();
+      // Choix du câble ouvert : Entrée le valide, où que soit le focus, sauf sur « Annuler ».
+      if (event.key === 'Enter' && state.chooser !== null) {
+        const onCancel =
+          event.target instanceof Element &&
+          event.target.closest('[data-testid="cable-cancel"]') !== null;
+        if (!onCancel) {
+          event.preventDefault();
+          event.stopPropagation();
+          void confirmChooser();
+        }
+        return;
+      }
       if (event.key === 'Escape') {
         if (state.pending !== null) {
           cancelPending();
@@ -65,9 +78,10 @@ export function PlateauView() {
         });
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    // En phase de capture : Entrée ne doit pas aussi agir sur l'élément qui a le focus.
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, []);
 

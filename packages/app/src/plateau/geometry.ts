@@ -14,7 +14,9 @@ import { portsOfPart } from './catalogIndex';
 export const UNIT = 40;
 
 // Corps d'un appareil.
-export const BODY_WIDTH = 72;
+// Avec ses ports, un symbole fait 72 unités de large (1,8 m) : deux appareils posés à 2 m l'un de
+// l'autre gardent leurs ports séparés.
+export const BODY_WIDTH = 52;
 export const BODY_MIN_HEIGHT = 40;
 // Ports : côté de la zone cliquable, écart entre deux ports d'un même bord, débord sur le bord.
 export const PORT_HIT = 16;
@@ -85,7 +87,14 @@ export interface Anchor {
 
 function controlOffset(a: Anchor, b: Anchor): number {
   const distance = Math.hypot(b.x - a.x, b.y - a.y);
-  return Math.min(120, Math.max(24, distance * 0.4));
+  return Math.min(120, Math.max(8, distance * 0.4));
+}
+
+// Un câble pend un peu, comme un câble posé au sol sans être tendu : même entre deux ports à la
+// même hauteur, son tracé n'est jamais un trait sans épaisseur.
+function sagOf(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const distance = Math.hypot(b.x - a.x, b.y - a.y);
+  return Math.min(18, Math.max(4, distance * 0.12));
 }
 
 function direction(side: PortSide): number {
@@ -101,10 +110,11 @@ interface Curve {
 
 function curveOf(a: Anchor, b: Anchor): Curve {
   const offset = controlOffset(a, b);
+  const sag = sagOf(a, b);
   return {
     p0: { x: a.x, y: a.y },
-    p1: { x: a.x + direction(a.side) * offset, y: a.y },
-    p2: { x: b.x + direction(b.side) * offset, y: b.y },
+    p1: { x: a.x + direction(a.side) * offset, y: a.y + sag },
+    p2: { x: b.x + direction(b.side) * offset, y: b.y + sag },
     p3: { x: b.x, y: b.y },
   };
 }
@@ -133,7 +143,7 @@ export function cablePoint(a: Anchor, b: Anchor, t: number): { x: number; y: num
 // Tracé du câble en cours de pose : du premier port jusqu'au pointeur.
 export function pendingPath(a: Anchor, to: { x: number; y: number }): string {
   const offset = Math.min(80, Math.max(16, Math.hypot(to.x - a.x, to.y - a.y) * 0.4));
-  const c1 = { x: a.x + direction(a.side) * offset, y: a.y };
+  const c1 = { x: a.x + direction(a.side) * offset, y: a.y + sagOf(a, to) };
   return `M ${round(a.x)} ${round(a.y)} Q ${round(c1.x)} ${round(c1.y)}, ${round(to.x)} ${round(to.y)}`;
 }
 

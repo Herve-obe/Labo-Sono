@@ -27,6 +27,17 @@ export function Toolbar() {
   const ready = usePlateauStore((state) => state.document !== null);
   const canUndo = usePlateauStore((state) => state.canUndo);
   const canRedo = usePlateauStore((state) => state.canRedo);
+  // Plateau vide : ni appareil, ni câble, ni source. Tout neuf : vide, et son compteur à zéro.
+  const isEmpty = usePlateauStore((state) => {
+    const installation = state.document?.installation;
+    return (
+      installation !== undefined &&
+      installation.devices.length === 0 &&
+      installation.cables.length === 0 &&
+      installation.acousticSources.length === 0
+    );
+  });
+  const isPristine = usePlateauStore((state) => state.document?.seq === 0);
   const fileRef = useRef<HTMLInputElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
   // « Nouveau plateau » demande une confirmation : le premier clic arme le bouton, le second
@@ -145,6 +156,11 @@ export function Toolbar() {
             if (armed) {
               setArmed(false);
               void newDocument();
+            } else if (isEmpty) {
+              // Rien à perdre : pas de confirmation. Un plateau tout neuf reste tel quel.
+              if (!isPristine) {
+                void newDocument();
+              }
             } else {
               setArmed(true);
             }
