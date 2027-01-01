@@ -10,6 +10,7 @@
 // l'installe. C'est le déroulement d'une vraie mise à jour, sans réseau extérieur.
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
+import { backgroundOf, chooseTheme, sameColor, THEMES } from './support/colors';
 import { openPlateau } from './support/plateau';
 import type { Plateau } from './support/plateau';
 
@@ -291,4 +292,34 @@ test.describe('bandeau de mise à jour et état de la sauvegarde (contrat, parti
     await expect(banner).not.toContainText(/sauvegardé/i);
     await expect(banner).toContainText(/export/i);
   });
+});
+
+// Contrat, partie 9.3, point 25 : « L'action principale d'un dialogue ("Poser le câble", "Mettre à
+// jour maintenant") [...] se distingue d'un bouton ordinaire par son fond, en plus de son texte. »
+test.describe('bandeau de mise à jour : fond de l’action principale (contrat, partie 9.3, point 25)', () => {
+  for (const theme of THEMES) {
+    test(`thème ${theme.label} : « Mettre à jour maintenant » n’a pas le fond de « Plus tard »`, async ({
+      context,
+      page,
+      baseURL,
+    }) => {
+      await openOnOlderVersion(context, page, baseURL);
+      await chooseTheme(page, theme.id);
+      await checkForUpdate(page);
+      await expectUpdateBanner(page);
+      await page.mouse.move(0, 0);
+
+      const apply = page.getByTestId('update-apply');
+      const dismiss = page.getByTestId('update-dismiss');
+      await expect
+        .poll(async () =>
+          sameColor(await backgroundOf(page, apply), await backgroundOf(page, dismiss)),
+        )
+        .toBe(false);
+      // Un fond, pas une absence de fond.
+      expect((await backgroundOf(page, apply)).a).toBeGreaterThan(0.5);
+      await expect(apply).toHaveAccessibleName(/mettre à jour/i);
+      expect(await samePage(page)).toBe(true);
+    });
+  }
 });

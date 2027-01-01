@@ -5,7 +5,7 @@
 // convient et sa longueur suggérée déjà choisis : Entrée ou "Poser le câble" valide. »
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { EMPTY_SPOT, openPlateau } from './support/plateau';
+import { EMPTY_SPOT, focusedTestId, openPlateau, tabTo } from './support/plateau';
 import type { Plateau, PortRef } from './support/plateau';
 
 // Longueurs du câble XLR 3 points, en mètres (contrat, partie 7.2).
@@ -183,7 +183,9 @@ test.describe('choix du câble', () => {
     // Câble 4 points : 5 ; 10 ; 15 ; 20 m, donc 5 m aussi ; il n'a ni 1,5 m ni 3 m.
     await expect(lengthButton(page, 5)).toHaveAttribute('data-selected', 'true');
     await expect(lengthButton(page, 3)).toHaveCount(0);
-    await page.keyboard.press('Enter');
+    // Le clic a donné le focus à l'option : Entrée agirait sur elle, sans poser le câble (contrat,
+    // partie 9.3, point 21). La pose passe donc par « Poser le câble ».
+    await plateau.click(page.getByTestId('cable-confirm'));
     await expect(plateau.cable('c3')).toHaveAttribute('data-def', 'speakon-nl4');
     await expect(plateau.cable('c3')).toHaveAttribute('data-length', '5');
   });
@@ -286,4 +288,227 @@ test.describe('câble en cours de pose', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('cable-pending')).toBeHidden();
   });
+});
+
+// Contrat, partie 9.3, point 21 : « C'est un dialogue modal : à l'ouverture le focus va sur
+// cable-confirm ; Tab et Maj + Tab restent dans le dialogue ; à la fermeture le focus revient là
+// où il était. Entrée agit sur le bouton qui a le focus (option, longueur, "Poser le câble",
+// "Annuler"). Il n'y a pas d'écoute globale de la touche Entrée. Échap ferme. »
+test.describe('choix du câble : dialogue modal (contrat, partie 9.3, point 21)', () => {
+  // Câble commencé et terminé au clavier : à l'ouverture du choix, le focus était sur le port
+  // d'arrivée.
+  async function openByKeyboard(page: Page): Promise<{ plateau: Plateau; pair: Pair }> {
+    const plateau = await openPlateau(page);
+    const pair = await poseMicAndInput(plateau);
+    await tabTo(page, `port-${pair.microphone.device}-out`);
+    await page.keyboard.press('Enter');
+    await tabTo(page, `port-${pair.input.device}-in`);
+    await page.keyboard.press('Enter');
+    await expect(plateau.chooser).toBeVisible();
+    return { plateau, pair };
+  }
+
+  async function openByMouse(page: Page): Promise<{ plateau: Plateau; pair: Pair }> {
+    const plateau = await openPlateau(page);
+    const pair = await poseMicAndInput(plateau);
+    await plateau.link(pair.microphone, pair.input);
+    await expect(plateau.chooser).toBeVisible();
+    return { plateau, pair };
+  }
+
+  // Le focus est-il dans le dialogue ?
+  async function focusInDialog(page: Page): Promise<boolean> {
+    return page.evaluate(() => {
+      const active = document.activeElement;
+      return (
+        active !== null &&
+        active !== document.body &&
+        active.closest('[data-testid="cable-chooser"], [role="dialog"], dialog') !== null
+      );
+    });
+  }
+
+  test('le choix est un dialogue modal, qui contient ses boutons', async ({ page }) => {
+    await openByMouse(page);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toHaveCount(1);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('cable-confirm')).toBeVisible();
+    await expect(dialog.getByTestId('cable-cancel')).toBeVisible();
+    await expect(dialog.getByTestId('cable-option-xlr3-mf')).toBeVisible();
+    // Modal : dialogue ouvert comme tel par le navigateur, ou déclaré par aria-modal.
+    expect(
+      await dialog.evaluate(
+        (element) => element.matches(':modal') || element.getAttribute('aria-modal') === 'true',
+      ),
+    ).toBe(true);
+    // Il a un nom accessible.
+    await expect(dialog).toHaveAccessibleName(/\S/);
+  });
+
+  for (const [how, open] of [
+    ['à la souris', openByMouse],
+    ['au clavier', openByKeyboard],
+  ] as const) {
+    test(`ouvert ${how}, le choix donne le focus à « Poser le câble »`, async ({ page }) => {
+      await open(page);
+      await expect(page.getByTestId('cable-confirm')).toBeFocused();
+    });
+  }
+
+  for (const key of ['Tab', 'Shift+Tab'] as const) {
+    test(`${key} reste dans le dialogue et en fait le tour`, async ({ page }) => {
+      await openByKeyboard(page);
+      const stops: string[] = [];
+      // Le dialogue compte au plus 9 boutons (1 option, 7 longueurs dont 2 inactives, 2 boutons) :
+      // 24 appuis en font plus de deux tours.
+      for (let press = 0; press < 24; press += 1) {
+        await page.keyboard.press(key);
+        expect(await focusInDialog(page), `appui ${press + 1} sur ${key}`).toBe(true);
+        stops.push((await focusedTestId(page)) ?? '');
+      }
+      // 5 m à couvrir : 1 m et 2,5 m sont inactifs, les autres longueurs se choisissent.
+      for (const expected of [
+        'cable-confirm',
+        'cable-cancel',
+        'cable-option-xlr3-mf',
+        'cable-length-5',
+        'cable-length-10',
+        'cable-length-15',
+        'cable-length-20',
+        'cable-length-30',
+      ]) {
+        expect(stops, `« ${expected} » s'atteint par ${key}`).toContain(expected);
+      }
+      expect(stops).not.toContain('cable-length-1');
+      expect(stops).not.toContain('cable-length-2.5');
+      // Rien d'autre que le dialogue : ni la palette, ni le plan, ni l'inspecteur.
+      expect(stops.filter((stop) => !stop.startsWith('cable-'))).toEqual([]);
+    });
+  }
+
+  test('Échap ferme, et le focus revient sur le port où il était', async ({ page }) => {
+    const { plateau, pair } = await openByKeyboard(page);
+    await page.keyboard.press('Escape');
+    await expect(plateau.chooser).toBeHidden();
+    await expect(plateau.port(pair.input)).toBeFocused();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+  });
+
+  test('Entrée sur « Annuler » annule, et le focus revient sur le port où il était', async ({
+    page,
+  }) => {
+    const { plateau, pair } = await openByKeyboard(page);
+    await tabTo(page, 'cable-cancel', 'Tab', 24);
+    await page.keyboard.press('Enter');
+    await expect(plateau.chooser).toBeHidden();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+    await expect(plateau.port(pair.input)).toBeFocused();
+    await expect(plateau.port(pair.input)).toHaveAttribute('data-occupied', 'false');
+  });
+
+  test('Entrée sur « Poser le câble » pose, et le focus revient sur le port où il était', async ({
+    page,
+  }) => {
+    const { plateau, pair } = await openByKeyboard(page);
+    await expect(page.getByTestId('cable-confirm')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(plateau.chooser).toBeHidden();
+    await expect(plateau.cable('c3')).toHaveAttribute('data-length', '5');
+    await expect(plateau.port(pair.input)).toBeFocused();
+  });
+
+  test('Entrée sur une longueur non choisie la choisit, sans poser le câble', async ({ page }) => {
+    const { plateau } = await openByKeyboard(page);
+    await tabTo(page, 'cable-length-10', 'Tab', 24);
+    await page.keyboard.press('Enter');
+    await expect(lengthButton(page, 10)).toHaveAttribute('data-selected', 'true');
+    await expect(lengthButton(page, 5)).not.toHaveAttribute('data-selected', 'true');
+    await expect(plateau.chooser).toBeVisible();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+    // Une seconde fois : toujours rien de posé.
+    await page.keyboard.press('Enter');
+    await expect(plateau.chooser).toBeVisible();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+
+    // Le choix est pris en compte à la pose.
+    await tabTo(page, 'cable-confirm', 'Tab', 24);
+    await page.keyboard.press('Enter');
+    await expect(plateau.cable('c3')).toHaveAttribute('data-length', '10');
+  });
+
+  test('Entrée sur une option non choisie la choisit, sans poser le câble', async ({ page }) => {
+    const plateau = await openPlateau(page);
+    // Ampli et enceinte : deux câbles conviennent, le 2 points est proposé (contrat, 7.2).
+    const amp = await plateau.poseDevice('amp-2ch', { xM: 4, yM: 6 });
+    const speaker = await plateau.poseDevice('speaker-passive', { xM: 8, yM: 6 });
+    await plateau.link({ device: amp, port: 'out-1' }, { device: speaker, port: 'in' });
+    await expect(plateau.chooser).toBeVisible();
+    await expect(page.getByTestId('cable-option-speakon-nl2')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+
+    await tabTo(page, 'cable-option-speakon-nl4', 'Tab', 24);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('cable-option-speakon-nl4')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+    await expect(page.getByTestId('cable-option-speakon-nl2')).not.toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+    await expect(plateau.chooser).toBeVisible();
+    expect(await plateau.objectIds('cable')).toEqual([]);
+
+    await tabTo(page, 'cable-confirm', 'Tab', 24);
+    await page.keyboard.press('Enter');
+    await expect(plateau.cable('c3')).toHaveAttribute('data-def', 'speakon-nl4');
+  });
+
+  // « Il n'y a pas d'écoute globale de la touche Entrée » : une touche Entrée qui n'est pas tapée
+  // dans le dialogue ne pose pas le câble. L'événement est fabriqué par le parcours et remis à un
+  // élément hors du dialogue ; il remonte jusqu'au document et à la fenêtre, où une écoute globale
+  // le recevrait.
+  for (const [where, selector] of [
+    ['sur un élément de la palette', '[data-testid="palette-item-input-mic"]'],
+    ['sur le corps de la page', 'body'],
+    ['sur le plan', '[data-testid="plan"]'],
+  ] as const) {
+    test(`Entrée ${where} ne pose pas le câble`, async ({ page }) => {
+      const { plateau, pair } = await openByMouse(page);
+      await page.evaluate((target) => {
+        const element = document.querySelector(target);
+        if (element === null) {
+          throw new Error(`élément absent : ${target}`);
+        }
+        for (const type of ['keydown', 'keypress', 'keyup']) {
+          element.dispatchEvent(
+            new KeyboardEvent(type, {
+              key: 'Enter',
+              code: 'Enter',
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            }),
+          );
+        }
+      }, selector);
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                resolve();
+              });
+            });
+          }),
+      );
+      await expect(plateau.chooser).toBeVisible();
+      expect(await plateau.objectIds('cable')).toEqual([]);
+      expect(await plateau.objectIds('device')).toHaveLength(2);
+      await expect(plateau.port(pair.input)).toHaveAttribute('data-occupied', 'false');
+    });
+  }
 });

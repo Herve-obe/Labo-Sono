@@ -10,8 +10,9 @@
 // Lectures retenues, signalées au chef de projet :
 // - l'élément qui reçoit le focus est celui qui porte l'identifiant de test (palette-item-<def>,
 //   device-<id>-<part>, port-<device>-<port>, cable-<id>, source-<id>) ;
-// - Entrée sur un appareil, un câble ou une source qui a le focus le sélectionne (le contrat donne
-//   le clic à la souris, pas son équivalent au clavier) ;
+// - Entrée sur un appareil, un câble ou une source qui a le focus le sélectionne : lecture retenue
+//   à l'écriture de la partie 4.4, confirmée depuis par la partie 9.3, point 24, qui ajoute
+//   Espace ;
 // - dans ces parcours, aucun geste de souris après l'ouverture de la page.
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -75,6 +76,79 @@ async function tabStops(page: Page, maxPresses = 400): Promise<string[]> {
     stops.push(testId);
   }
   throw new Error(`le tour de la touche Tab ne revient pas à son départ en ${maxPresses} appuis`);
+}
+
+type Region = 'palette' | 'toolbar' | 'plan' | 'inspector';
+
+interface TourStop {
+  testId: string;
+  // Zone de la vue qui contient l'élément, ou null s'il est ailleurs (navigation, barre d'état).
+  region: Region | null;
+}
+
+// Tour complet de la touche donnée : chaque élément qui reçoit le focus, avec la zone de la vue
+// qui le contient (identifiants de test du contrat, partie 4.2 : palette, plateau-toolbar, plan,
+// inspector).
+//
+// Le tour est une boucle, et il commence là où le focus se trouvait. Pour le lire comme l'ordre
+// de tabulation de la page, on le fait partir de l'élément placé le premier dans le document :
+// sans « tabindex » positif (vérifié ici), l'ordre de tabulation suit l'ordre du document.
+async function tabTour(
+  page: Page,
+  key: 'Tab' | 'Shift+Tab' = 'Tab',
+  maxPresses = 400,
+): Promise<TourStop[]> {
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('[tabindex]')]
+        .filter((element) => Number(element.getAttribute('tabindex')) > 0)
+        .map((element) => element.getAttribute('data-testid') ?? element.tagName),
+    ),
+    'aucun « tabindex » positif : il changerait l’ordre de tabulation',
+  ).toEqual([]);
+
+  const stops: (TourStop & { order: number })[] = [];
+  for (let count = 0; count < maxPresses; count += 1) {
+    await page.keyboard.press(key);
+    const stop = await page.evaluate(() => {
+      const active = document.activeElement;
+      const testId = active?.getAttribute('data-testid') ?? null;
+      if (active === null || testId === null) {
+        return null;
+      }
+      const containers: [string, string][] = [
+        ['palette', '[data-testid="palette"]'],
+        ['toolbar', '[data-testid="plateau-toolbar"]'],
+        ['plan', '[data-testid="plan"]'],
+        ['inspector', '[data-testid="inspector"]'],
+      ];
+      const found = containers.find(([, selector]) => active.closest(selector) !== null);
+      return {
+        testId,
+        region: found?.[0] ?? null,
+        // Rang de l'élément dans le document, parmi ceux qui portent un identifiant de test.
+        order: [...document.querySelectorAll('[data-testid]')].indexOf(active),
+      };
+    });
+    if (stop === null) {
+      continue;
+    }
+    if (stops[0]?.testId === stop.testId) {
+      const first = stops.reduce(
+        (best, candidate, index) => (candidate.order < (stops[best]?.order ?? 0) ? index : best),
+        0,
+      );
+      const ordered = key === 'Tab' ? first : (first + 1) % stops.length;
+      return [...stops.slice(ordered), ...stops.slice(0, ordered)].map(({ testId, region }) => ({
+        testId,
+        region,
+      }));
+    }
+    stops.push({ ...stop, region: stop.region as Region | null });
+  }
+  throw new Error(
+    `le tour de la touche ${key} ne revient pas à son départ en ${maxPresses} appuis`,
+  );
 }
 
 // Un tour complet de la touche Tab passe par toute la palette : ces parcours sont plus longs.
@@ -249,6 +323,138 @@ test.describe('ordre de tabulation', () => {
     expect(new Set(stops).size).toBe(stops.length);
   });
 
+  // Contrat, partie 9.2, point 12 : « Ordre de tabulation : palette, barre d'outils, plan,
+  // inspecteur. » Partie 9.3, point 24 : « chaque appareil suivi de ses ports, puis les sources,
+  // puis les câbles. »
+  //
+  // Plateau du parcours : trois appareils (un micro à 1 port, une entrée micro à 2 ports, un ampli
+  // à 4 ports), deux sources, deux câbles. L'ordre des appareils entre eux n'est pas fixé par le
+  // contrat : il est relevé, et tout le reste en découle.
+  async function buildTourPlateau(page: Page): Promise<{
+    plateau: Plateau;
+    ports: Record<string, string[]>;
+    sources: string[];
+    cables: string[];
+  }> {
+    const plateau = await openPlateau(page);
+    const voice = await plateau.poseSource('sung-voice', { xM: 4, yM: 1 });
+    const microphone = await plateau.poseDevice('mic-dynamic-vocal', { xM: 4, yM: 3 });
+    const input = await plateau.poseDevice('input-mic', { xM: 9, yM: 3 });
+    const amp = await plateau.poseDevice('amp-2ch', { xM: 13, yM: 3 });
+    const second = await plateau.poseSource('sung-voice', { xM: 7, yM: 1 });
+    const micCable = await plateau.connect(
+      { device: microphone, port: 'out' },
+      { device: input, port: 'in' },
+    );
+    const lineCable = await plateau.connect(
+      { device: input, port: 'out' },
+      { device: amp, port: 'in-1' },
+    );
+    // L'entrée micro est sélectionnée : l'inspecteur montre ses réglages.
+    await plateau.selectDevice(input);
+    return {
+      plateau,
+      // Ports du catalogue (contrat, partie 7.1).
+      ports: {
+        [microphone]: ['out'],
+        [input]: ['in', 'out'],
+        [amp]: ['in-1', 'in-2', 'out-1', 'out-2'],
+      },
+      sources: [voice, second],
+      cables: [micCable, lineCable],
+    };
+  }
+
+  test('les quatre zones se suivent : palette, barre d’outils, plan, inspecteur', async ({
+    page,
+  }) => {
+    await buildTourPlateau(page);
+    const tour = await tabTour(page);
+    // Suite des zones traversées, sans répétition : chaque zone est parcourue d'un bloc.
+    const regions: Region[] = [];
+    for (const stop of tour) {
+      if (stop.region !== null && regions.at(-1) !== stop.region) {
+        regions.push(stop.region);
+      }
+    }
+    expect(regions).toEqual(['palette', 'toolbar', 'plan', 'inspector']);
+
+    // Chaque bouton est dans sa zone.
+    const regionOf = (testId: string): Region | null | undefined =>
+      tour.find((stop) => stop.testId === testId)?.region;
+    expect(regionOf('palette-item-input-mic')).toBe('palette');
+    expect(regionOf('palette-source-sung-voice')).toBe('palette');
+    for (const tool of ['undo', 'export-document', 'import-document', 'new-document']) {
+      expect(regionOf(tool), tool).toBe('toolbar');
+    }
+    expect(regionOf('inspector-param-gain')).toBe('inspector');
+    expect(regionOf('inspector-delete')).toBe('inspector');
+  });
+
+  test('dans le plan : chaque appareil suivi de ses ports, puis les sources, puis les câbles', async ({
+    page,
+  }) => {
+    const { ports, sources, cables } = await buildTourPlateau(page);
+    const tour = await tabTour(page);
+    const planStops = tour
+      .map((stop) => stop.testId)
+      .filter((testId) => /^(device|port|source|cable)-/.test(testId));
+
+    // Ordre des appareils tel qu'il est parcouru : les trois y sont, une fois chacun.
+    const deviceOrder = planStops
+      .map((testId) => /^device-(.+)-main$/.exec(testId)?.[1])
+      .filter((id): id is string => id !== undefined);
+    expect([...deviceOrder].sort()).toEqual(Object.keys(ports).sort());
+
+    // Forme attendue du parcours : appareil, ses ports, appareil suivant, ses ports, puis toutes
+    // les sources, puis tous les câbles.
+    const shape = planStops.map((testId) => {
+      const device = /^device-(.+)-main$/.exec(testId)?.[1];
+      if (device !== undefined) {
+        return `appareil ${device}`;
+      }
+      const port = /^port-([a-z]+\d+)-/.exec(testId)?.[1];
+      if (port !== undefined) {
+        return `port de ${port}`;
+      }
+      return testId.startsWith('source-') ? 'source' : 'câble';
+    });
+    expect(shape).toEqual([
+      ...deviceOrder.flatMap((device) => [
+        `appareil ${device}`,
+        ...(ports[device] ?? []).map(() => `port de ${device}`),
+      ]),
+      ...sources.map(() => 'source'),
+      ...cables.map(() => 'câble'),
+    ]);
+
+    // Et ce sont bien tous les ports, toutes les sources et tous les câbles du plateau.
+    expect([...planStops].sort()).toEqual(
+      [
+        ...Object.entries(ports).flatMap(([device, list]) => [
+          `device-${device}-main`,
+          ...list.map((port) => `port-${device}-${port}`),
+        ]),
+        ...sources.map((id) => `source-${id}`),
+        ...cables.map((id) => `cable-${id}`),
+      ].sort(),
+    );
+  });
+
+  test('Maj + Tab fait le même tour, à l’envers', async ({ page }) => {
+    await buildTourPlateau(page);
+    const forward = (await tabTour(page)).map((stop) => stop.testId);
+    const backward = (await tabTour(page, 'Shift+Tab')).map((stop) => stop.testId);
+    // Les deux tours sont des boucles : on les fait partir du même élément pour les comparer.
+    const from = (list: string[], start: string): string[] => {
+      const index = list.indexOf(start);
+      expect(index, `« ${start} » est dans le tour`).toBeGreaterThanOrEqual(0);
+      return [...list.slice(index), ...list.slice(0, index)];
+    };
+    const reversed = [...backward].reverse();
+    expect(from(reversed, 'undo')).toEqual(from(forward, 'undo'));
+  });
+
   test('Maj + Tab parcourt les mêmes éléments, en sens inverse', async ({ page }) => {
     const plateau = await openPlateau(page);
     const input = await plateau.poseDevice('input-mic', { xM: 9, yM: 3 });
@@ -411,5 +617,59 @@ test.describe('suppression et Échap au clavier', () => {
     await expect(plateau.device(removed)).toBeHidden();
     await tabTo(page, `device-${kept}-main`);
     expect(await focusedTestId(page)).toBe(`device-${kept}-main`);
+  });
+});
+
+// Contrat, partie 9.3, point 24 : « Entrée et Espace sélectionnent un appareil, une source ou un
+// câble qui a le focus. »
+test.describe('sélection au clavier (contrat, partie 9.3, point 24)', () => {
+  for (const key of ['Enter', 'Space'] as const) {
+    test(`${key} sélectionne un appareil, puis une source, puis un câble`, async ({ page }) => {
+      const plateau = await openPlateau(page);
+      const voice = await plateau.poseSource('sung-voice', { xM: 4, yM: 1 });
+      const microphone = await plateau.poseDevice('mic-dynamic-vocal', { xM: 4, yM: 3 });
+      const input = await plateau.poseDevice('input-mic', { xM: 9, yM: 3 });
+      const cable = await plateau.connect(
+        { device: microphone, port: 'out' },
+        { device: input, port: 'in' },
+      );
+      // Rien n'est sélectionné au départ.
+      await page.keyboard.press('Escape');
+      await expect(plateau.inspector).toHaveAttribute('data-kind', 'none');
+
+      await tabTo(page, `device-${microphone}-main`);
+      await page.keyboard.press(key);
+      await expect(plateau.inspector).toHaveAttribute('data-kind', 'device');
+      await expect(plateau.device(microphone)).toHaveAttribute('data-selected', 'true');
+      await expect(page.getByTestId('inspector-title')).toContainText('Micro dynamique chant');
+      // Le focus n'a pas bougé, et rien n'a été posé ni retiré.
+      expect(await focusedTestId(page)).toBe(`device-${microphone}-main`);
+
+      await tabTo(page, `source-${voice}`);
+      await page.keyboard.press(key);
+      await expect(plateau.inspector).toHaveAttribute('data-kind', 'source');
+      await expect(plateau.device(microphone)).not.toHaveAttribute('data-selected', 'true');
+      await expect(page.getByTestId('inspector-effort')).toBeVisible();
+
+      await tabTo(page, `cable-${cable}`);
+      await page.keyboard.press(key);
+      await expect(plateau.inspector).toHaveAttribute('data-kind', 'cable');
+      await expect(plateau.cable(cable)).toHaveAttribute('data-selected', 'true');
+      await expect(page.getByTestId('inspector-cable-length')).toBeVisible();
+
+      expect(await plateau.objectIds('device')).toEqual([microphone, input]);
+      expect(await plateau.objectIds('cable')).toEqual([cable]);
+      await expect(plateau.toast).toBeHidden();
+    });
+  }
+
+  test('Espace sur un appareil ne fait pas défiler la page', async ({ page }) => {
+    const plateau = await openPlateau(page);
+    const input = await plateau.poseDevice('input-mic', { xM: 9, yM: 3 });
+    await page.keyboard.press('Escape');
+    await tabTo(page, `device-${input}-main`);
+    await page.keyboard.press('Space');
+    await expect(plateau.device(input)).toHaveAttribute('data-selected', 'true');
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
   });
 });

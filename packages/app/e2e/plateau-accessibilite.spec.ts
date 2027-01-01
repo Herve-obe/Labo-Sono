@@ -19,7 +19,15 @@
 // - la marque d'un port tient dans son rectangle élargi de 8 pixels.
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { buildVoiceLine, openPlateau, STATUS_WORDS, tabTo } from './support/plateau';
+import {
+  buildAmplifiedLine,
+  buildVoiceLine,
+  LINE_STATUSES,
+  openPlateau,
+  STATUS_WORDS,
+  tabTo,
+  walkLineStatuses,
+} from './support/plateau';
 import type { Plateau, PortRef, PortStatus, VoiceLine } from './support/plateau';
 import { settle } from './support/screen';
 
@@ -250,7 +258,155 @@ test.describe('ports', () => {
   });
 });
 
+// Contrat, partie 9.3, point 23 : « Celui d'un port donne, dans cet ordre : le libellé du port, le
+// libellé de l'appareil, l'état en un mot, "occupé" ou "libre", puis "défaut" ou "avertissement"
+// s'il en porte. »
+//
+// Libellés du catalogue : « Micro dynamique chant » (port « Sortie micro »), « Micro statique à
+// petite membrane » (port « Sortie micro »), « Entrée micro générique » (ports « Entrée micro » et
+// « Sortie ligne »).
+test.describe('nom accessible d’un port (contrat, partie 9.3, point 23)', () => {
+  // Les morceaux attendus, dans l'ordre, séparés par ce que l'interface veut.
+  function inOrder(...parts: string[]): RegExp {
+    return new RegExp(parts.join('.*'), 'i');
+  }
+
+  test('port libre : libellé du port, libellé de l’appareil, état, « libre »', async ({ page }) => {
+    const plateau = await openPlateau(page);
+    const input = await plateau.poseDevice('input-mic', { xM: 8, yM: 6 });
+    const entry = plateau.port({ device: input, port: 'in' });
+    const exit = plateau.port({ device: input, port: 'out' });
+    // « Entrée micro » puis « Entrée micro générique » : le libellé du port, puis celui de
+    // l'appareil, qui commence par les mêmes mots.
+    await expect(entry).toHaveAccessibleName(
+      inOrder('Entrée micro', 'Entrée micro générique', 'absent', 'libre'),
+    );
+    await expect(exit).toHaveAccessibleName(
+      inOrder('Sortie ligne', 'Entrée micro générique', 'absent', 'libre'),
+    );
+    for (const port of [entry, exit]) {
+      await expect(port).not.toHaveAccessibleName(/occupé/i);
+      await expect(port).not.toHaveAccessibleName(/défaut|avertissement/i);
+    }
+  });
+
+  test('port relié : « occupé », et l’état suit le signal', async ({ page }) => {
+    const plateau = await openPlateau(page);
+    const line = await buildVoiceLine(plateau);
+    const micOut = plateau.port({ device: line.microphone, port: 'out' });
+    const entry = plateau.port({ device: line.input, port: 'in' });
+    const exit = plateau.port({ device: line.input, port: 'out' });
+    await expect(micOut).toHaveAccessibleName(
+      inOrder('Sortie micro', 'Micro dynamique chant', 'absent', 'occupé'),
+    );
+    await expect(entry).toHaveAccessibleName(
+      inOrder('Entrée micro', 'Entrée micro générique', 'absent', 'occupé'),
+    );
+    await expect(exit).toHaveAccessibleName(
+      inOrder('Sortie ligne', 'Entrée micro générique', 'absent', 'libre'),
+    );
+    await expect(micOut).not.toHaveAccessibleName(/libre/i);
+    await expect(exit).not.toHaveAccessibleName(/occupé/i);
+
+    // Le micro vise la voix : un signal de niveau micro passe, « correct » (un point micro n'est
+    // jamais « trop faible »).
+    await plateau.aim(line.microphone, line.voice);
+    await expect(micOut).toHaveAccessibleName(
+      inOrder('Sortie micro', 'Micro dynamique chant', 'correct', 'occupé'),
+    );
+    await expect(micOut).not.toHaveAccessibleName(/absent/i);
+  });
+
+  test('port en défaut : « défaut » vient en dernier, après « occupé »', async ({ page }) => {
+    const plateau = await openPlateau(page);
+    // Micro statique sur une entrée dont le 48 V est coupé : défaut « phantom-missing ».
+    const microphone = await plateau.poseDevice('mic-condenser-small', { xM: 4, yM: 3 });
+    const input = await plateau.poseDevice('input-mic', { xM: 9, yM: 3 });
+    await plateau.connect({ device: microphone, port: 'out' }, { device: input, port: 'in' });
+    const port = plateau.port({ device: microphone, port: 'out' });
+    await expect(port).toHaveAttribute('data-faults', 'phantom-missing');
+    const status = (await port.getAttribute('data-status')) ?? '';
+    const word = { absent: 'absent', ok: 'correct', low: 'faible', clipping: 'saturation' }[status];
+    expect(word, `état inattendu : « ${status} »`).toBeDefined();
+    await expect(port).toHaveAccessibleName(
+      inOrder('Sortie micro', 'Micro statique à petite membrane', word ?? '', 'occupé', 'défaut'),
+    );
+    await expect(port).not.toHaveAccessibleName(/avertissement/i);
+  });
+
+  test('port en avertissement : « avertissement » vient en dernier, après « libre »', async ({
+    page,
+  }) => {
+    const plateau = await openPlateau(page);
+    const line = await buildVoiceLine(plateau, { aim: true });
+    await plateau.selectDevice(line.input);
+    // Gain 50 : +13,34 dBu, au-dessus de +9 dBu et sous +22 dBu : « ok », avec l'avertissement
+    // « reduced-headroom » (calcul en tête de fichier).
+    await plateau.setNumber(plateau.param('gain'), 50);
+    const port = plateau.port({ device: line.input, port: 'out' });
+    await expect(port).toHaveAttribute('data-warnings', 'reduced-headroom');
+    await expect(port).toHaveAccessibleName(
+      inOrder('Sortie ligne', 'Entrée micro générique', 'correct', 'libre', 'avertissement'),
+    );
+    await expect(port).not.toHaveAccessibleName(/défaut/i);
+  });
+});
+
+// Tracé d'un câble : pour chaque forme dessinée, motif de tirets et épaisseur du trait.
+async function strokeSignature(cable: Locator): Promise<string> {
+  return cable.evaluate((element) => {
+    const shapes =
+      element instanceof SVGGeometryElement
+        ? [element]
+        : [...element.querySelectorAll('path, line, polyline')];
+    return shapes
+      .map((shape) => {
+        const style = getComputedStyle(shape);
+        return `${style.strokeDasharray} / ${style.strokeWidth}`;
+      })
+      .join(' | ');
+  });
+}
+
 test.describe('câbles', () => {
+  // Les quatre états atteignables au lot L2 sur un câble de ligne : absent, trop faible, correct,
+  // saturation. Chacun doit se reconnaître sans la couleur : deux états qui auraient le même
+  // tracé (mêmes tirets, même épaisseur) ne se distingueraient que par elle.
+  test('les quatre états d’un câble de ligne ont quatre tracés différents', async ({ page }) => {
+    const plateau = await openPlateau(page);
+    const line = await buildAmplifiedLine(plateau);
+    const cable = plateau.cable(line.lineCable);
+    const traces = new Map<string, string>();
+    await walkLineStatuses(plateau, line, async (status) => {
+      traces.set(status, await strokeSignature(cable));
+    });
+    expect([...traces.keys()]).toEqual([...LINE_STATUSES]);
+    for (const first of LINE_STATUSES) {
+      for (const second of LINE_STATUSES) {
+        if (first < second) {
+          expect(
+            traces.get(first),
+            `« ${first} » et « ${second} » ont le même tracé : seule la couleur les distingue`,
+          ).not.toBe(traces.get(second));
+        }
+      }
+    }
+  });
+
+  test('le nom accessible d’un câble de ligne suit ses quatre états', async ({ page }) => {
+    const plateau = await openPlateau(page);
+    const line = await buildAmplifiedLine(plateau);
+    const cable = plateau.cable(line.lineCable);
+    await walkLineStatuses(plateau, line, async (status) => {
+      await expect(cable).toHaveAccessibleName(STATUS_WORDS[status]);
+      for (const other of LINE_STATUSES) {
+        if (other !== status) {
+          await expect(cable).not.toHaveAccessibleName(STATUS_WORDS[other]);
+        }
+      }
+    });
+  });
+
   test('le tracé du câble change avec l’état du signal, pas seulement sa couleur', async ({
     page,
   }) => {

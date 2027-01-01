@@ -741,6 +741,110 @@ export async function buildVoiceLine(
   return { voice, microphone, input, cable };
 }
 
+// --- Ligne amplifiée : voix, micro, entrée micro, ampli ---------------------------------------
+
+export interface AmplifiedLine extends VoiceLine {
+  amp: string;
+  // Câble de la sortie ligne de l'entrée micro vers l'entrée 1 de l'ampli.
+  lineCable: string;
+}
+
+export interface AmplifiedLinePositions {
+  voice: PlanPoint;
+  microphone: PlanPoint;
+  input: PlanPoint;
+  amp: PlanPoint;
+}
+
+// Par défaut : tout dans la salle, l'entrée micro et l'ampli à 4 m l'un de l'autre.
+export const AMPLIFIED_LINE_POSITIONS: AmplifiedLinePositions = {
+  voice: { xM: 2, yM: 5.5 },
+  microphone: { xM: 2, yM: 7 },
+  input: { xM: 6, yM: 7 },
+  amp: { xM: 10, yM: 7 },
+};
+
+// États par lesquels « walkLineStatuses » fait passer le câble de ligne, dans l'ordre.
+export const LINE_STATUSES = ['absent', 'low', 'ok', 'clipping'] as const;
+
+// Une voix chantée, un micro chant, une entrée micro et un ampli : le câble entre l'entrée micro
+// et l'ampli transporte un signal de niveau ligne, qui peut prendre les quatre états atteignables
+// au lot L2 (absent, trop faible, correct, saturation).
+export async function buildAmplifiedLine(
+  plateau: Plateau,
+  at: AmplifiedLinePositions = AMPLIFIED_LINE_POSITIONS,
+): Promise<AmplifiedLine> {
+  const voice = await plateau.poseSource('sung-voice', at.voice);
+  const microphone = await plateau.poseDevice('mic-dynamic-vocal', at.microphone);
+  const input = await plateau.poseDevice('input-mic', at.input);
+  const amp = await plateau.poseDevice('amp-2ch', at.amp);
+  const cable = await plateau.connect(
+    { device: microphone, port: 'out' },
+    { device: input, port: 'in' },
+  );
+  const lineCable = await plateau.connect(
+    { device: input, port: 'out' },
+    { device: amp, port: 'in-1' },
+  );
+  return { voice, microphone, input, amp, cable, lineCable };
+}
+
+// Fait passer le câble de ligne par quatre états. Avant chaque visite, plus rien n'est
+// sélectionné : le câble est dessiné dans son état ordinaire.
+// Niveaux calculés à la main (mêmes valeurs que dans plateau-accessibilite.spec.ts) :
+//   voix chantée au niveau moyen : 77 dB SPL moyens à 1 m, crête à 77 + 14 = 91 dB SPL ;
+//   à 0,10 m : 91 + 20 log(1 / 0,10) = 111 dB SPL, soit 10^((111 - 94) / 20) = 7,08 Pa ;
+//   micro chant, 1,85 mV/Pa : 13,10 mV, soit -35,44 dBu à vide ; chargé par 2 kΩ (300 Ω de
+//   source) : -1,21 dB, soit -36,66 dBu à l'entrée micro ;
+//   sortie ligne de l'entrée micro (100 Ω) chargée par l'entrée de l'ampli : moins de 0,5 dB de
+//   perte dès 2 kΩ de charge (20 log(2000 / 2100) = -0,42 dB), soit -36,66 dBu + gain, à 0,5 dB
+//   près.
+// - sans visée : aucun signal, « absent » ;
+// - visée, gain 0 : environ -37 dBu, sous 0 dBu (seuil « trop faible » d'un point ligne), « low » ;
+// - gain 40 : environ +3 dBu, dans la fenêtre de 0 à +9 dBu, « ok » ;
+// - gain 70 : +33 dBu demandés pour +22 dBu au plus en sortie, « clipping ».
+export async function walkLineStatuses(
+  plateau: Plateau,
+  line: AmplifiedLine,
+  visit: (status: (typeof LINE_STATUSES)[number]) => Promise<void>,
+): Promise<void> {
+  const { page } = plateau;
+  const cable = plateau.cable(line.lineCable);
+  const deselect = async (): Promise<void> => {
+    await page.keyboard.press('Escape');
+    await expect(plateau.inspector).toHaveAttribute('data-kind', 'none');
+  };
+  const setGain = async (gain: number): Promise<void> => {
+    await plateau.selectDevice(line.input);
+    await plateau.setNumber(plateau.param('gain'), gain);
+  };
+
+  // Le niveau de jeu est fixé : le calcul ne dépend pas du niveau proposé à la pose.
+  await plateau.selectSource(line.voice);
+  await plateau.choose(page.getByTestId('inspector-effort'), 'medium');
+  await expect(plateau.source(line.voice)).toHaveAttribute('data-effort', 'medium');
+
+  await deselect();
+  await expect(cable).toHaveAttribute('data-status', 'absent');
+  await visit('absent');
+
+  await plateau.aim(line.microphone, line.voice);
+  await setGain(0);
+  await expect(cable).toHaveAttribute('data-status', 'low');
+  await deselect();
+  await visit('low');
+
+  await setGain(40);
+  await expect(cable).toHaveAttribute('data-status', 'ok');
+  await deselect();
+  await visit('ok');
+
+  await setGain(70);
+  await expect(cable).toHaveAttribute('data-status', 'clipping');
+  await deselect();
+  await visit('clipping');
+}
+
 export interface CriterionChain {
   voice: string;
   microphone: string;
