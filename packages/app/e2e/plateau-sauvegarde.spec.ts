@@ -42,6 +42,12 @@ import {
   writeSavedText,
 } from './support/plateau';
 import type { Plateau, StoredDocument } from './support/plateau';
+import {
+  failFirstReadAfterReload,
+  refuseWrites,
+  storageCounts,
+  watchStorage,
+} from './support/storage-faults';
 
 // Document écrit à la main, à la forme du contrat (partie 2.2) : une entrée micro en (6 ; 5).
 function handDocument(overrides: Partial<StoredDocument> = {}): StoredDocument {
@@ -902,6 +908,7 @@ test.describe('état de la sauvegarde : « data-save » (contrat, partie 9.3, po
 
       await plateau.expectSaveState('failed');
       const unavailable = page.locator('[data-testid="toast"][data-code="storage-unavailable"]');
+      const note = page.getByTestId('save-failed-note');
       await expect(unavailable).toBeVisible();
       await expect(unavailable).toHaveAttribute('role', 'status');
       // « qui invite à exporter le plateau pour le garder ».
@@ -915,22 +922,65 @@ test.describe('état de la sauvegarde : « data-save » (contrat, partie 9.3, po
       expect(id).toBe('d1');
       await expect(plateau.device(id)).toHaveAttribute('data-def', 'input-mic');
       await plateau.expectSaveState('failed');
+      // Point 19 : le message reste « jusqu'à la prochaine action acceptée ». La pose en est une :
+      // il est parti, sans condition. Point 31 : le rappel prend sa place, tant que l'état vaut
+      // « failed ».
+      await expect(unavailable).toBeHidden();
+      await expect(note).toBeVisible();
+      await expect(note).toContainText(/export/i);
       await plateau.click(plateau.undo);
       await expect(plateau.device(id)).toBeHidden();
       await plateau.click(plateau.redo);
       await expect(plateau.device(id)).toBeVisible();
-      const exported = JSON.parse((await exportText(page)).text) as StoredDocument;
-      expect(exported.installation.devices.map((device) => device.def)).toEqual(['input-mic']);
 
-      // « Un échec affiche une fois le message » : fermé, il ne revient pas aux échecs suivants.
-      if (await unavailable.isVisible()) {
-        await page.getByTestId('toast-close').click();
-      }
-      await expect(unavailable).toBeHidden();
+      // « Un échec affiche une fois le message » : il ne revient pas aux échecs suivants. Chaque
+      // action acceptée qui suit est un nouvel essai d'écriture, qui échoue : une pose, une
+      // annulation, un rétablissement, puis l'export, qui laisse aux échecs le temps d'être dits.
       await plateau.poseDevice('amp-2ch', { xM: 10, yM: 8 });
+      await plateau.click(plateau.undo);
+      await expect(plateau.undo).toBeEnabled();
+      await plateau.click(plateau.redo);
+      await expect(plateau.redo).toBeDisabled();
+      const exported = JSON.parse((await exportText(page)).text) as StoredDocument;
+      expect(exported.installation.devices.map((device) => device.def)).toEqual([
+        'input-mic',
+        'amp-2ch',
+      ]);
       await plateau.expectSaveState('failed');
       await expect(unavailable).toBeHidden();
+      await expect(plateau.toast).toBeHidden();
+      await expect(note).toBeVisible();
       expect(pageErrors).toEqual([]);
+    });
+
+    // Point 19 : le message se ferme aussi par « Fermer » (toast-close). Aucune action n'a encore
+    // été acceptée : le message est là, le clic est ferme.
+    test(`sauvegarde impossible (${broken.name}) : message fermé par « Fermer », il ne revient pas, le rappel reste`, async ({
+      page,
+    }) => {
+      await broken.install(page);
+      const plateau = await openPlateau(page);
+      await plateau.expectSaveState('failed');
+      const unavailable = page.locator('[data-testid="toast"][data-code="storage-unavailable"]');
+      const note = page.getByTestId('save-failed-note');
+      await expect(unavailable).toBeVisible();
+
+      await page.getByTestId('toast-close').click();
+      await expect(unavailable).toBeHidden();
+      await expect(page.getByTestId('toast-close')).toBeHidden();
+      // Fermer le message n'a rien écrit : l'état n'a pas changé, le rappel le dit.
+      await plateau.expectSaveState('failed');
+      await expect(note).toBeVisible();
+      await expect(note).toContainText(/export/i);
+
+      const id = await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+      await plateau.click(plateau.undo);
+      await expect(plateau.device(id)).toBeHidden();
+      await plateau.click(plateau.redo);
+      await expect(plateau.device(id)).toBeVisible();
+      await plateau.expectSaveState('failed');
+      await expect(unavailable).toBeHidden();
+      await expect(note).toBeVisible();
     });
   }
 
@@ -994,6 +1044,209 @@ test.describe('état de la sauvegarde : « data-save » (contrat, partie 9.3, po
     expect(keys).toEqual(['document']);
     // Et le document sauvegardé ne parle pas du thème.
     expect(await plateau.storedText()).not.toMatch(/theme|dark/i);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Partie 9.4, points 30 et 31 : état « failed », rappel de sauvegarde
+// ---------------------------------------------------------------------------------------------
+
+// États vus, sans les répétitions qui se suivent.
+function withoutRepeats(states: string[]): string[] {
+  return states.filter((state, index) => index === 0 || state !== states[index - 1]);
+}
+
+// Contrat, partie 9.4, point 30 : « Après un échec, data-save reste failed jusqu'à ce qu'une
+// écriture aboutisse : il ne repasse pas par pending entre deux essais. Une écriture réussie le
+// remet à saved. Après une lecture en échec à l'ouverture, rien n'est écrit avant la première
+// action acceptée : le plateau neuf ne recouvre pas une sauvegarde que l'on n'a pas pu lire. »
+test.describe('état « failed » : il tient jusqu’à une écriture réussie (contrat, partie 9.4, point 30)', () => {
+  test('deux échecs de suite puis une écriture réussie : « failed », toujours « failed », puis « saved », sans « pending » entre deux', async ({
+    page,
+  }) => {
+    await watchStorage(page);
+    const plateau = await openPlateau(page);
+    await plateau.expectSaveState('saved');
+    const opening = (await storageCounts(page)).writes;
+
+    // Premier essai : l'écriture est refusée.
+    await refuseWrites(page, true);
+    await watchSaveStates(page);
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('failed');
+    const afterFirst = (await storageCounts(page)).writes;
+    expect(afterFirst).toBeGreaterThan(opening);
+
+    // Deuxième essai, refusé lui aussi. Il a bien eu lieu : une écriture de plus a été tentée.
+    await plateau.poseDevice('amp-2ch', { xM: 10, yM: 8 });
+    await expect.poll(async () => (await storageCounts(page)).writes).toBeGreaterThan(afterFirst);
+    await plateau.expectSaveState('failed');
+    // La base n'a rien reçu depuis l'ouverture : le plateau sauvegardé est vide.
+    expect(await plateau.stored((d) => d.installation.devices.length)).toBe(0);
+
+    // Troisième essai : l'écriture passe.
+    await refuseWrites(page, false);
+    await plateau.poseDevice('speaker-passive', { xM: 12, yM: 8 });
+    await plateau.expectSaveState('saved');
+    // « saved » veut dire écrit : la base porte le document présent, ses trois appareils.
+    expect(await plateau.stored((d) => d.installation.devices.map((device) => device.def))).toEqual(
+      ['input-mic', 'amp-2ch', 'speaker-passive'],
+    );
+
+    // Depuis le premier « failed » : « failed » jusqu'au bout, puis « saved ». Pas de « pending ».
+    const seen = await seenSaveStates(page);
+    const fromFailure = withoutRepeats(seen.slice(seen.indexOf('failed')));
+    expect(seen).toContain('failed');
+    expect(fromFailure).toEqual(['failed', 'saved']);
+
+    // Et la suite est celle d'un plateau sain (point 14) : « pending », puis « saved ».
+    await plateau.click(plateau.undo);
+    await expect.poll(() => plateau.stored((d) => d.installation.devices.length)).toBe(2);
+    await plateau.expectSaveState('saved');
+    expect(withoutRepeats((await seenSaveStates(page)).slice(seen.length))).toEqual([
+      'pending',
+      'saved',
+    ]);
+  });
+
+  // Une sauvegarde valide est dans la base. Au rechargement, la première lecture échoue, et elle
+  // seule : une écriture, elle, passerait. Le plateau neuf ne doit pas recouvrir la sauvegarde
+  // tant que l'utilisateur n'a rien fait.
+  test('lecture en échec à l’ouverture : le plateau neuf ne recouvre pas la sauvegarde avant la première action acceptée', async ({
+    page,
+  }) => {
+    await watchStorage(page);
+    const plateau = await openPlateau(page);
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('saved');
+    const kept = await plateau.storedText();
+    expect(kept).not.toBeNull();
+    expect((JSON.parse(kept ?? '{}') as StoredDocument).installation.devices).toHaveLength(1);
+
+    await failFirstReadAfterReload(page);
+    await page.reload();
+    await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready');
+    await expect(page.getByTestId('plan')).toHaveAttribute('data-plan', PLAN.id);
+    // La lecture a échoué une fois, celle de l'application à l'ouverture.
+    expect((await storageCounts(page)).failedReads).toBe(1);
+    // Plateau neuf, et le message de la sauvegarde.
+    expect(await plateau.objectIds('device')).toEqual([]);
+    const unavailable = page.locator('[data-testid="toast"][data-code="storage-unavailable"]');
+    await expect(unavailable).toBeVisible();
+    await expect(unavailable).toContainText(/export/i);
+    // La session est ouverte (point 16 : l'import est actif), et rien n'est parti vers la base.
+    await expect(page.getByTestId('import-document')).toBeEnabled();
+    expect(await plateau.storedText(), 'sauvegarde recouverte à l’ouverture').toBe(kept);
+    expect((await storageCounts(page)).writes, 'écritures tentées avant toute action').toBe(0);
+    // Le plateau présent n'est pas écrit : l'état ne peut pas dire « saved ».
+    await expect(page.getByTestId('plateau')).not.toHaveAttribute('data-save', 'saved');
+
+    // Des gestes qui ne sont pas des actions acceptées n'y changent rien : fermer le message,
+    // puis Échap.
+    await page.getByTestId('toast-close').click();
+    await expect(unavailable).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(plateau.undo).toBeDisabled();
+    expect(await plateau.storedText(), 'sauvegarde recouverte sans action acceptée').toBe(kept);
+    expect((await storageCounts(page)).writes, 'écritures tentées sans action acceptée').toBe(0);
+
+    // Première action acceptée : le plateau présent est écrit, et il remplace l'ancien.
+    await plateau.poseDevice('amp-2ch', { xM: 10, yM: 8 });
+    await plateau.expectSaveState('saved');
+    expect(await plateau.stored((d) => d.installation.devices.map((device) => device.def))).toEqual(
+      ['amp-2ch'],
+    );
+    expect((await storageCounts(page)).writes).toBeGreaterThanOrEqual(1);
+    await expect(unavailable).toBeHidden();
+    await expect(page.getByTestId('save-failed-note')).toHaveCount(0);
+  });
+});
+
+// Contrat, partie 9.4, point 31 : « Tant que data-save vaut failed, le bandeau sous le plan affiche
+// le rappel save-failed-note, qui invite à exporter le plateau. Il disparaît quand data-save
+// revient à saved. »
+//
+// Lecture retenue : le bandeau n'affiche qu'un texte à la fois. Tant qu'un message (toast) l'occupe,
+// le rappel n'est pas exigé ; il l'est dès que le message est parti.
+test.describe('rappel de sauvegarde : « save-failed-note » (contrat, partie 9.4, point 31)', () => {
+  test('absent sur un plateau sauvegardé, affiché sous le plan tant que l’état vaut « failed », retiré au retour à « saved »', async ({
+    page,
+  }) => {
+    await watchStorage(page);
+    const plateau = await openPlateau(page);
+    const note = page.getByTestId('save-failed-note');
+    const unavailable = page.locator('[data-testid="toast"][data-code="storage-unavailable"]');
+    await plateau.expectSaveState('saved');
+    await expect(note).toHaveCount(0);
+    // Une action acceptée sur un plateau sain ne le fait pas apparaître.
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('saved');
+    await expect(note).toHaveCount(0);
+
+    // L'écriture échoue : le message s'affiche une fois (point 14) ; fermé, le rappel reste.
+    await refuseWrites(page, true);
+    await plateau.poseDevice('amp-2ch', { xM: 10, yM: 8 });
+    await plateau.expectSaveState('failed');
+    await expect(unavailable).toBeVisible();
+    await page.getByTestId('toast-close').click();
+    await expect(unavailable).toBeHidden();
+    await expect(note).toBeVisible();
+    await expect(note).toContainText(/export/i);
+    // « Le bandeau sous le plan » : le rappel est sous le plan, dans la fenêtre.
+    const box = await note.boundingBox();
+    const plan = await plateau.plan.boundingBox();
+    if (box === null || plan === null) {
+      throw new Error('le rappel et le plan doivent être affichés');
+    }
+    expect(box.y).toBeGreaterThanOrEqual(plan.y + plan.height - 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
+
+    // Un nouvel échec : le message ne revient pas, le rappel est toujours là.
+    const before = (await storageCounts(page)).writes;
+    await plateau.poseDevice('speaker-passive', { xM: 12, yM: 8 });
+    await expect.poll(async () => (await storageCounts(page)).writes).toBeGreaterThan(before);
+    await plateau.expectSaveState('failed');
+    await expect(unavailable).toBeHidden();
+    await expect(note).toBeVisible();
+    // Le rappel ne gêne pas l'export qu'il conseille.
+    const exported = JSON.parse((await exportText(page)).text) as StoredDocument;
+    expect(exported.installation.devices).toHaveLength(3);
+    await expect(note).toBeVisible();
+
+    // L'écriture passe de nouveau : l'état revient à « saved », le rappel disparaît.
+    await refuseWrites(page, false);
+    await plateau.click(plateau.undo);
+    await plateau.expectSaveState('saved');
+    await expect(note).toHaveCount(0);
+    expect(await plateau.stored((d) => d.installation.devices.length)).toBe(2);
+  });
+
+  // Le rappel n'attend pas « Fermer » : il succède au message dès que celui-ci part, et revient
+  // après un refus qui a occupé le bandeau.
+  test('le rappel succède au message de la sauvegarde, et revient après un refus fermé', async ({
+    page,
+  }) => {
+    await watchStorage(page);
+    const plateau = await openPlateau(page);
+    await refuseWrites(page, true);
+    const input = await plateau.poseDevice('input-mic', { xM: 9, yM: 6 });
+    await plateau.expectSaveState('failed');
+    const unavailable = page.locator('[data-testid="toast"][data-code="storage-unavailable"]');
+    const note = page.getByTestId('save-failed-note');
+    await expect(unavailable).toBeVisible();
+    // Point 19 : une action acceptée retire le message. Point 31 : le rappel lui succède.
+    const amp = await plateau.poseDevice('amp-2ch', { xM: 5, yM: 6 });
+    await expect(unavailable).toBeHidden();
+    await plateau.expectSaveState('failed');
+    await expect(note).toBeVisible();
+    // Un refus occupe le bandeau (speakON vers XLR : aucun câble ne convient, contrat, partie
+    // 2.5) ; fermé, le rappel est de nouveau là.
+    await plateau.link({ device: amp, port: 'out-1' }, { device: input, port: 'in' });
+    await plateau.expectRefusal('no-cable-fits');
+    await plateau.expectSaveState('failed');
+    await page.getByTestId('toast-close').click();
+    await expect(plateau.toast).toBeHidden();
+    await expect(note).toBeVisible();
   });
 });
 

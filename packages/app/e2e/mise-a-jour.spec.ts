@@ -11,8 +11,10 @@
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import { backgroundOf, chooseTheme, sameColor, THEMES } from './support/colors';
+import { watchEngineWorker } from './support/engine-worker';
 import { openPlateau } from './support/plateau';
 import type { Plateau } from './support/plateau';
+import { holdWrites, watchStorage } from './support/storage-faults';
 
 const SERVICE_WORKER_FILE = 'sw.js';
 const OLDER_VERSION_SUFFIX = '\n// version precedente, servie par le parcours\n';
@@ -29,11 +31,13 @@ function requireBaseURL(baseURL: string | undefined): string {
 }
 
 // Première visite avec un service worker « vieilli », menée jusqu'à ce qu'il contrôle la page.
-async function openOnOlderVersion(
+// « open » ouvre la page et dit jusqu'où l'attendre.
+async function visitOnOlderVersion<T>(
   context: BrowserContext,
   page: Page,
   baseURL: string | undefined,
-): Promise<Plateau> {
+  open: (page: Page) => Promise<T>,
+): Promise<T> {
   const scriptUrl = `${requireBaseURL(baseURL)}${SERVICE_WORKER_FILE}`;
   let served = 0;
   await context.route(scriptUrl, async (route) => {
@@ -41,7 +45,7 @@ async function openOnOlderVersion(
     const response = await route.fetch();
     await route.fulfill({ response, body: `${await response.text()}${OLDER_VERSION_SUFFIX}` });
   });
-  const plateau = await openPlateau(page);
+  const plateau = await open(page);
   await expect(page.getByTestId('offline-status')).toHaveAttribute('data-state', 'ready', {
     timeout: 30_000,
   });
@@ -53,6 +57,15 @@ async function openOnOlderVersion(
     (window as unknown as MarkedWindow).laboSonoSamePage = true;
   });
   return plateau;
+}
+
+// Le cas courant : la page est attendue jusqu'à la session ouverte.
+function openOnOlderVersion(
+  context: BrowserContext,
+  page: Page,
+  baseURL: string | undefined,
+): Promise<Plateau> {
+  return visitOnOlderVersion(context, page, baseURL, openPlateau);
 }
 
 // Demande au navigateur de vérifier la version du service worker.
@@ -291,6 +304,92 @@ test.describe('bandeau de mise à jour et état de la sauvegarde (contrat, parti
     await expect(banner).toBeVisible();
     await expect(banner).not.toContainText(/sauvegardé/i);
     await expect(banner).toContainText(/export/i);
+  });
+});
+
+// Contrat, partie 9.4, point 32 : « Trois textes, selon data-save : "Ton plateau est sauvegardé"
+// pour saved ; une invitation à exporter avant de mettre à jour pour pending et pour failed. Tant
+// que la session n'est pas ouverte, le bandeau ne dit rien du plateau. »
+//
+// Les états saved et failed sont vus plus haut (point 15). Restent pending, et la session fermée.
+test.describe('bandeau de mise à jour : écriture en cours, session pas encore ouverte (contrat, partie 9.4, point 32)', () => {
+  // État de la sauvegarde et texte du bandeau, lus dans le même instant : le texte jugé est bien
+  // celui de l'état annoncé.
+  async function saveAndBanner(page: Page): Promise<{ save: string | null; text: string }> {
+    return page.evaluate(() => ({
+      save: document.querySelector('[data-testid="plateau"]')?.getAttribute('data-save') ?? null,
+      text: document.querySelector('[data-testid="update-available"]')?.textContent ?? '',
+    }));
+  }
+
+  // L'écriture du document présent est retenue : elle n'aboutit pas et n'échoue pas, « data-save »
+  // reste « pending » aussi longtemps que le parcours le veut.
+  test('écriture en cours (« pending ») : le bandeau invite à exporter, sans dire que le plateau est sauvegardé', async ({
+    context,
+    page,
+    baseURL,
+  }) => {
+    await watchStorage(page);
+    const plateau = await openOnOlderVersion(context, page, baseURL);
+    await plateau.expectSaveState('saved');
+    await checkForUpdate(page);
+    await expectUpdateBanner(page);
+    const banner = page.getByTestId('update-available');
+    await expect(banner).toContainText('Ton plateau est sauvegardé');
+
+    await holdWrites(page, true);
+    await plateau.poseDevice('input-mic', { xM: 6, yM: 5 });
+    await plateau.expectSaveState('pending');
+    // Le bandeau suit : lu tant que l'état vaut « pending ».
+    await expect
+      .poll(async () => {
+        const seen = await saveAndBanner(page);
+        return seen.save === 'pending' && /export/i.test(seen.text);
+      })
+      .toBe(true);
+    const during = await saveAndBanner(page);
+    expect(during.save).toBe('pending');
+    expect(during.text).not.toMatch(/sauvegardé/i);
+    expect(during.text).toMatch(/export/i);
+    // Les deux choix restent proposés, et rien n'est rechargé.
+    await expect(page.getByTestId('update-apply')).toBeVisible();
+    await expect(page.getByTestId('update-dismiss')).toBeVisible();
+    expect(await samePage(page)).toBe(true);
+
+    // L'écriture aboutit : le bandeau peut de nouveau l'affirmer.
+    await holdWrites(page, false);
+    await plateau.expectSaveState('saved');
+    await expect(banner).toContainText('Ton plateau est sauvegardé');
+    await expect(banner).not.toContainText(/export/i);
+  });
+
+  // Le moteur ne reçoit rien : la session ne s'ouvre pas, il n'y a pas de plateau dont parler.
+  // Contrat, partie 9.3, point 16 : « import-document est inactif tant que la session n'est pas
+  // ouverte » ; c'est le témoin d'une session fermée.
+  test('session pas encore ouverte : le bandeau propose la mise à jour sans rien dire du plateau', async ({
+    context,
+    page,
+    baseURL,
+  }) => {
+    await watchEngineWorker(page, 'mute');
+    await visitOnOlderVersion(context, page, baseURL, async (opened) => {
+      await opened.goto('./');
+      await expect(opened.getByTestId('import-document')).toBeDisabled();
+    });
+
+    await checkForUpdate(page);
+    await expectUpdateBanner(page);
+    const banner = page.getByTestId('update-available');
+    await expect(page.getByTestId('import-document')).toBeDisabled();
+    // Ni sauvegarde affirmée, ni invitation à exporter, ni mot du plateau.
+    await expect(banner).not.toContainText(/plateau/i);
+    await expect(banner).not.toContainText(/sauvegard/i);
+    await expect(banner).not.toContainText(/enregistr/i);
+    await expect(banner).not.toContainText(/export/i);
+    // Le bandeau fait toujours son travail.
+    await expect(page.getByTestId('update-apply')).toBeVisible();
+    await expect(page.getByTestId('update-dismiss')).toBeVisible();
+    expect(await samePage(page)).toBe(true);
   });
 });
 
