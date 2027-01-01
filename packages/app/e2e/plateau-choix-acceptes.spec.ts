@@ -187,7 +187,21 @@ test.describe('ports désignés pendant que le moteur répond', () => {
       if (gesture === 'clic') {
         await plateau.click(plateau.port(c));
       } else {
-        await plateau.link(c, d, 'drag');
+        // Le glisser est observé avant le lâcher : bouton encore enfoncé, aucun câble n'est
+        // amorcé depuis le port de départ. Jugé seulement après le lâcher, un câble amorcé puis
+        // abandonné passerait pour un geste ignoré.
+        await plateau.pressAndMove(
+          await plateau.center(plateau.port(c)),
+          await plateau.center(plateau.port(d)),
+        );
+        await twoFrames(page);
+        // Lu sur l'instant, sans attente : une attente finirait par voir le câble disparaître
+        // pour une autre raison (délai de garde du moteur retenu).
+        expect(
+          await page.getByTestId('cable-pending').isVisible(),
+          'câble amorcé pendant le glisser',
+        ).toBe(false);
+        await page.mouse.up();
       }
       await twoFrames(page);
       await expect(page.getByTestId('cable-pending')).toBeHidden();
