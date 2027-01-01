@@ -1150,6 +1150,14 @@ test.describe('état « failed » : il tient jusqu’à une écriture réussie (
     expect(await plateau.storedText(), 'sauvegarde recouverte sans action acceptée').toBe(kept);
     expect((await storageCounts(page)).writes, 'écritures tentées sans action acceptée').toBe(0);
 
+    // Une action que le moteur refuse n'est pas une action acceptée : l'import d'un document dont
+    // un appareil est hors du plan (« out-of-plan »). Le plateau ne change pas, rien n'est écrit.
+    await importText(page, JSON.stringify(OUT_OF_PLAN));
+    await plateau.expectRefusal('out-of-plan');
+    expect(await plateau.objectIds('device')).toEqual([]);
+    expect(await plateau.storedText(), 'sauvegarde recouverte par une action refusée').toBe(kept);
+    expect((await storageCounts(page)).writes, 'écritures tentées après un refus').toBe(0);
+
     // Première action acceptée : le plateau présent est écrit, et il remplace l'ancien.
     await plateau.poseDevice('amp-2ch', { xM: 10, yM: 8 });
     await plateau.expectSaveState('saved');
