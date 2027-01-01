@@ -97,7 +97,7 @@ Diffusion par GitHub seulement, avec une version locale (D-020, D-026) ; valeurs
 
 **Critère d'acceptation du PRD** : une chaîne micro, DI, ampli, enceinte se câble à la souris en moins de 2 min.
 
-**État** : valeurs validées par Hervé le 17/12/2026 (D-042), contrat ferme. Tests d'acceptation écrits avant le code (18/12/2026) : 14 fichiers pour le moteur et le contenu, 790 parcours listés et 32 tests du client pour l'interface ; ils échouent tant que le code n'est pas écrit. Contenu livré (1000 tests du paquet au vert, les autres attendent le moteur). Moteur livré : 2348 tests du moteur et du contenu au vert. Première relecture de ces deux paquets rendue le 18/12/2026 : aucune réserve bloquante, quatre points en cours de correction (D-045). Interface en cours d'écriture.
+**État** : valeurs validées par Hervé le 17/12/2026 (D-042), contrat ferme. Tests d'acceptation écrits avant le code (18/12/2026) : 14 fichiers pour le moteur et le contenu, 790 parcours listés et 32 tests du client pour l'interface ; ils échouent tant que le code n'est pas écrit. Contenu livré (1000 tests du paquet au vert, les autres attendent le moteur). Moteur et contenu livrés. Première relecture de ces deux paquets rendue le 18/12/2026 : aucune réserve bloquante, quatre points corrigés (D-045) ; 2508 tests du moteur et du contenu au vert le 01/01/2027. Interface : le travail non commité a été perdu avec le conteneur de la session ; la vue Plateau est réécrite à partir du commit `ad316cb`, avec sauvegarde poussée à chaque étape.
 
 ### Périmètre
 
