@@ -7,9 +7,7 @@ import type {
   PortRef,
   PortState,
   PortStatus,
-  WarningCode,
 } from '@labo-sono/engine';
-import { WARNING_CODES } from '@labo-sono/engine';
 
 export function portKey(ref: { device: string; port: string }): string {
   return `${ref.device}/${ref.port}`;
@@ -40,17 +38,6 @@ export function cableStatus(cable: CableInstance, states: Map<string, PortState>
 export function faultsOn(state: InstallationState | null, refs: PortRef[]): FaultReport[] {
   const keys = new Set(refs.map(portKey));
   return (state?.faults ?? []).filter((fault) => fault.ports.some((ref) => keys.has(portKey(ref))));
-}
-
-// Avertissements portés par au moins un des ports donnés, sans doublon, dans l'ordre du moteur.
-export function warningsOn(states: Map<string, PortState>, refs: PortRef[]): WarningCode[] {
-  const found = new Set<WarningCode>();
-  for (const ref of refs) {
-    for (const code of states.get(portKey(ref))?.warnings ?? []) {
-      found.add(code);
-    }
-  }
-  return WARNING_CODES.filter((code) => found.has(code));
 }
 
 export function statesByPort(state: InstallationState | null): Map<string, PortState> {

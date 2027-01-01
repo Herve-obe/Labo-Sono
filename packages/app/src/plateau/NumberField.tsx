@@ -10,6 +10,9 @@
 // - La clé de fusion est renouvelée à chaque prise de focus, et à chaque appui du pointeur sur un
 //   curseur : un réglage fait en plusieurs pas ne fait qu'une entrée d'historique, deux gestes en
 //   font deux.
+// - Tant qu'une valeur tapée n'est pas validée, le raccourci d'annulation abandonne la saisie,
+//   comme Échap, et celui de rétablissement ne fait rien (partie 9.4, point 33) : ni l'un ni
+//   l'autre n'atteint alors l'historique du plateau.
 import { useEffect, useRef, useState } from 'react';
 
 let gestureCount = 0;
@@ -60,6 +63,8 @@ export function NumberField({
   const arrowStep = useRef(false);
   // Le pointeur est enfoncé sur le champ : le changement qui suit vient d'un de ses boutons.
   const pointerHeld = useRef(false);
+  // Une valeur a été tapée et n'est pas encore validée : une saisie est en cours.
+  const typing = useRef(false);
 
   // La valeur du document a changé sans que ce champ y soit pour rien (annuler, rétablir) : le
   // brouillon ne vaut plus.
@@ -77,6 +82,7 @@ export function NumberField({
   };
 
   const send = (next: number): void => {
+    typing.current = false;
     lastSent.current = next;
     waiting.current += 1;
     void onCommit(next, mergeKey.current ?? renewKey()).finally(() => {
@@ -88,9 +94,19 @@ export function NumberField({
   // déjà dans le document ne partent pas.
   const validate = (text: string): void => {
     const parsed = parse(text);
-    if (parsed !== null && parsed !== lastSent.current && parsed !== value) {
+    if (parsed === null) {
+      return;
+    }
+    typing.current = false;
+    if (parsed !== lastSent.current && parsed !== value) {
       send(parsed);
     }
+  };
+
+  // La saisie en cours est abandonnée : le champ revient à la valeur du document.
+  const abandon = (): void => {
+    typing.current = false;
+    setDraft(null);
   };
 
   return (
@@ -106,6 +122,7 @@ export function NumberField({
       onFocus={() => {
         renewKey();
         lastSent.current = null;
+        typing.current = false;
       }}
       onBlur={(event) => {
         if (type === 'number' && draft !== null) {
@@ -114,6 +131,7 @@ export function NumberField({
         mergeKey.current = null;
         arrowStep.current = false;
         pointerHeld.current = false;
+        typing.current = false;
         setDraft(null);
       }}
       onPointerDown={() => {
@@ -139,6 +157,22 @@ export function NumberField({
         if (type !== 'number') {
           return;
         }
+        // Raccourcis d'annulation et de rétablissement, les mêmes que ceux de l'application (voir
+        // useShortcuts). Pendant une saisie, ils s'arrêtent ici : le premier abandonne la saisie,
+        // le second ne fait rien, et le navigateur ne défait ni ne refait la frappe.
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && typing.current) {
+          const key = event.key.toLowerCase();
+          const isUndo = key === 'z' && !event.shiftKey;
+          const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
+          if (isUndo || isRedo) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (isUndo) {
+              abandon();
+            }
+            return;
+          }
+        }
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
           arrowStep.current = true;
         } else if (event.key === 'Enter') {
@@ -147,7 +181,7 @@ export function NumberField({
           // La saisie en cours est abandonnée : le champ revient à la valeur du document, et la
           // touche ne fait rien d'autre.
           event.stopPropagation();
-          setDraft(null);
+          abandon();
         }
       }}
       onKeyUp={(event) => {
@@ -169,6 +203,7 @@ export function NumberField({
         if (!stepped) {
           // Frappe : rien ne part avant la validation.
           lastSent.current = null;
+          typing.current = true;
           return;
         }
         if (parsed !== null) {

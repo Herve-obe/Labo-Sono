@@ -201,6 +201,10 @@ let attempted: ProjectDocument | null = null;
 let writing = false;
 // Le message « storage-unavailable » n'est affiché qu'une fois (contrat, partie 9.3, point 14).
 let storageWarned = false;
+// La sauvegarde n'a pas pu être lue à l'ouverture : elle est peut-être intacte. Rien n'est écrit
+// tant qu'aucune action n'a été acceptée, pour que le plateau neuf ne la recouvre pas (contrat,
+// partie 9.4, point 30).
+let writesHeld = false;
 
 // La base ne s'ouvre pas, ou une écriture a échoué : le plateau reste utilisable, sans sauvegarde.
 function reportStorageFailure(): void {
@@ -248,7 +252,8 @@ async function saveLatest(): Promise<void> {
 
 // Range la réponse du moteur et la sauvegarde (contrat, partie 4.6 : après chaque réponse de
 // session). Un refus s'affiche ; une réponse sans refus efface le message précédent.
-function applyResponse(response: SessionResponse): void {
+// « origin » dit d'où vient la réponse : de l'ouverture de la session, ou d'un geste.
+function applyResponse(response: SessionResponse, origin: 'opening' | 'action' = 'action'): void {
   const { document, rejection } = response;
   setState((current) => ({
     document,
@@ -269,7 +274,13 @@ function applyResponse(response: SessionResponse): void {
         ? current.chooser
         : null,
   }));
-  void saveLatest();
+  // Première action acceptée après une lecture en échec : les écritures reprennent.
+  if (writesHeld && origin === 'action' && rejection === null) {
+    writesHeld = false;
+  }
+  if (!writesHeld) {
+    void saveLatest();
+  }
 }
 
 // Envoie une requête de session. Rend vrai si le moteur l'a acceptée.
@@ -323,7 +334,9 @@ export function openPlateauSession(): Promise<void> {
       saved.kind === 'document' ? saved.document : null,
       DEFAULT_PLAN,
     );
-    applyResponse(response);
+    // Lecture en échec : le plateau neuf qui s'ouvre n'est pas écrit.
+    writesHeld = saved.kind === 'storage-failed';
+    applyResponse(response, 'opening');
     if (saved.kind === 'storage-failed') {
       // Dit après la réponse du moteur, qui efface le message précédent.
       reportStorageFailure();

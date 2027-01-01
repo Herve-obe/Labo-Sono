@@ -600,6 +600,12 @@ export function Plan() {
     if (event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
+    // Entrée ou Espace maintenue : la répétition de la touche est ignorée, un appui fait une
+    // action (contrat, partie 9.4, point 34). Les flèches, elles, se répètent.
+    if (event.repeat && (event.key === 'Enter' || event.code === 'Space')) {
+      event.preventDefault();
+      return;
+    }
     const hit = hitOf(event.target);
     const kind = hit?.dataset.hit;
     if (hit === null || kind === undefined) {

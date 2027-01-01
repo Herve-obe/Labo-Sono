@@ -65,8 +65,17 @@ export function CableChooser() {
     };
   }, [open]);
 
-  // Tab et Maj + Tab font le tour des boutons du dialogue, sans en sortir.
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>): void => {
+    // Entrée maintenue : le navigateur actionnerait le bouton qui a le focus à chaque répétition
+    // de la touche. La répétition est ignorée, un appui fait une action (contrat, partie 9.4,
+    // point 34). Le dialogue s'ouvre souvent touche encore enfoncée : sans cela, le câble
+    // proposé serait posé sans avoir été lu. Espace n'agit qu'au relâchement : sa répétition ne
+    // fait rien d'elle-même.
+    if (event.repeat && event.key === 'Enter') {
+      event.preventDefault();
+      return;
+    }
+    // Tab et Maj + Tab font le tour des boutons du dialogue, sans en sortir.
     if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }

@@ -32,7 +32,9 @@ const DOM_GLOBALS = [
 //  - l'import dynamique du moteur, import('@labo-sono/engine'), qui échappe au tri entre types,
 //    constantes et fonctions ;
 //  - un chemin relatif qui aboutit dans packages/engine ;
-//  - l'import d'un module de src/worker/ ailleurs que par le point d'entrée du Worker.
+//  - l'import d'un module de src/worker/ ailleurs que par le point d'entrée du Worker ;
+//  - tout import dynamique dont l'argument n'est pas une chaîne littérale (partie 9.4, point 35) :
+//    un module calculé ne se contrôle pas. Un gabarit de chaîne sans expression vaut une chaîne.
 // Un chemin relatif est résolu depuis le dossier du fichier : « ../engine/client » (le client du
 // Worker, dans l'interface) n'est donc pas confondu avec « ../../../engine/src/index ».
 const REPO_ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -58,16 +60,43 @@ const engineBoundaryRule = {
         'Hors du Web Worker, l’interface n’atteint pas packages/engine par un chemin relatif.',
       workerModule:
         'Un module de src/worker/ ne s’importe pas hors du Worker : seul son point d’entrée est nommé, pour le lancer.',
+      dynamicComputed:
+        'Hors du Web Worker, un import dynamique nomme son module par une chaîne littérale : un chemin calculé échappe au contrôle de la frontière avec le moteur.',
     },
   },
   create(context) {
     const fileDir = path.dirname(context.filename);
 
+    // Module demandé, quand il est écrit en toutes lettres : une chaîne entre apostrophes ou
+    // guillemets, ou un gabarit de chaîne sans expression, qui vaut une chaîne (contrat du lot L2,
+    // partie 9.4, point 35). Nul sinon.
+    function requestOf(source) {
+      if (source.type === 'Literal' && typeof source.value === 'string') {
+        return source.value;
+      }
+      if (
+        source.type === 'TemplateLiteral' &&
+        source.expressions.length === 0 &&
+        source.quasis.length === 1
+      ) {
+        return source.quasis[0].value.cooked ?? null;
+      }
+      return null;
+    }
+
     function check(source, dynamic) {
-      if (source === null || source === undefined || typeof source.value !== 'string') {
+      if (source === null || source === undefined) {
         return;
       }
-      const request = source.value;
+      const request = requestOf(source);
+      if (request === null) {
+        // Variable, concaténation, appel, gabarit avec expression : le module ne se lit pas dans
+        // le texte. Un import dynamique écrit ainsi est refusé.
+        if (dynamic) {
+          context.report({ node: source, messageId: 'dynamicComputed' });
+        }
+        return;
+      }
       if (request === '@labo-sono/engine' || request.startsWith('@labo-sono/engine/')) {
         if (dynamic) {
           context.report({ node: source, messageId: 'dynamicEngine' });

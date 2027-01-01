@@ -44,7 +44,9 @@ export function useShortcuts(enabled: boolean): void {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (command) {
-        // L'historique est celui du plateau.
+        // L'historique est celui du plateau. Un champ numérique dont la valeur tapée n'est pas
+        // validée garde ces raccourcis pour lui : l'événement n'arrive pas jusqu'ici (contrat du
+        // lot L2, partie 9.4, point 33 ; voir NumberField).
         if (useAppStore.getState().activeView !== 'plateau') {
           return;
         }
