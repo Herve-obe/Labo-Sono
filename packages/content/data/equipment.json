@@ -823,6 +823,10 @@
       {
         "path": "ports.out.impedanceOhm",
         "note": "Hypothèse du simulateur : une source ligne ne dépasse pas 1 kΩ (IEC 61938, édition 1996) ; la valeur haute, 1 kΩ, est retenue."
+      },
+      {
+        "path": "ports.out.connector",
+        "note": "Hypothèse du simulateur : une liaison stéréo (mini-jack, paire de RCA) est traitée comme un seul signal par connecteur."
       }
     ]
   },
@@ -878,6 +882,10 @@
       {
         "path": "ports.out.impedanceOhm",
         "note": "Hypothèse du simulateur : impédance de sortie non publiée ; valeur proposée sans source."
+      },
+      {
+        "path": "ports.out.connector",
+        "note": "Hypothèse du simulateur : une liaison stéréo (mini-jack, paire de RCA) est traitée comme un seul signal par connecteur."
       }
     ]
   },
